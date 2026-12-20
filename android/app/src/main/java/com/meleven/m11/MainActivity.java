@@ -1,6 +1,7 @@
 package com.meleven.m11;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -31,8 +32,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -51,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - Loads live mobile UI from PC with zero stale cache (PC updates appear instantly without reinstalling APK!)
  * - Opens YouTube / external links cleanly in native phone apps
  */
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private static final String PREFS = "meleven_m11_prefs";
     private static final String KEY_HOST = "pc_host";
