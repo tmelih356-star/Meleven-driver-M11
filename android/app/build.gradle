@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.meleven.m11'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.meleven.m11'
+        minSdk 24
+        targetSdk 34
+        versionCode 59
+        versionName '5.9'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Uses debug signing key by default so the APK installs directly on Android devices
+            // without requiring a private Play Store keystore secret during open-source builds.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

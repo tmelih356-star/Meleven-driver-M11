@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="25%" r="80%">
+      <stop offset="0%" stop-color="#112b1c"/>
+      <stop offset="55%" stop-color="#07110c"/>
+      <stop offset="100%" stop-color="#030605"/>
+    </radialGradient>
+    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4dff9c"/>
+      <stop offset="50%" stop-color="#00e664"/>
+      <stop offset="100%" stop-color="#009e44"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38ff90"/>
+      <stop offset="50%" stop-color="#00c853"/>
+      <stop offset="100%" stop-color="#084222"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="236" height="236" rx="54" fill="url(#bg)" stroke="url(#rim)" stroke-width="10"/>
+  <rect x="24" y="24" width="208" height="208" rx="42" fill="none" stroke="#00e664" stroke-opacity="0.22" stroke-width="2.5"/>
+  <!-- Geometric M11 Monogram -->
+  <path d="M48 176 L48 80 L70 80 L94 126 L118 80 L140 80 L140 176 L119 176 L119 117 L99 154 L89 154 L69 117 L69 176 Z" fill="url(#neon)"/>
+  <path d="M156 96 L172 80 L178 80 L178 176 L157 176 L157 104 L149 111 Z" fill="#f3f9f5"/>
+  <path d="M192 96 L208 80 L214 80 L214 176 L193 176 L193 104 L185 111 Z" fill="url(#neon)"/>
+  <!-- Bottom tech accent bar -->
+  <rect x="58" y="194" width="140" height="7" rx="3.5" fill="url(#neon)" opacity="0.85"/>
+  <circle cx="52" cy="48" r="5" fill="#00e664" opacity="0.8"/>
+  <circle cx="204" cy="48" r="5" fill="#00e664" opacity="0.45"/>
+</svg>

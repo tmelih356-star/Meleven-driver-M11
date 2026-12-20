@@ -1,0 +1,39 @@
+## Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+desktop/.data/
+.data/
+
+## Secrets & Local User State (never commit)
+*oauth*.json
+*token*.json
+*secret*.json
+mail_config.json
+
+## Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+dist/
+
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+*.log
+
+## OS
+Thumbs.db
+.DS_Store

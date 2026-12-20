@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="mEyeMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3a4540"/>
+      <stop offset="50%" stop-color="#151d19"/>
+      <stop offset="100%" stop-color="#090e0b"/>
+    </linearGradient>
+    <radialGradient id="mEyeGlow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#7cffb2"/>
+      <stop offset="48%" stop-color="#00e664"/>
+      <stop offset="100%" stop-color="#006b2b"/>
+    </radialGradient>
+  </defs>
+  <!-- Angular Monster Notebook Shield/Eye Frame -->
+  <path d="M6 18 L34 10 L58 24 L50 50 L24 54 L10 38 Z" fill="url(#mEyeMetal)" stroke="#00e664" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Glowing Emerald Predator Eye -->
+  <path d="M16 26 Q34 17 50 29 Q39 45 20 42 Z" fill="url(#mEyeGlow)"/>
+  <!-- Sharp Vertical Slit Pupil -->
+  <path d="M33 22 L37 31 L33 41 L29 31 Z" fill="#041008"/>
+  <!-- Specular Highlight -->
+  <ellipse cx="26" cy="28" rx="3.2" ry="1.8" transform="rotate(-20 26 28)" fill="#e8fff0" opacity="0.85"/>
+</svg>

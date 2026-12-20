@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Meleven driver (M11)</title>
+  <meta name="theme-color" content="#050806" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Meleven M11" />
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=2" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/icon-192.png?v=2" />
+  <link rel="manifest" href="/mobile-manifest.json" />
+  <style>
+    :root {
+      --bg: #040706; --card: #0b130f; --card-2: #080e0b; --border: rgba(0, 230, 100, 0.14);
+      --border-soft: #17251e; --green: #00e664; --green-2: #10f58c;
+      --green-dim: rgba(0, 230, 100, 0.14); --text: #f3f8f5; --muted: #8aa395;
+      --danger: #ff4d6d; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 50% -40px, rgba(0, 230, 100, 0.17) 0%, rgba(0, 230, 100, 0.04) 30%, #040706 62%);
+      background-color: var(--bg); background-attachment: fixed; color: var(--text);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(98px + env(safe-area-inset-bottom, 0px));
+      max-width: 500px; margin: 0 auto; overscroll-behavior-y: contain;
+    }
+
+    /* STICKY FROSTED GLASS HEADER */
+    .top {
+      position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 880;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(8, 14, 11, 0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(0, 230, 100, 0.22); border-radius: 16px;
+      padding: 9px 11px; margin-bottom: 12px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .badge-img {
+      width: 35px; height: 35px; border-radius: 10px; display: block; flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(0, 230, 100, 0.35); border: 1px solid rgba(0, 230, 100, 0.45);
+    }
+    .title { font-size: 15.5px; font-weight: 900; letter-spacing: -0.2px; }
+    .title span { color: var(--green); }
+    .sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+    .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10.5px; font-weight: 800; padding: 5px 9px; border-radius: 999px;
+      background: var(--green-dim); color: var(--green); border: 1px solid rgba(0, 230, 100, 0.35);
+    }
+    .pill::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green); animation: livePulse 2s infinite;
+    }
+    @keyframes livePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+    .dl-top-btn {
+      border: 1px solid rgba(0, 230, 100, 0.55); background: linear-gradient(135deg, #00e664, #00b850);
+      color: #03150a; font-size: 10.8px; font-weight: 900; padding: 5px 10px; border-radius: 999px;
+      cursor: pointer; box-shadow: 0 0 14px rgba(0, 230, 100, 0.35); transition: transform 0.14s;
+    }
+    .dl-top-btn:active { transform: scale(0.94); }
+
+    /* FLOATING TOAST NOTIFICATION */
+    .status-bar {
+      position: fixed; top: calc(68px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%) translateY(-10px);
+      z-index: 999; pointer-events: none; opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      background: rgba(6, 18, 12, 0.94); border: 1px solid rgba(0, 230, 100, 0.65); color: var(--green);
+      padding: 8px 16px; border-radius: 999px; font-size: 11.8px; font-weight: 800;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); max-width: 90vw; text-align: center;
+    }
+    .status-bar.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* DIRECT DOWNLOAD / INSTALL HERO CARD */
+    .pwa-banner {
+      display: flex; flex-direction: column; gap: 10px;
+      background: linear-gradient(145deg, rgba(0, 230, 100, 0.16) 0%, #09140e 58%, #070d0a 100%);
+      border: 1px solid rgba(0, 230, 100, 0.45); border-radius: 17px;
+      padding: 13px 14px; margin-bottom: 13px;
+      box-shadow: 0 10px 26px rgba(0, 230, 100, 0.08);
+    }
+    .pwa-dl-btn {
+      width: 100%; border: none; border-radius: 12px; padding: 11px 14px;
+      background: linear-gradient(135deg, #00f06a, #00c456); color: #04140a;
+      font-size: 13px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 6px 20px rgba(0, 230, 100, 0.28); transition: transform 0.14s;
+    }
+    .pwa-dl-btn:active { transform: scale(0.97); }
+    .pwa-steps { font-size: 11.2px; color: var(--muted); line-height: 1.5; background: rgba(5, 10, 8, 0.85); border: 1px solid var(--border-soft); border-radius: 11px; padding: 9px 11px; }
+
+    /* GLASS CARDS & SMOOTH TAB ANIMATION */
+    .mob-pane { animation: paneIn 0.2s ease; }
+    @keyframes paneIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .card {
+      background: linear-gradient(165deg, rgba(16, 27, 21, 0.92) 0%, rgba(9, 15, 12, 0.96) 100%);
+      border: 1px solid var(--border-soft); border-radius: 17px; padding: 15px; margin-bottom: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .card.alert { border-color: rgba(0, 230, 100, 0.6); box-shadow: 0 0 26px rgba(0, 230, 100, 0.18); }
+    .kicker {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 10.2px; font-weight: 800; letter-spacing: 0.95px; color: var(--green); margin-bottom: 11px;
+    }
+    .kicker::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); flex-shrink: 0; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .btn {
+      border: 1px solid #1f3328; background: linear-gradient(180deg, #121f18, #0c1510); color: var(--text);
+      padding: 10px 11px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn.primary {
+      background: linear-gradient(135deg, #00ec68, #00c455); border-color: var(--green);
+      color: #03140a; font-weight: 900; box-shadow: 0 4px 16px rgba(0, 230, 100, 0.25);
+    }
+    .btn.danger { background: rgba(255, 77, 109, 0.14); border-color: rgba(255, 77, 109, 0.45); color: #ff8ca1; }
+    .btn.active {
+      background: rgba(0, 230, 100, 0.16); border-color: var(--green); color: var(--green);
+      box-shadow: 0 0 14px rgba(0, 230, 100, 0.2);
+    }
+    .btn.sm { padding: 7px 10px; font-size: 11.2px; border-radius: 10px; }
+    .inp {
+      width: 100%; background: #060b08; border: 1px solid #203429; color: var(--text);
+      padding: 11px 13px; border-radius: 12px; font-size: 13.5px; outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .inp:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(0, 230, 100, 0.12); }
+    .inp.pin { font-size: 19px; text-align: center; letter-spacing: 7px; font-weight: 900; }
+
+    /* CUSTOM THUMB-FRIENDLY EMERALD SLIDERS */
+    input[type=range] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 8px; margin-top: 8px;
+      background: #13221a; border-radius: 999px; outline: none; border: 1px solid #1d3126;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+      background: var(--green); border: 2px solid #04150a; box-shadow: 0 0 12px rgba(0, 230, 100, 0.6); cursor: pointer;
+    }
+
+    /* SPOTIFY EQUALIZER & TRANSPORT */
+    .sp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .sp-eq { display: flex; align-items: flex-end; gap: 3px; height: 18px; padding: 0 4px; }
+    .sp-eq i { display: block; width: 3.5px; height: 5px; border-radius: 3px; background: var(--green); transition: height 0.2s; }
+    .sp-eq.playing i:nth-child(1) { animation: eqBounce 0.65s infinite alternate; }
+    .sp-eq.playing i:nth-child(2) { animation: eqBounce 0.45s 0.15s infinite alternate; }
+    .sp-eq.playing i:nth-child(3) { animation: eqBounce 0.58s 0.28s infinite alternate; }
+    .sp-eq.playing i:nth-child(4) { animation: eqBounce 0.50s 0.10s infinite alternate; }
+    @keyframes eqBounce { from { height: 4px; opacity: 0.55; } to { height: 18px; opacity: 1; } }
+    .sp-song { font-size: 15px; font-weight: 800; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-art { font-size: 11.5px; color: var(--muted); }
+
+    /* RGB SWATCH ORBS */
+    .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sw {
+      width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer; box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.3), 0 4px 10px rgba(0, 0, 0, 0.4);
+      transition: transform 0.14s, border-color 0.14s;
+    }
+    .sw:active { transform: scale(0.88); border-color: #fff; }
+
+    /* ANIMATED KPI TELEMETRY CARDS */
+    .kpi {
+      background: linear-gradient(180deg, #09110d, #060b08); border: 1px solid #182920;
+      border-radius: 13px; padding: 10px 6px 8px; text-align: center;
+    }
+    .kpi-v { font-size: 17.5px; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; }
+    .kpi-l { font-size: 9.2px; color: var(--muted); margin-top: 2px; font-weight: 700; letter-spacing: 0.4px; }
+    .kpi-bar { height: 4px; background: #14221b; border-radius: 999px; overflow: hidden; margin: 7px 6px 0; }
+    .kpi-fill { height: 100%; width: 0%; background: var(--green); border-radius: 999px; transition: width 0.45s ease, background 0.35s ease; }
+
+    /* MONSTER HERO HEADER */
+    .mon-hero {
+      display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px;
+      background: radial-gradient(circle at 20% 50%, rgba(0, 230, 100, 0.16), #070d0a 70%);
+      border: 1px solid rgba(0, 230, 100, 0.28); border-radius: 13px;
+    }
+    .mon-hero img { width: 34px; height: 34px; filter: drop-shadow(0 0 10px rgba(0, 230, 100, 0.55)); }
+
+    .hidden { display: none !important; }
+    .bio-btn { width: 100%; padding: 13px; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    mark { background: var(--green-dim); color: var(--green); font-weight: 900; padding: 0 2px; border-radius: 3px; }
+
+    /* SEGMENTED CONTROLS */
+    .seg-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: #060a08; border: 1px solid var(--border-soft); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+    .seg-btn { background: transparent; border: 1px solid transparent; border-radius: 9px; color: var(--muted); font-size: 11px; font-weight: 700; padding: 8px 4px; cursor: pointer; transition: 0.14s; }
+    .seg-btn.active { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+
+    /* TOUCH SWIPE WHEEL DRUM TIME PICKER (iOS / ANDROID STYLE!) */
+    .t-big { font-size: 36px; font-weight: 900; text-align: center; font-family: Consolas, monospace; letter-spacing: 1px; color: var(--text); margin: 2px 0 8px; text-shadow: 0 0 18px rgba(0, 230, 100, 0.18); }
+    .wheel-stage {
+      position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
+      background: #050907; border: 1px solid #1a2d22; border-radius: 14px;
+      height: 114px; margin-bottom: 11px; overflow: hidden;
+    }
+    .wheel-highlight {
+      position: absolute; left: 10px; right: 10px; top: 38px; height: 38px; pointer-events: none;
+      background: rgba(0, 230, 100, 0.12); border-top: 1px solid rgba(0, 230, 100, 0.45);
+      border-bottom: 1px solid rgba(0, 230, 100, 0.45); border-radius: 9px;
+    }
+    .wheel-col-wrap { display: flex; align-items: center; gap: 5px; position: relative; z-index: 2; }
+    .wheel-drum {
+      width: 68px; height: 114px; overflow-y: scroll; scroll-snap-type: y mandatory;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch; text-align: center;
+    }
+    .wheel-drum::-webkit-scrollbar { display: none; }
+    .wheel-pad { height: 38px; }
+    .wheel-item {
+      height: 38px; line-height: 38px; scroll-snap-align: center;
+      font-size: 21px; font-weight: 800; font-family: Consolas, monospace;
+      color: var(--muted); transition: color 0.12s, transform 0.12s;
+    }
+    .wheel-item.sel { color: var(--green); transform: scale(1.12); }
+    .wheel-unit { font-size: 11px; font-weight: 800; color: var(--muted); }
+    .wheel-colon { font-size: 22px; font-weight: 900; color: var(--green); z-index: 2; }
+
+    .lap-box { max-height: 100px; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .lap-row { display: flex; justify-content: space-between; font-size: 11px; font-family: Consolas, monospace; background: #070b09; padding: 5px 8px; border-radius: 7px; }
+
+    /* USAGE BARS & LIST ITEMS */
+    .u-row { background: #070d0a; border: 1px solid var(--border-soft); border-radius: 11px; padding: 9px 11px; margin-bottom: 8px; }
+    .u-bar { height: 5px; background: #14221b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .u-fill { height: 100%; background: linear-gradient(90deg, #00b850, #00f06a); border-radius: 999px; }
+
+    /* SERIES & YOUTUBE CARDS */
+    .yt-mini { display: flex; gap: 9px; align-items: center; background: #070d0a; border: 1px solid var(--border-soft); border-radius: 12px; padding: 8px; margin-top: 8px; text-decoration: none; color: var(--text); transition: border-color 0.15s; }
+    .yt-mini img { width: 82px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+
+    /* MAIL LIST & READER ON MOBILE */
+    .m-mail-row { background: #070d0a; border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 11px; margin-bottom: 8px; cursor: pointer; }
+    .m-mail-row.unread { border-left: 3px solid var(--green); background: #09130e; }
+    .m-mail-body { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.55; color: #c7d6cd; background: #060a08; border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+
+    /* FLOATING GLASSMORPHIC BOTTOM NAVIGATION DOCK */
+    .mob-tab-bar {
+      position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 999;
+      background: rgba(8, 15, 11, 0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(0, 230, 100, 0.24); border-radius: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      display: flex; justify-content: space-around; align-items: stretch;
+      max-width: 480px; margin: 0 auto; padding: 5px;
+    }
+    .mob-tab {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 7px 2px; border-radius: 14px; cursor: pointer; font-size: 9.5px; font-weight: 800; transition: 0.16s ease;
+    }
+    .mob-tab:active { transform: scale(0.92); }
+    .mob-tab .ico { font-size: 17px; line-height: 1; height: 19px; display: grid; place-items: center; }
+    .mob-tab .ico img { width: 19px; height: 19px; display: block; }
+    .mob-tab.active {
+      color: var(--green); background: rgba(0, 230, 100, 0.16);
+      box-shadow: inset 0 0 0 1px rgba(0, 230, 100, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <img src="/icon-192.png?v=2" alt="M11" class="badge-img" />
+      <div style="min-width:0;">
+        <div class="title">Meleven <span>driver</span></div>
+        <div id="mobSubTitle" class="sub">Mobil Kontrol Merkezi</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <button id="btnTopQuickDl" class="dl-top-btn hidden" onclick="triggerDirectDownload()">⬇ İndir</button>
+      <span id="connPill" class="pill" onclick="if(window.M11Android){window.M11Android.openServerSettings();}">Bağlı</span>
+    </div>
+  </div>
+
+  <div id="statusMsg" class="status-bar"></div>
+
+  <!-- DIRECT AUTO-DOWNLOAD & PWA INSTALL CARD (AUTO-HIDES WHEN INSTALLED!) -->
+  <div id="pwaInstallBanner" class="pwa-banner hidden">
+    <div class="row">
+      <div style="min-width:0;">
+        <div style="font-size:13px;font-weight:900;color:var(--green);">📲 Meleven M11 Mobil Uygulamasını İndir</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Tek tıkla oto indirme başlar · PC güncellemeleri otomatik yansır!</div>
+      </div>
+      <button class="btn sm" onclick="dismissPwaBanner()" title="Gizle" style="flex-shrink:0;">✕</button>
+    </div>
+    <button id="btnPwaInstall" class="pwa-dl-btn" onclick="triggerDirectDownload()">⬇ Hemen İndir &amp; Uygulamayı Kur</button>
+    <div class="row" style="font-size:10.8px;color:var(--muted);">
+      <span style="cursor:pointer;text-decoration:underline;color:var(--green);" onclick="$('pwaManualGuide').classList.toggle('hidden')">Ana ekrana kısayol nasıl eklenir?</span>
+      <a href="/api/mobile/download-app?platform=ios" download="Meleven-M11.mobileconfig" style="color:var(--muted);text-decoration:none;">🍎 iPhone Profili</a>
+    </div>
+    <div id="pwaManualGuide" class="pwa-steps hidden">
+      <strong style="color:var(--text);">Android (Chrome / Opera):</strong> Sağ üst <strong>⋮</strong> → <strong>Ana ekrana ekle / Uygulamayı yükle</strong>.<br/>
+      <strong style="color:var(--text);">iPhone (Safari):</strong> Yukarıdaki <strong>🍎 iPhone Profili</strong>'ne bas veya <strong>Paylaş (↑) → Ana Ekrana Ekle</strong>.
+    </div>
+  </div>
+
+  <!-- PAIRING & BIOMETRIC ENROLLMENT -->
+  <div id="pairCard" class="card alert">
+    <div class="kicker">TELEFON EŞLEŞTİRME &amp; BİYOMETRİK KİLİT</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">PC ekranındaki 4 haneli PIN kodunu girip telefonunu eşleştir:</p>
+    <input id="inpPin" class="inp pin" type="tel" maxlength="4" placeholder="0000" />
+    <button id="btnPair" class="btn primary bio-btn" style="margin-top:10px;">Eşleştir &amp; Parmak İzi / Yüz Tanımayı Aç</button>
+  </div>
+
+  <!-- LIVE BIOMETRIC UNLOCK BANNER -->
+  <div id="unlockCard" class="card alert hidden">
+    <div class="kicker">🔓 BİYOMETRİK ŞİFRE / ZAMANLAYICI AÇMA</div>
+    <div id="unlockText" style="font-size:12.5px;font-weight:700;margin-bottom:10px;">PC zamanlayıcı iptali için onay bekliyor!</div>
+    <button id="btnBioUnlock" class="btn primary bio-btn">👆 Parmak İzi / Yüz Tanıma ile Kilidi Aç</button>
+  </div>
+
+  <!-- ==================== TAB 1: SİSTEM ==================== -->
+  <section id="pane-system" class="mob-pane">
+    <div id="mod-telemetry" class="card">
+      <div class="kicker">MONSTER ABRA A5 CANLI DURUM</div>
+      <div class="grid4">
+        <div class="kpi"><div id="mCpu" class="kpi-v">--%</div><div class="kpi-l">CPU</div><div class="kpi-bar"><div id="barCpu" class="kpi-fill"></div></div></div>
+        <div class="kpi"><div id="mGpu" class="kpi-v">--°C</div><div class="kpi-l">RTX 4050</div><div class="kpi-bar"><div id="barGpu" class="kpi-fill"></div></div></div>
+        <div class="kpi"><div id="mBat" class="kpi-v">--%</div><div class="kpi-l">PİL</div><div class="kpi-bar"><div id="barBat" class="kpi-fill"></div></div></div>
+        <div class="kpi"><div id="mTimer" class="kpi-v">00:00</div><div class="kpi-l">KİLİT</div><div class="kpi-bar"><div id="barTimer" class="kpi-fill" style="width:100%;opacity:.3;"></div></div></div>
+      </div>
+    </div>
+
+    <div id="mod-weather" class="card">
+      <div class="row">
+        <div>
+          <div class="kicker" style="margin-bottom:3px;">CANLI HAVA DURUMU</div>
+          <div id="mobWxMain" style="font-size:17px;font-weight:900;">--°C · Şehir</div>
+          <div id="mobWxSub" style="font-size:11px;color:var(--muted);margin-top:2px;">Yükleniyor...</div>
+        </div>
+        <div id="mobWxIco" style="font-size:32px;">☀</div>
+      </div>
+    </div>
+
+    <div id="mod-spotify" class="card">
+      <div class="kicker">SPOTIFY KONTROL</div>
+      <div class="sp-head">
+        <div style="min-width:0;flex:1;">
+          <div id="spSong" class="sp-song">Spotify Bekleniyor</div>
+          <div id="spArtist" class="sp-art">--</div>
+        </div>
+        <div id="spEq" class="sp-eq"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="grid4" style="margin-bottom:12px;">
+        <button class="btn" onclick="spCmd('prev')">⏮</button>
+        <button class="btn primary" style="grid-column:span 2;border-radius:999px;" onclick="spCmd('play_pause')">⏯ Oynat / Duraklat</button>
+        <button class="btn" onclick="spCmd('next')">⏭</button>
+      </div>
+      <div class="row" style="font-size:11.5px;color:var(--muted);"><span>Spotify Sesi</span><strong id="spVolLbl" style="color:var(--green);">100%</strong></div>
+      <input id="slSpVol" type="range" min="0" max="100" value="100" />
+    </div>
+
+    <div id="mod-audio" class="card">
+      <div class="kicker">PC SES &amp; EKRAN PARLAKLIĞI</div>
+      <div class="row" style="font-size:12px;"><span>Ana Ses</span><strong id="volLbl" style="color:var(--green);">--%</strong></div>
+      <input id="slVol" type="range" min="0" max="100" value="50" />
+      <div class="row" style="font-size:12px;margin-top:12px;"><span>Ekran Parlaklığı</span><strong id="brLbl" style="color:var(--green);">--%</strong></div>
+      <input id="slBr" type="range" min="0" max="100" step="2" value="70" />
+      <div class="grid2" style="margin-top:11px;">
+        <button class="btn" onclick="toggleMute()">🔇 Sesi Sustur</button>
+        <button class="btn" onclick="toggleMic()">🎙️ Mikrofon (F7)</button>
+      </div>
+    </div>
+
+    <!-- TOUCH-SWIPE WHEEL TIME PICKER + STOPWATCH + ALARM -->
+    <div id="mod-lockTimer" class="card">
+      <div class="kicker">ZAMANLAYICI &amp; KRONOMETRE (PARMAKLA KAYDIR)</div>
+      <div class="seg-bar">
+        <button id="mBtnTLock" class="seg-btn active" onclick="switchMobTimer('lock')">🔒 Ekran Kilidi</button>
+        <button id="mBtnTSw" class="seg-btn" onclick="switchMobTimer('sw')">⏱ Kronometre</button>
+        <button id="mBtnTCd" class="seg-btn" onclick="switchMobTimer('cd')">🔔 Sayaç</button>
+      </div>
+
+      <!-- LOCK TIMER WITH 3-COLUMN 10-HOUR SWIPE WHEEL (SAAT : DK : SN) -->
+      <div id="mTimerLock">
+        <div id="mLockBig" class="t-big">00:00</div>
+        <div class="wheel-stage">
+          <div class="wheel-highlight"></div>
+          <div class="wheel-col-wrap"><div id="wLockHr" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">sa</span></div>
+          <span class="wheel-colon">:</span>
+          <div class="wheel-col-wrap"><div id="wLockMin" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">dk</span></div>
+          <span class="wheel-colon">:</span>
+          <div class="wheel-col-wrap"><div id="wLockSec" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">sn</span></div>
+        </div>
+        <div class="grid4" style="margin-bottom:9px;">
+          <button class="btn sm" onclick="spinWheelTo('lock',0,15,0);startLockMin(15)">15 dk</button>
+          <button class="btn sm" onclick="spinWheelTo('lock',1,0,0);startLockMin(60)">1 sa</button>
+          <button class="btn sm" onclick="spinWheelTo('lock',3,0,0);startLockMin(180)">3 sa</button>
+          <button class="btn sm" onclick="spinWheelTo('lock',10,0,0);startLockMin(600)">10 sa</button>
+        </div>
+        <div class="grid2">
+          <button class="btn primary" onclick="startLockCustom()">▶ Kilit Başlat</button>
+          <button class="btn danger" onclick="lockNow()">🔒 Şimdi Kilitle</button>
+        </div>
+      </div>
+
+      <!-- STOPWATCH -->
+      <div id="mTimerSw" class="hidden">
+        <div id="mSwBig" class="t-big" style="font-size:32px;">00:00.00</div>
+        <div class="grid3">
+          <button id="mBtnSwGo" class="btn primary" onclick="mobSwToggle()">▶ Başlat</button>
+          <button class="btn" onclick="mobSwLap()">🏁 Tur</button>
+          <button class="btn danger" onclick="mobSwReset()">↺ Sıfırla</button>
+        </div>
+        <div id="mSwLaps" class="lap-box"></div>
+      </div>
+
+      <!-- ALARM COUNTDOWN WITH 3-COLUMN 10-HOUR SWIPE WHEEL -->
+      <div id="mTimerCd" class="hidden">
+        <div id="mCdBig" class="t-big">05:00</div>
+        <div class="wheel-stage">
+          <div class="wheel-highlight"></div>
+          <div class="wheel-col-wrap"><div id="wCdHr" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">sa</span></div>
+          <span class="wheel-colon">:</span>
+          <div class="wheel-col-wrap"><div id="wCdMin" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">dk</span></div>
+          <span class="wheel-colon">:</span>
+          <div class="wheel-col-wrap"><div id="wCdSec" class="wheel-drum" style="width:52px;"></div><span class="wheel-unit">sn</span></div>
+        </div>
+        <div class="grid4" style="margin-bottom:9px;">
+          <button class="btn sm" onclick="mobCdPreset(5)">5 dk</button>
+          <button class="btn sm" onclick="mobCdPreset(60)">1 sa</button>
+          <button class="btn sm" onclick="mobCdPreset(300)">5 sa</button>
+          <button class="btn sm" onclick="mobCdPreset(600)">10 sa</button>
+        </div>
+        <div class="grid2">
+          <button id="mBtnCdGo" class="btn primary" onclick="mobCdToggle()">▶ Başlat</button>
+          <button class="btn" onclick="mobCdReset()">↺ Sıfırla</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mod-quickTools" class="card">
+      <div class="kicker">HIZLI SİSTEM ARAÇLARI</div>
+      <div class="grid2">
+        <button class="btn" onclick="sysDirect('nightlight')">🌙 Gece Parlaklığı</button>
+        <button class="btn" onclick="screenOff()">🖥 Ekranı Kapat</button>
+        <button class="btn" onclick="sysDirect('snip')">✂️ Ekran Alıntısı</button>
+        <button class="btn" onclick="sysDirect('taskmgr')">📈 Görev Yöneticisi</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: DONANIM ==================== -->
+  <section id="pane-devices" class="mob-pane hidden">
+    <!-- BLIC T60 RGB (AUTOMATICALLY HIDDEN WHEN DISCONNECTED!) -->
+    <div id="mod-blicRgb" class="card">
+      <div class="kicker">BLIC T60 (%60) GERÇEK KLAVYE RGB</div>
+      <div class="swatches">
+        <button class="sw" style="background:#00e664" onclick="setRgb('#00e664','static')"></button>
+        <button class="sw" style="background:#ff2e55" onclick="setRgb('#ff2e55','static')"></button>
+        <button class="sw" style="background:#00b4ff" onclick="setRgb('#00b4ff','static')"></button>
+        <button class="sw" style="background:#a855f7" onclick="setRgb('#a855f7','static')"></button>
+        <button class="sw" style="background:#ffd000" onclick="setRgb('#ffd000','static')"></button>
+        <button class="sw" style="background:#00ffd5" onclick="setRgb('#00ffd5','static')"></button>
+        <button class="sw" style="background:#ffffff" onclick="setRgb('#ffffff','static')"></button>
+      </div>
+      <div class="grid4">
+        <button class="btn sm" onclick="setRgb('#00e664','emerald_wave')">Yeşil</button>
+        <button class="btn sm" onclick="setRgb('#00e664','rainbow')">Rainbow</button>
+        <button class="btn sm" onclick="setRgb('#00e664','music')">🎵 Müzik</button>
+        <button class="btn sm danger" onclick="resetBlicRgb()">↺ Fabrika</button>
+      </div>
+    </div>
+
+    <div id="mod-laptopRgb" class="card">
+      <div class="kicker">MONSTER LAPTOP DAHİLİ KLAVYE IŞIĞI</div>
+      <div class="swatches">
+        <button class="sw" style="background:#00e664" onclick="setLapRgb('#00e664','static')"></button>
+        <button class="sw" style="background:#ff2e55" onclick="setLapRgb('#ff2e55','static')"></button>
+        <button class="sw" style="background:#00b4ff" onclick="setLapRgb('#00b4ff','static')"></button>
+        <button class="sw" style="background:#a855f7" onclick="setLapRgb('#a855f7','static')"></button>
+        <button class="sw" style="background:#ff7a00" onclick="setLapRgb('#ff7a00','static')"></button>
+        <button class="sw" style="background:#ffffff" onclick="setLapRgb('#ffffff','static')"></button>
+      </div>
+      <div class="grid3">
+        <button class="btn sm" onclick="setLapRgb(null,'breathe')">Nefes</button>
+        <button class="btn sm" onclick="setLapRgb(null,'rainbow')">Gökkuşağı</button>
+        <button class="btn sm danger" onclick="setLapRgb(null,'off')">Kapat</button>
+      </div>
+    </div>
+
+    <div id="mod-mouseMacro" class="card">
+      <div class="kicker">FARE SERİ TIKLAMA &amp; OYUN KİLİDİ</div>
+      <div class="grid2">
+        <button id="mBtnRapidFire" class="btn" onclick="toggleRapidFire()">⚡ Seri Tık (F8): Kapalı</button>
+        <button id="mBtnWinLock" class="btn" onclick="toggleWinLock()">🔒 Win Kilidi: Kapalı</button>
+      </div>
+    </div>
+
+    <div id="mod-lolAutoAccept" class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <div class="kicker" style="margin:0;">🎮 OTO MAÇ KABUL (LOL &amp; CS2)</div>
+        <span id="mLolPhase" style="font-size:10.5px;font-weight:800;color:var(--green);">Beklemede</span>
+      </div>
+      <div id="mLolStats" style="font-size:11px;color:var(--muted);margin-bottom:9px;">LoL &amp; CS2 maç bulduğunda sessizce onaylar · Kabul: 0</div>
+      <button id="mBtnLolAuto" class="btn" style="width:100%;margin-bottom:8px;" onclick="toggleMobLol()">🎮 Oto Maç Kabul: Kapalı</button>
+      <div class="grid2">
+        <button id="mBtnSubLol" class="btn sm active" onclick="toggleMobGameSub('lol')">✓ LoL</button>
+        <button id="mBtnSubCs2" class="btn sm active" onclick="toggleMobGameSub('cs2')">✓ CS2</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: MONSTER ==================== -->
+  <section id="pane-monster" class="mob-pane hidden">
+    <div id="mod-monster" class="card">
+      <div class="mon-hero">
+        <img src="/monster-logo.svg" alt="Monster" />
+        <div style="min-width:0;">
+          <div style="font-size:13.5px;font-weight:900;color:var(--text);">MONSTER ABRA A5 V20.4</div>
+          <div id="mobFanTelemetry" style="font-size:11px;color:var(--green);margin-top:2px;">RTX 4050 · Fan durumu okunuyor...</div>
+        </div>
+      </div>
+      <div class="kicker">FAN MODLARI</div>
+      <div class="grid2" style="margin-bottom:14px;">
+        <button class="btn fan-b" data-f="quiet" onclick="setFan('quiet')">🔇 Sessiz</button>
+        <button class="btn fan-b" data-f="auto" onclick="setFan('auto')">⚙️ Otomatik</button>
+        <button class="btn fan-b" data-f="gaming" onclick="setFan('gaming')">🎮 Oyun</button>
+        <button class="btn fan-b" data-f="turbo" onclick="setFan('turbo')">🔥 Turbo ⚡</button>
+      </div>
+      <div class="kicker">PERFORMANS PROFİLİ</div>
+      <div class="grid3" style="margin-bottom:14px;">
+        <button class="btn" onclick="setMonPreset('office')">Ofis</button>
+        <button class="btn" onclick="setMonPreset('gaming')">Oyun</button>
+        <button class="btn" onclick="setMonPreset('turbo')">Turbo</button>
+      </div>
+      <div class="kicker">EKRAN YENİLEME HIZI &amp; PANEL</div>
+      <div class="grid3">
+        <button class="btn" onclick="setHz(60)">60 Hz</button>
+        <button class="btn" onclick="setHz(144)">144 Hz</button>
+        <button class="btn danger" onclick="screenOff()">Ekran Kapat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: UYGULAMA (GOOGLE-STYLE INSTANT SEARCH + CLOSE + USAGE) ==================== -->
+  <section id="pane-apps" class="mob-pane hidden">
+    <div id="mod-appsLaunch" class="card">
+      <div class="kicker">🔍 PC'DE UYGULAMA ARA &amp; AÇ (ANINDA ÖNERİ)</div>
+      <input id="mobAppSearch" class="inp" type="text" placeholder="🔍 Uygulama ara..." autocomplete="off" />
+      <div id="mobLaunchList" class="hidden" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;margin-top:9px;"></div>
+    </div>
+
+    <div id="mod-appsClose" class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <div class="kicker" style="margin:0;">🪟 AÇIK PC UYGULAMALARI (KAPAT)</div>
+        <button class="btn sm" onclick="loadMobileApps()">Yenile</button>
+      </div>
+      <div id="mobAppsList" style="display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--muted);">Yükleniyor...</div>
+    </div>
+
+    <div id="mod-usage" class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <div class="kicker" style="margin:0;">📈 KULLANIM SÜRELERİ</div>
+        <strong id="mobUsageTotal" style="font-size:12px;color:var(--green);">0 sn</strong>
+      </div>
+      <div class="seg-bar">
+        <button id="mUBtnDay" class="seg-btn active" onclick="setMobUsagePeriod('day')">Günlük</button>
+        <button id="mUBtnWeek" class="seg-btn" onclick="setMobUsagePeriod('week')">Haftalık</button>
+        <button id="mUBtnMonth" class="seg-btn" onclick="setMobUsagePeriod('month')">Aylık</button>
+      </div>
+      <div id="mobUsageList" style="font-size:12px;color:var(--muted);">Yükleniyor...</div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 5: DİZİLER & YOUTUBE KANALLARI ==================== -->
+  <section id="pane-series" class="mob-pane hidden">
+    <div id="mod-series" class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <div class="kicker" style="margin:0;">🎬 DİZİLERİM &amp; FRAGMANLAR</div>
+        <button class="btn sm" onclick="refreshMobSeries()">Yenile</button>
+      </div>
+      <div id="mobSeriesList" style="font-size:12px;color:var(--muted);">Dizi bilgileri yükleniyor...</div>
+    </div>
+
+    <div id="mod-ytChannels" class="card">
+      <div class="row" style="margin-bottom:9px;">
+        <div class="kicker" style="margin:0;">▶ YOUTUBE KANALLARIM</div>
+        <button class="btn sm" onclick="refreshMobYt()">Tara</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="mobYtSearch" class="inp" type="text" placeholder="🔍 Kanal ara (★ Favori / Sil)..." style="padding:8px 10px;font-size:12.5px;" oninput="renderMobYt(null)" autocomplete="off" />
+      </div>
+      <div id="mobYtSearchRes" class="hidden" style="margin-bottom:9px;background:#060c09;border:1px solid #1d3527;border-radius:10px;padding:6px;"></div>
+      <div class="row" style="margin-bottom:9px;">
+        <input id="mobYtQuery" class="inp" type="text" placeholder="+ Yeni @KanalAdi ekle..." style="padding:8px 10px;font-size:12px;" />
+        <button class="btn primary sm" style="white-space:nowrap;" onclick="addMobYt()">+ Ekle</button>
+      </div>
+      <div id="mobYtVideos" style="font-size:12px;color:var(--muted);">Henüz takip edilen kanal yok.</div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 6: MAİLLERİM ÖZEL KUTUSU ==================== -->
+  <section id="pane-mail" class="mob-pane hidden">
+    <div id="mod-mail" class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <div>
+          <div class="kicker" style="margin:0;">📧 MAİLLERİM ÖZEL KUTUSU</div>
+          <div id="mobMailAcct" style="font-size:11px;color:var(--muted);margin-top:2px;">Bağlı değil</div>
+        </div>
+        <button class="btn sm primary" onclick="syncMobMail()">Yenile</button>
+      </div>
+      <div id="mobMailList" style="font-size:12px;color:var(--muted);">PC'deki Mail sekmesinden hesabını bağladığında maillerin burada görünecek.</div>
+      <div id="mobMailReader" class="hidden" style="margin-top:10px;">
+        <button class="btn sm" onclick="closeMobMailReader()" style="margin-bottom:8px;">← Gelen Kutusuna Dön</button>
+        <div id="mobMailSubj" style="font-size:15px;font-weight:800;color:var(--green);"></div>
+        <div id="mobMailFrom" style="font-size:11px;color:var(--muted);margin-top:3px;"></div>
+        <div id="mobMailBody" class="m-mail-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CUSTOMIZABLE BOTTOM TAB BAR (ORDER & VISIBILITY SYNCED FROM PC!) -->
+  <nav id="mobTabBar" class="mob-tab-bar"></nav>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const get = (u) => fetch(u).then(r => r.json());
+    const post = (u, b = {}) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json());
+    let sayTimer = null;
+    const say = (m) => {
+      const el = $("statusMsg");
+      if (!el) return;
+      el.textContent = m;
+      el.classList.add("show");
+      clearTimeout(sayTimer);
+      sayTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    };
+    const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+    let pairToken = localStorage.getItem("meleven_phone_token") || "";
+    let credIdB64 = localStorage.getItem("meleven_bio_cred") || "";
+    let lastMasterMuted = false, lastRfOn = false, lastWinLock = false, lastLolOn = false, lastSubLol = true, lastSubCs2 = true;
+    let activeTab = "system", lastTabSig = "", mobUsagePeriod = "day", lapColor = "#00e664";
+    let allMobApps = [], mobMailCache = [];
+
+    // Wheel values (up to 10 hours!)
+    const wheelVal = { lockHr: 0, lockMin: 15, lockSec: 0, cdHr: 0, cdMin: 5, cdSec: 0 };
+    // Stopwatch & Countdown Alarm state
+    let mSwRun = false, mSwMs = 0, mSwStart = 0, mSwTimer = null, mSwLaps = [];
+    let mCdRun = false, mCdRem = 300, mCdTimer = null;
+
+    const TAB_DEFS = {
+      system:  { ico: "📊", lbl: "Sistem",   sub: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
+      devices: { ico: "🎮", lbl: "Donanım",  sub: "Blic T60 RGB, Laptop Işığı & Fare Makro" },
+      monster: { ico: `<img src="/monster-logo.svg" alt="Monster" />`, lbl: "Monster", sub: "Monster Abra A5 Fan, Profil & 144Hz" },
+      apps:    { ico: "🪟", lbl: "Uygulama", sub: "Anında Uygulama Aç/Kapat & Süreler" },
+      series:  { ico: "🎬", lbl: "Sosyal",   sub: "Sosyal Medya · Diziler & YouTube Kanalları" },
+      mail:    { ico: "📧", lbl: "Mail",     sub: "Maillerim Özel Kutusu" },
+    };
+
+    // --- TOUCH SWIPE WHEEL PICKER ---
+    function buildWheelDrum(elId, maxVal, key, initVal) {
+      const el = $(elId);
+      if (!el) return;
+      let html = `<div class="wheel-pad"></div>`;
+      for (let i = 0; i <= maxVal; i++) {
+        html += `<div class="wheel-item" data-v="${i}">${String(i).padStart(2, "0")}</div>`;
+      }
+      html += `<div class="wheel-pad"></div>`;
+      el.innerHTML = html;
+
+      const updateHighlight = () => {
+        const idx = Math.max(0, Math.min(maxVal, Math.round(el.scrollTop / 38)));
+        if (wheelVal[key] !== idx) {
+          wheelVal[key] = idx;
+          if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+          if ((key === "cdHr" || key === "cdMin" || key === "cdSec") && !mCdRun) {
+            mCdRem = wheelVal.cdHr * 3600 + wheelVal.cdMin * 60 + wheelVal.cdSec;
+            $("mCdBig").textContent = fmtMs(mCdRem);
+          }
+        }
+        el.querySelectorAll(".wheel-item").forEach((it, i) => it.classList.toggle("sel", i === idx));
+      };
+      el.addEventListener("scroll", updateHighlight, { passive: true });
+      el.scrollTop = initVal * 38;
+      updateHighlight();
+    }
+
+    function spinWheelTo(prefix, hrs, mins, secs) {
+      const hEl = $(prefix === "lock" ? "wLockHr" : "wCdHr");
+      const mEl = $(prefix === "lock" ? "wLockMin" : "wCdMin");
+      const sEl = $(prefix === "lock" ? "wLockSec" : "wCdSec");
+      if (hEl) hEl.scrollTo({ top: hrs * 38, behavior: "smooth" });
+      if (mEl) mEl.scrollTo({ top: mins * 38, behavior: "smooth" });
+      if (sEl) sEl.scrollTo({ top: secs * 38, behavior: "smooth" });
+      wheelVal[prefix + "Hr"] = hrs;
+      wheelVal[prefix + "Min"] = mins;
+      wheelVal[prefix + "Sec"] = secs;
+    }
+
+    function renderBottomTabs(order, enabled) {
+      const ord = Array.isArray(order) && order.length ? order : ["system", "devices", "monster", "apps", "series", "mail"];
+      const en = enabled || {};
+      const visible = ord.filter(k => TAB_DEFS[k] && en[k] !== false);
+      const list = visible.length ? visible : ["system"];
+      const sig = list.join(",");
+      if (sig === lastTabSig) return;
+      lastTabSig = sig;
+      if (!list.includes(activeTab)) activeTab = list[0];
+      $("mobTabBar").innerHTML = list.map(k => `
+        <button class="mob-tab ${k === activeTab ? "active" : ""}" data-tab="${k}" onclick="switchMobTab('${k}')">
+          <span class="ico">${TAB_DEFS[k].ico}</span>
+          <span>${TAB_DEFS[k].lbl}</span>
+        </button>`).join("");
+      switchMobTab(activeTab);
+    }
+
+    function switchMobTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".mob-pane").forEach(p => p.classList.toggle("hidden", p.id !== `pane-${tab}`));
+      document.querySelectorAll(".mob-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      $("mobSubTitle").textContent = TAB_DEFS[tab]?.sub || "Mobil Kontrol Merkezi";
+      if (tab === "apps") { renderMobAppsInstant($("mobAppSearch").value); loadMobileApps(); loadMobUsage(); }
+      if (tab === "series") { loadMobSeries(); loadMobYt(); }
+      if (tab === "mail") loadMobMail();
+    }
+
+    function switchMobTimer(m) {
+      $("mBtnTLock").classList.toggle("active", m === "lock");
+      $("mBtnTSw").classList.toggle("active", m === "sw");
+      $("mBtnTCd").classList.toggle("active", m === "cd");
+      $("mTimerLock").classList.toggle("hidden", m !== "lock");
+      $("mTimerSw").classList.toggle("hidden", m !== "sw");
+      $("mTimerCd").classList.toggle("hidden", m !== "cd");
+    }
+
+    // Stopwatch
+    const fmtSw = (ms) => {
+      const cs = Math.floor(ms / 10) % 100, s = Math.floor(ms / 1000) % 60, m = Math.floor(ms / 60000);
+      return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${String(cs).padStart(2,"0")}`;
+    };
+    const drawMobSw = () => { $("mSwBig").textContent = fmtSw(mSwRun ? mSwMs + (performance.now() - mSwStart) : mSwMs); };
+    function mobSwToggle() {
+      if (mSwRun) { mSwMs += performance.now() - mSwStart; mSwRun = false; clearInterval(mSwTimer); $("mBtnSwGo").textContent = "▶ Devam"; }
+      else { mSwStart = performance.now(); mSwRun = true; mSwTimer = setInterval(drawMobSw, 50); $("mBtnSwGo").textContent = "⏸ Duraklat"; }
+      drawMobSw();
+    }
+    function mobSwLap() {
+      const cur = mSwRun ? mSwMs + (performance.now() - mSwStart) : mSwMs;
+      if (cur <= 0) return;
+      mSwLaps.unshift({ i: mSwLaps.length + 1, t: cur });
+      $("mSwLaps").innerHTML = mSwLaps.map(l => `<div class="lap-row"><span>Tur #${l.i}</span><strong style="color:var(--green);">${fmtSw(l.t)}</strong></div>`).join("");
+    }
+    function mobSwReset() { mSwRun = false; clearInterval(mSwTimer); mSwMs = 0; mSwLaps = []; $("mBtnSwGo").textContent = "▶ Başlat"; $("mSwLaps").innerHTML = ""; drawMobSw(); }
+
+    // Countdown Alarm (Wheel-driven!)
+    const fmtMs = (sec) => {
+      const s = Math.max(0, sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+      return h > 0 ? `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}` : `${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}`;
+    };
+    function mobCdPreset(totalMins) {
+      spinWheelTo("cd", Math.floor(totalMins / 60), totalMins % 60, 0);
+      mCdRun = false; clearInterval(mCdTimer); mCdRem = totalMins * 60;
+      $("mCdBig").textContent = fmtMs(mCdRem);
+      mobCdToggle();
+    }
+    function mobCdToggle() {
+      if (mCdRun) { mCdRun = false; clearInterval(mCdTimer); $("mBtnCdGo").textContent = "▶ Devam"; return; }
+      if (mCdRem <= 0 || $("mBtnCdGo").textContent.includes("Başlat")) {
+        const tot = wheelVal.cdHr * 3600 + wheelVal.cdMin * 60 + wheelVal.cdSec;
+        if (tot < 1) { say("Tekerleği kaydırıp en az 1 sn seç!"); return; }
+        mCdRem = tot;
+      }
+      mCdRun = true; $("mBtnCdGo").textContent = "⏸ Duraklat"; $("mCdBig").textContent = fmtMs(mCdRem);
+      mCdTimer = setInterval(() => {
+        mCdRem = Math.max(0, mCdRem - 1);
+        $("mCdBig").textContent = fmtMs(mCdRem);
+        if (mCdRem <= 0) {
+          mCdRun = false; clearInterval(mCdTimer); $("mBtnCdGo").textContent = "▶ Başlat";
+          if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+          say("⏰ Sayaç süresi doldu!");
+        }
+      }, 1000);
+    }
+    function mobCdReset() {
+      mCdRun = false; clearInterval(mCdTimer);
+      mCdRem = Math.max(1, wheelVal.cdHr * 3600 + wheelVal.cdMin * 60 + wheelVal.cdSec);
+      $("mCdBig").textContent = fmtMs(mCdRem); $("mBtnCdGo").textContent = "▶ Başlat";
+    }
+
+    // WebAuthn Biometric
+    async function tryEnrollWebAuthn() {
+      if (!window.PublicKeyCredential || !navigator.credentials) return false;
+      try {
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            rp: { name: "Meleven driver (M11)" },
+            user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "meleven-user", displayName: "Meleven Sahibi" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+            timeout: 30000,
+          }
+        });
+        if (cred && cred.rawId) { credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId))); localStorage.setItem("meleven_bio_cred", credIdB64); return true; }
+      } catch {}
+      return false;
+    }
+    async function verifyBiometricOnPhone() {
+      if (window.PublicKeyCredential && navigator.credentials && credIdB64) {
+        try {
+          const raw = Uint8Array.from(atob(credIdB64), c => c.charCodeAt(0));
+          const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: raw }], userVerification: "required", timeout: 30000 } });
+          if (a) return "webauthn_biometric";
+        } catch { return null; }
+      }
+      return "paired_phone_confirm";
+    }
+
+    $("btnPair").addEventListener("click", async () => {
+      const pin = $("inpPin").value.trim();
+      const bioOk = await tryEnrollWebAuthn();
+      const res = await post("/api/phone/pair", { pin, biometricEnrolled: bioOk });
+      if (res.ok) { pairToken = res.token; localStorage.setItem("meleven_phone_token", pairToken); $("pairCard").classList.add("hidden"); say(bioOk ? "Biyometrik ile eşleştirildi!" : "Telefon eşleştirildi!"); }
+      else say(res.error || "PIN hatalı!");
+    });
+    $("btnBioUnlock").addEventListener("click", async () => {
+      const method = await verifyBiometricOnPhone();
+      if (!method) { say("Biyometrik doğrulama iptal edildi."); return; }
+      const res = await post("/api/phone/approve-unlock", { token: pairToken, method });
+      if (res.ok) { $("unlockCard").classList.add("hidden"); say("✓ Biyometrik doğrulama başarılı — PC kilidi açıldı!"); }
+      else say(res.error || "Onaylanamadı.");
+    });
+
+    // Actions
+    async function spCmd(a) { renderSp(await post("/api/spotify/control", { action: a })); }
+    async function setFan(m) { const r = await post("/api/monster/fan-mode", { mode: m }); say(r.message || "Fan güncellendi"); poll(); }
+    async function setMonPreset(p) { await post("/api/monster/preset", { preset: p }); say("Monster profili uygulandı!"); poll(); }
+    async function setHz(hz) { const r = await post("/api/monster/display/hz", { hz }); say(r.message || `${hz} Hz`); }
+    async function screenOff() { await post("/api/monster/display/off"); say("PC ekranı kapatıldı!"); }
+    async function setRgb(c, m) { await post("/api/keyboard/blic-rgb", { color: c, mode: m, active: true }); say("Blic T60 ışığı güncellendi!"); }
+    async function resetBlicRgb() { const r = await post("/api/keyboard/blic-rgb/reset"); say(r.message || "Blic T60 fabrika ayarlarına döndürüldü!"); }
+    async function setLapRgb(c, m) {
+      if (c) lapColor = c;
+      const r = await post("/api/monster/laptop-kbd", { color: lapColor, mode: m, brightness: m === "off" ? 0 : 4, power: m !== "off" });
+      say(r.message || "Laptop klavye ışığı güncellendi!");
+    }
+    async function toggleRapidFire() {
+      const r = await post("/api/mouse/rapidfire", { enabled: !lastRfOn });
+      lastRfOn = !!r.enabled;
+      $("mBtnRapidFire").textContent = `⚡ Seri Tık (F8): ${lastRfOn ? "AÇIK" : "Kapalı"}`;
+      $("mBtnRapidFire").classList.toggle("active", lastRfOn);
+      say(lastRfOn ? "Fare seri tıklama açıldı!" : "Fare seri tıklama kapatıldı.");
+    }
+    async function toggleWinLock() {
+      lastWinLock = !lastWinLock;
+      await post("/api/keyboard/gaming-lock", { blockWinKey: lastWinLock });
+      $("mBtnWinLock").textContent = `🔒 Win Kilidi: ${lastWinLock ? "AÇIK" : "Kapalı"}`;
+      $("mBtnWinLock").classList.toggle("active", lastWinLock);
+      say(lastWinLock ? "Windows tuşu kilitlendi." : "Windows tuşu açıldı.");
+    }
+    async function toggleMobLol() {
+      const r = await post("/api/game/auto-accept", { enabled: !lastLolOn });
+      lastLolOn = !!r.enabled;
+      $("mBtnLolAuto").textContent = `🎮 Oto Maç Kabul: ${lastLolOn ? "AÇIK ✓" : "Kapalı"}`;
+      $("mBtnLolAuto").classList.toggle("active", lastLolOn);
+      say(lastLolOn ? "🎮 LoL & CS2 Oto Maç Kabul AÇILDI!" : "Oto Maç Kabul kapatıldı.");
+    }
+    async function toggleMobGameSub(which) {
+      const body = which === "lol" ? { lolEnabled: !lastSubLol } : { cs2Enabled: !lastSubCs2 };
+      const r = await post("/api/game/auto-accept", body);
+      lastSubLol = r.lolEnabled !== false; lastSubCs2 = r.cs2Enabled !== false;
+      $("mBtnSubLol").textContent = lastSubLol ? "✓ LoL" : "LoL";
+      $("mBtnSubLol").classList.toggle("active", lastSubLol);
+      $("mBtnSubCs2").textContent = lastSubCs2 ? "✓ CS2" : "CS2";
+      $("mBtnSubCs2").classList.toggle("active", lastSubCs2);
+    }
+    async function toggleMute() { await post("/api/audio/state", { id: "", muted: !lastMasterMuted }); poll(); }
+    async function toggleMic() { const r = await post("/api/audio/mic-toggle"); say(r.muted ? "Mikrofon kapatıldı" : "Mikrofon açıldı"); }
+    async function sysDirect(a) { const r = await post("/api/system/action", { action: a, mode: "direct" }); say(r.message || "Uygulandı"); }
+    async function lockNow() { await post("/api/system/action", { action: "lock", mode: "direct" }); say("PC ekranı kilitlendi!"); }
+    async function startLockMin(mins) { await post("/api/system/lock-timer/start", { seconds: mins * 60 }); say(`${mins} dk kilit zamanlayıcısı başladı!`); poll(); }
+    async function startLockCustom() {
+      const tot = wheelVal.lockHr * 3600 + wheelVal.lockMin * 60 + wheelVal.lockSec;
+      if (tot < 5) { say("Tekerleği kaydırıp en az 5 saniye seç!"); return; }
+      await post("/api/system/lock-timer/start", { seconds: tot });
+      say(`${wheelVal.lockHr} sa ${wheelVal.lockMin} dk ${wheelVal.lockSec} sn kilit zamanlayıcısı başladı!`); poll();
+    }
+
+    // --- GOOGLE-LIKE SEMANTIC + TYPO-TOLERANT INSTANT APP SEARCH ON MOBILE ---
+    const normTr = (s) => String(s || "").toLowerCase().replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ı/g,"i").replace(/İ/g,"i").replace(/ö/g,"o").replace(/ç/g,"c");
+    function editDist(a, b) {
+      if (Math.abs(a.length - b.length) > 3) return 4;
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+      for (let j = 1; j <= b.length; j++) {
+        let p = dp[0]; dp[0] = j;
+        for (let i = 1; i <= a.length; i++) { const t = dp[i]; dp[i] = a[i-1] === b[j-1] ? p : 1 + Math.min(p, dp[i], dp[i-1]); p = t; }
+      }
+      return dp[a.length];
+    }
+    function scoreOneTok(nl, words, tags, tWords, q) {
+      if (!q) return 50;
+      if (nl.startsWith(q)) return 1200 - nl.length;
+      if (words.some(w => w.startsWith(q))) return 900 - nl.length;
+      const idx = nl.indexOf(q);
+      if (idx >= 0) return 680 - idx * 3 - nl.length;
+      if (tWords.some(w => w.startsWith(q))) return 560 - nl.length;
+      if (tags.includes(q)) return 460 - nl.length;
+      let qi = 0;
+      for (let i = 0; i < nl.length && qi < q.length; i++) if (nl[i] === q[qi]) qi++;
+      if (qi === q.length) return 320 - nl.length;
+      if (q.length >= 3) {
+        for (const w of [...words, ...tWords]) {
+          const d = editDist(q, w.slice(0, Math.max(q.length, w.length)));
+          if (d <= (q.length >= 5 ? 2 : 1)) return 290 - d * 50;
+        }
+      }
+      return 0;
+    }
+    function fuzzyRank(app, qRaw) {
+      const q = normTr(qRaw).trim();
+      if (!q) return 50;
+      const nl = normTr(app.name || ""), tags = normTr(app.tags || "");
+      const words = nl.split(/[\s\-_.]+/).filter(Boolean);
+      const tWords = tags.split(/\s+/).filter(Boolean);
+      const whole = scoreOneTok(nl, words, tags, tWords, q);
+      if (whole > 0) return whole;
+      const parts = q.split(/\s+/).filter(Boolean);
+      if (parts.length > 1) {
+        let sum = 0, hits = 0;
+        for (const p of parts) { const s = scoreOneTok(nl, words, tags, tWords, p); if (s > 0) { sum += s; hits++; } }
+        if (hits > 0) return Math.round((sum / parts.length) * (hits === parts.length ? 1.15 : 0.72));
+      }
+      return 0;
+    }
+    function hiMatch(name, q) {
+      if (!q) return esc(name);
+      const i = normTr(name).indexOf(normTr(q));
+      if (i >= 0) return `${esc(name.slice(0,i))}<mark>${esc(name.slice(i, i + q.length))}</mark>${esc(name.slice(i + q.length))}`;
+      const firstTok = normTr(q).split(/\s+/)[0] || "";
+      const j = firstTok ? normTr(name).indexOf(firstTok) : -1;
+      return j >= 0 ? `${esc(name.slice(0,j))}<mark>${esc(name.slice(j, j + firstTok.length))}</mark>${esc(name.slice(j + firstTok.length))}` : esc(name);
+    }
+    function renderMobAppsInstant(query = "") {
+      const q = (query || "").trim();
+      const box = $("mobLaunchList");
+      if (!q) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      if (!allMobApps.length) { preloadMobApps(); return; }
+      const ranked = allMobApps.map(a => ({ a, s: fuzzyRank(a, q) })).filter(x => x.s > 0).sort((x,y) => y.s - x.s).slice(0, 16).map(x => x.a);
+      if (!ranked.length) { box.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">Eşleşen uygulama bulunamadı.</div>`; return; }
+      box.innerHTML = ranked.map(a => `
+        <div class="row" style="background:#070b09;border:1px solid #17241d;border-radius:9px;padding:7px 10px;">
+          <span style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${hiMatch(a.name, q)}</span>
+          <button class="btn primary sm" onclick='launchMobApp(${JSON.stringify(a.target)})'>Aç ▶</button>
+        </div>`).join("");
+    }
+    async function preloadMobApps() {
+      try { const r = await get("/api/apps/installed?limit=400"); allMobApps = r.apps || []; renderMobAppsInstant($("mobAppSearch").value); } catch {}
+    }
+    async function launchMobApp(target) { const r = await post("/api/apps/launch", { target }); say(r.message || "Başlatıldı!"); setTimeout(loadMobileApps, 1000); }
+
+    async function loadMobileApps() {
+      try {
+        const res = await get("/api/apps");
+        const apps = res.apps || [];
+        const box = $("mobAppsList");
+        if (!apps.length) { box.innerHTML = "Açık uygulama yok."; return; }
+        box.innerHTML = apps.slice(0, 12).map(a => `
+          <div class="row" style="background:#070b09;border:1px solid #17241d;border-radius:9px;padding:8px 10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:800;color:#f3f7f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
+              <div style="font-size:10.5px;color:#8fa698;">${a.ramMb} MB RAM</div>
+            </div>
+            <button class="btn danger sm" onclick="closeMobApp(${a.pid},${a.hwnd})">Kapat ✕</button>
+          </div>`).join("");
+      } catch {}
+    }
+    async function closeMobApp(pid, hwnd) { const r = await post("/api/apps/close", { pid, hwnd, force: false }); say(r.message || "Uygulama kapatıldı"); setTimeout(loadMobileApps, 450); }
+
+    function setMobUsagePeriod(p) {
+      mobUsagePeriod = p;
+      $("mUBtnDay").classList.toggle("active", p === "day");
+      $("mUBtnWeek").classList.toggle("active", p === "week");
+      $("mUBtnMonth").classList.toggle("active", p === "month");
+      loadMobUsage();
+    }
+    async function loadMobUsage() {
+      try {
+        const d = await get(`/api/usage?period=${mobUsagePeriod}`);
+        $("mobUsageTotal").textContent = d.totalFormatted || "0 sn";
+        const apps = d.apps || [];
+        if (!apps.length) { $("mobUsageList").innerHTML = "Henüz kayıt yok."; return; }
+        const maxS = Math.max(1, apps[0].seconds);
+        $("mobUsageList").innerHTML = apps.slice(0, 10).map(a => `
+          <div class="u-row">
+            <div class="row"><strong style="font-size:12px;">${esc(a.name)}</strong><span style="font-size:11.5px;color:var(--green);font-weight:800;">${esc(a.formatted)}</span></div>
+            <div class="u-bar"><div class="u-fill" style="width:${Math.max(3, Math.round(a.seconds / maxS * 100))}%;"></div></div>
+          </div>`).join("");
+      } catch {}
+    }
+
+    // Series + Followed YouTube Channels
+    async function loadMobSeries() { try { renderMobSeries(await get("/api/series")); } catch {} }
+    async function refreshMobSeries() { say("Fragmanlar taranıyor..."); try { renderMobSeries(await post("/api/series/refresh")); say("Diziler güncellendi!"); } catch {} }
+    function renderMobSeries(d) {
+      const list = d?.series || [];
+      if (!list.length) { $("mobSeriesList").innerHTML = "Takip edilen dizi yok."; return; }
+      $("mobSeriesList").innerHTML = list.map(s => `
+        <div style="background:#070b09;border:1px solid #17241d;border-radius:11px;padding:10px;margin-bottom:9px;">
+          <div class="row">
+            <div><strong style="font-size:13.5px;">${esc(s.title)}</strong><div style="font-size:10.5px;color:var(--green);margin-top:2px;">${esc(s.channel)} · ${esc(s.countdownText || s.scheduleLabel || "")}</div></div>
+            <div class="row" style="gap:4px;">
+              <button class="btn sm" onclick="stepEp('${s.id}',${Math.max(0, s.watchedEpisode - 1)})">−</button>
+              <span style="font-size:11.5px;font-weight:800;">${s.watchedEpisode}. Böl</span>
+              <button class="btn sm" onclick="stepEp('${s.id}',${s.watchedEpisode + 1})">+</button>
+            </div>
+          </div>
+          ${(s.news || []).slice(0, 2).map(n => `
+            <a class="yt-mini" href="${n.link}" target="_blank" rel="noopener">
+              ${n.thumbnail ? `<img src="${n.thumbnail}" alt="YT" />` : ""}
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11.5px;font-weight:700;line-height:1.3;">${esc(n.title)}</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:2px;">${esc(n.source)} · ${esc(n.timeAgo)}</div>
+              </div>
+            </a>`).join("")}
+        </div>`).join("");
+    }
+    async function stepEp(id, ep) { renderMobSeries(await post("/api/series/episode", { id, episode: ep })); }
+
+    let mobYtCache = null;
+    async function loadMobYt() { try { renderMobYt(await get("/api/youtube/channels")); } catch {} }
+    async function refreshMobYt() { say("YouTube kanalları taranıyor..."); try { renderMobYt(await post("/api/youtube/channels/refresh")); say("Kanallar güncellendi!"); } catch {} }
+    async function addMobYt() {
+      const q = $("mobYtQuery").value.trim(); if (!q) return;
+      say("Kanal aranıyor...");
+      const r = await post("/api/youtube/channels/add", { query: q });
+      if (r.ok) { $("mobYtQuery").value = ""; renderMobYt(r); say(r.message || "Kanal eklendi!"); }
+      else say(r.error || "Kanal bulunamadı!");
+    }
+    async function toggleMobYtFav(cid) {
+      const r = await post("/api/youtube/channels/favorite", { channelId: cid });
+      renderMobYt(r); if (r.message) say(r.message);
+    }
+    async function delMobYtCh(cid) {
+      const r = await post("/api/youtube/channels/remove", { channelId: cid });
+      renderMobYt(r); say("Kanal silindi.");
+    }
+    function renderMobYt(d) {
+      if (d) mobYtCache = d;
+      const data = mobYtCache;
+      if (!data) return;
+      const chs = data.channels || [];
+      const q = ($("mobYtSearch")?.value || "").trim().toLowerCase();
+      const sr = $("mobYtSearchRes");
+      if (sr) {
+        if (!q) { sr.classList.add("hidden"); sr.innerHTML = ""; }
+        else {
+          sr.classList.remove("hidden");
+          const m = chs.filter(c => (c.name || "").toLowerCase().includes(q)).slice(0, 8);
+          sr.innerHTML = m.length ? m.map(c => `
+            <div class="row" style="padding:5px 4px;border-bottom:1px solid #132119;">
+              <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${c.favorite ? "★ " : ""}${esc(c.name)}</span>
+              <div class="row" style="gap:5px;flex-shrink:0;">
+                <button class="btn sm" style="${c.favorite ? "border-color:#facc15;color:#facc15;" : ""}" onclick="toggleMobYtFav('${esc(c.channelId)}')">${c.favorite ? "★ Favori" : "☆ Favori"}</button>
+                <button class="btn sm danger" onclick="delMobYtCh('${esc(c.channelId)}')">Sil</button>
+              </div>
+            </div>`).join("") : `<div style="font-size:11px;color:var(--muted);padding:4px;">Eşleşen kanal bulunamadı.</div>`;
+        }
+      }
+      const _mCap = new Map();
+      const vids = (data.latestVideos || [])
+        .slice()
+        .sort((a, b) => ((b.favorite ? 1 : 0) - (a.favorite ? 1 : 0)) || ((a.ageHours ?? 999) - (b.ageHours ?? 999)))
+        .filter(v => { const k = v.channelId || v.channelName || ""; const n = (_mCap.get(k) || 0) + 1; _mCap.set(k, n); return n <= 2; });
+      if (!vids.length) { $("mobYtVideos").innerHTML = "Henüz takip edilen YouTube kanalı yok — yukarıdan @KanalAdi ekle!"; return; }
+      $("mobYtVideos").innerHTML = vids.slice(0, 12).map(v => `
+        <a class="yt-mini" href="${v.link}" target="_blank" rel="noopener" style="${v.favorite ? "border-color:rgba(250,204,21,0.5);" : ""}">
+          ${v.thumbnail ? `<img src="${v.thumbnail}" alt="YT" />` : ""}
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:11.5px;font-weight:700;line-height:1.3;">${v.favorite ? `<span style="color:#facc15;">★ </span>` : ""}${esc(v.title)}</div>
+            <div style="font-size:10px;color:${v.favorite ? "#facc15" : "var(--green)"};margin-top:2px;">${esc(v.channelName)} · ${esc(v.timeAgo)}</div>
+          </div>
+        </a>`).join("");
+    }
+
+    // Private Mail Inbox on Mobile
+    async function loadMobMail() { try { renderMobMail(await get("/api/mail")); } catch {} }
+    async function syncMobMail() { say("Mailler yenileniyor..."); try { renderMobMail(await post("/api/mail/sync")); say("Gelen kutusu güncellendi!"); } catch {} }
+    function renderMobMail(d) {
+      if (!d) return;
+      $("mobMailAcct").textContent = d.connected ? `${d.email} · ${d.unreadCount || 0} okunmamış` : "Bağlı değil (PC'den Mail bağla)";
+      const box = $("mobMailList");
+      if (!d.connected) { box.innerHTML = "PC'deki sağ üst <strong>📧 Mail</strong> butonundan hesabını bağladığında özel gelen kutun burada açılır."; return; }
+      mobMailCache = d.messages || [];
+      if (!mobMailCache.length) { box.innerHTML = "Gelen kutusu boş."; return; }
+      box.innerHTML = mobMailCache.slice(0, 15).map(m => `
+        <div class="m-mail-row ${m.unread ? "unread" : ""}" onclick="openMobMail('${esc(m.uid)}')">
+          <div class="row"><strong style="font-size:12px;">${esc(m.from)}</strong><span style="font-size:10px;color:var(--muted);">${esc(m.date)}</span></div>
+          <div style="font-size:12px;font-weight:700;color:var(--green);margin-top:2px;">${esc(m.subject)}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.snippet)}</div>
+        </div>`).join("");
+    }
+    function openMobMail(uid) {
+      const m = mobMailCache.find(x => x.uid === uid); if (!m) return;
+      $("mobMailList").classList.add("hidden");
+      $("mobMailReader").classList.remove("hidden");
+      $("mobMailSubj").textContent = m.subject;
+      $("mobMailFrom").textContent = `${m.fromFull || m.from} · ${m.date}`;
+      $("mobMailBody").textContent = m.body || m.snippet || "";
+    }
+    function closeMobMailReader() { $("mobMailReader").classList.add("hidden"); $("mobMailList").classList.remove("hidden"); }
+
+    // Sliders & Instant Search
+    $("slVol").addEventListener("input", e => ($("volLbl").textContent = e.target.value + "%"));
+    $("slVol").addEventListener("change", e => post("/api/audio/state", { id: "", volume: Number(e.target.value), muted: false }));
+    $("slBr").addEventListener("input", e => ($("brLbl").textContent = e.target.value + "%"));
+    $("slBr").addEventListener("change", e => post("/api/system/brightness", { brightness: Number(e.target.value) }));
+    $("slSpVol").addEventListener("input", e => ($("spVolLbl").textContent = e.target.value + "%"));
+    $("slSpVol").addEventListener("change", e => post("/api/spotify/volume", { volume: Number(e.target.value), muted: Number(e.target.value) === 0 }));
+    $("mobAppSearch").addEventListener("input", e => renderMobAppsInstant(e.target.value));
+
+    function renderSp(sp) {
+      if (!sp) return;
+      $("spSong").textContent = sp.track || "Spotify";
+      $("spArtist").textContent = sp.artist || "";
+      if ($("spEq")) $("spEq").classList.toggle("playing", !!(sp.isPlaying || (sp.running && sp.track && sp.track !== "Spotify" && sp.track !== "Duraklatıldı")));
+      if (document.activeElement !== $("slSpVol")) { $("slSpVol").value = sp.volume ?? 100; $("spVolLbl").textContent = (sp.volume ?? 100) + "%"; }
+    }
+
+    const WX_ICONS = { sun: "☀", partly: "⛅", cloud: "☁", fog: "🌫", rain: "🌧", snow: "❄", storm: "⛈" };
+    async function loadMobWeather() {
+      try {
+        const w = await get("/api/weather?force=0");
+        $("mobWxIco").textContent = WX_ICONS[w.icon] || "⛅";
+        $("mobWxMain").textContent = `${w.tempC ?? "--"}°C · ${w.city || "Şehir"}`;
+        $("mobWxSub").textContent = `${w.condition || ""} · Nem %${w.humidity ?? 0} · Rüzgar ${w.windKmh ?? 0} km/s`;
+      } catch {}
+    }
+
+    async function poll() {
+      try {
+        const [hb, tray, mon, sp, ms] = await Promise.all([
+          post("/api/phone/heartbeat", { token: pairToken }),
+          get("/api/system/tray?full=0"),
+          get("/api/monster/status?full=0"),
+          get("/api/spotify/state"),
+          get("/api/mouse/macros/status"),
+        ]);
+        $("connPill").textContent = hb.paired ? "Eşleşti ✓" : "Bağlı";
+        $("pairCard").classList.toggle("hidden", !!hb.paired);
+
+        // Apply PC-defined Bottom Tabs Order & Visibility + Module Visibility + Blic T60 Auto-Hide!
+        renderBottomTabs(hb.tabsOrder, hb.tabsEnabled);
+        const mods = hb.modules || {};
+        Object.keys(mods).forEach(k => {
+          const el = $(`mod-${k}`);
+          if (!el) return;
+          if (k === "blicRgb") {
+            el.classList.toggle("hidden", mods[k] === false || !hb.blicConnected);
+          } else {
+            el.classList.toggle("hidden", mods[k] === false);
+          }
+        });
+
+        const showUnlock = hb.paired && (hb.pendingUnlock || hb.lockTimer?.active);
+        $("unlockCard").classList.toggle("hidden", !showUnlock);
+        if (hb.pendingUnlock) $("unlockText").textContent = `PC Onay İstiyor: ${hb.pendingUnlock.reason} (${hb.pendingUnlock.remainingSec} sn)`;
+        else if (hb.lockTimer?.active) $("unlockText").textContent = `Ekran Kilidi Aktif (${hb.lockTimer.formatted}) — Telefondan biyometrik olarak iptal edebilirsin!`;
+
+        const cpuPct = Math.max(0, Math.min(100, Number(tray.cpu ?? 0)));
+        const gpuTemp = mon.gpu?.available ? Number(mon.gpu.tempC ?? 0) : 0;
+        const batPct = Math.max(0, Math.min(100, Number(tray.battery?.percent ?? 0)));
+        $("mCpu").textContent = `${cpuPct}%`;
+        $("mGpu").textContent = mon.gpu?.available ? `${gpuTemp}°C` : "--";
+        $("mBat").textContent = `${tray.battery?.percent ?? "--"}%`;
+        if ($("barCpu")) $("barCpu").style.width = `${cpuPct}%`;
+        if ($("barGpu")) {
+          $("barGpu").style.width = `${Math.min(100, Math.round(gpuTemp))}%`;
+          $("barGpu").style.background = gpuTemp >= 84 ? "#ff4d6d" : (gpuTemp >= 72 ? "#f59e0b" : "var(--green)");
+        }
+        if ($("barBat")) {
+          $("barBat").style.width = `${batPct}%`;
+          $("barBat").style.background = batPct <= 20 ? "#ff4d6d" : "var(--green)";
+        }
+        const ltTxt = tray.lockTimer?.active ? tray.lockTimer.formatted : "00:00";
+        $("mTimer").textContent = ltTxt;
+        $("mLockBig").textContent = ltTxt;
+        if ($("barTimer")) $("barTimer").style.opacity = tray.lockTimer?.active ? "1" : "0.25";
+
+        if (tray.masterAudio && !tray.masterAudio.error) {
+          lastMasterMuted = !!tray.masterAudio.muted;
+          if (document.activeElement !== $("slVol")) { $("slVol").value = tray.masterAudio.volume; $("volLbl").textContent = tray.masterAudio.volume + "%"; }
+        }
+        if (tray.brightness !== null && tray.brightness !== undefined && document.activeElement !== $("slBr")) {
+          $("slBr").value = tray.brightness; $("brLbl").textContent = tray.brightness + "%";
+        }
+        document.querySelectorAll(".fan-b").forEach(b => b.classList.toggle("active", b.dataset.f === mon.fan?.mode));
+        if ($("mobFanTelemetry")) {
+          const rpm = mon.fan?.cpuFanRpm ? ` · CPU Fan ${mon.fan.cpuFanRpm} RPM` : "";
+          $("mobFanTelemetry").textContent = `RTX 4050: ${mon.gpu?.tempC ?? "--"}°C · Yük %${mon.gpu?.utilPct ?? 0}${rpm}`;
+        }
+        if (ms?.rapidFire) {
+          lastRfOn = !!ms.rapidFire.enabled;
+          $("mBtnRapidFire").textContent = `⚡ Seri Tık (F8): ${lastRfOn ? "AÇIK" : "Kapalı"}`;
+          $("mBtnRapidFire").classList.toggle("active", lastRfOn);
+        }
+        if (hb.lol) {
+          lastLolOn = !!hb.lol.enabled;
+          lastSubLol = hb.lol.lolEnabled !== false;
+          lastSubCs2 = hb.lol.cs2Enabled !== false;
+          if ($("mLolPhase")) $("mLolPhase").textContent = hb.lol.phaseLabel || "Beklemede";
+          if ($("mLolStats")) $("mLolStats").textContent = `Kabul: ${hb.lol.acceptedCount || 0} (LoL: ${hb.lol.lolAccepted || 0} · CS2: ${hb.lol.cs2Accepted || 0})`;
+          if ($("mBtnLolAuto")) {
+            $("mBtnLolAuto").textContent = `🎮 Oto Maç Kabul: ${lastLolOn ? "AÇIK ✓" : "Kapalı"}`;
+            $("mBtnLolAuto").classList.toggle("active", lastLolOn);
+          }
+          if ($("mBtnSubLol")) { $("mBtnSubLol").textContent = lastSubLol ? "✓ LoL" : "LoL"; $("mBtnSubLol").classList.toggle("active", lastSubLol); }
+          if ($("mBtnSubCs2")) { $("mBtnSubCs2").textContent = lastSubCs2 ? "✓ CS2" : "CS2"; $("mBtnSubCs2").classList.toggle("active", lastSubCs2); }
+        }
+        renderSp(sp);
+      } catch {
+        $("connPill").textContent = "Bağlanıyor...";
+      }
+    }
+
+    // PWA Install Banner + Live Auto-Update Check (Zero Reinstall Needed!)
+    let deferredInstallPrompt = null;
+    let knownServerVersion = null;
+    const isStandalonePwa = () =>
+      !!(window.M11Android && window.M11Android.isNativeApk && window.M11Android.isNativeApk()) ||
+      window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+    function initPwa() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+      if (!isStandalonePwa()) {
+        $("btnTopQuickDl")?.classList.remove("hidden");
+        if (localStorage.getItem("m11_pwa_dismissed") !== "1") {
+          $("pwaInstallBanner")?.classList.remove("hidden");
+        }
+      }
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (!isStandalonePwa()) {
+          $("btnTopQuickDl")?.classList.remove("hidden");
+          $("pwaInstallBanner")?.classList.remove("hidden");
+        }
+      });
+      window.addEventListener("appinstalled", () => {
+        $("pwaInstallBanner")?.classList.add("hidden");
+        $("btnTopQuickDl")?.classList.add("hidden");
+        say("Meleven driver ana ekrana kuruldu! 🎉");
+      });
+      checkLiveAppUpdate();
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") { checkLiveAppUpdate(); poll(); }
+      });
+    }
+
+    async function triggerDirectDownload() {
+      // 1) If browser supports native 1-tap PWA install popup, launch it immediately!
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try {
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice && choice.outcome === "accepted") return;
+        } catch {}
+      }
+      // 2) Immediately start direct auto-download of the phone installer!
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+      const a = document.createElement("a");
+      a.href = `/api/mobile/download-app?platform=${isIos ? "ios" : "android"}&t=${Date.now()}`;
+      a.download = isIos ? "Meleven-M11.mobileconfig" : "Meleven-M11-App.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      say(isIos ? "iPhone uygulama profili indiriliyor..." : "Meleven M11 indiriliyor! İstersen ⋮ → Ana ekrana ekle de yapabilirsin.");
+      $("pwaManualGuide")?.classList.remove("hidden");
+    }
+    function dismissPwaBanner() {
+      localStorage.setItem("m11_pwa_dismissed", "1");
+      $("pwaInstallBanner")?.classList.add("hidden");
+    }
+    async function checkLiveAppUpdate() {
+      try {
+        const v = await get("/api/version");
+        if (!v?.version) return;
+        if (knownServerVersion && knownServerVersion !== v.version) {
+          say(`Yeni sürüm v${v.version} yüklendi, güncelleniyor...`);
+          setTimeout(() => location.reload(), 700);
+        }
+        knownServerVersion = v.version;
+      } catch {}
+    }
+
+    // Boot 3-column 10-hour wheels + tabs + data + PWA
+    buildWheelDrum("wLockHr", 10, "lockHr", 0);
+    buildWheelDrum("wLockMin", 59, "lockMin", 15);
+    buildWheelDrum("wLockSec", 59, "lockSec", 0);
+    buildWheelDrum("wCdHr", 10, "cdHr", 0);
+    buildWheelDrum("wCdMin", 59, "cdMin", 5);
+    buildWheelDrum("wCdSec", 59, "cdSec", 0);
+    renderBottomTabs(["system", "devices", "monster", "apps", "series", "mail"], {});
+    initPwa();
+    poll();
+    loadMobWeather();
+    preloadMobApps();
+    loadMobileApps();
+    loadMobUsage();
+    loadMobSeries();
+    loadMobYt();
+    loadMobMail();
+    setInterval(poll, 2000);
+    setInterval(() => { if (activeTab === "apps") { loadMobileApps(); loadMobUsage(); } }, 6000);
+    setInterval(loadMobWeather, 120000);
+    setInterval(checkLiveAppUpdate, 30000);
+  </script>
+</body>
+</html>

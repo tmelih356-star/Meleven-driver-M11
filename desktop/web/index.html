@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meleven driver (M11) — Donanım &amp; Sistem Kontrol Merkezi</title>
+  <meta name="theme-color" content="#00e664" />
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=2" sizes="192x192" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="ambient-glow"></div>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge"><img src="/icon-192.png?v=2" alt="M11" class="brand-logo-img" /></div>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-name">Meleven<span class="brand-dot"> driver</span></span>
+            <span class="version-pill">M11</span>
+          </div>
+          <div id="brandSubtitle" class="brand-sub">Bağlı Donanımlar · Fare, Klavye, Kulaklık &amp; Kamera Kontrolü</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="lockTimerTopBadge" class="status-chip green hidden" title="Ekran Kilitleme Geri Sayımı Aktif">
+          <span class="dot"></span>
+          <span>Kilit <strong id="lockTimerTopText">00:00</strong></span>
+        </div>
+        <div id="micMutedTopBadge" class="status-chip danger hidden"><span class="dot"></span>Mic Kapalı (F7)</div>
+        <div id="rapidFireTopBadge" class="status-chip warn hidden"><span class="dot"></span>Seri Tık (F8)</div>
+
+        <!-- LIVE WINDOWS SYSTEM TRAY STRIP (+ LIVE WEATHER) -->
+        <button id="btnOpenSystemTray" class="tray-strip" type="button" title="Sistem, Hava Durumu, Kilit Zamanlayıcısı, Parlaklık ve Şarj Merkezi">
+          <span class="tray-item tray-wx" id="trayWeatherMini">☀ --°C</span>
+          <span class="tray-sep"></span>
+          <span class="tray-item" id="trayWifiMini">Wi-Fi --</span>
+          <span class="tray-sep"></span>
+          <span class="tray-item" id="trayVolMini">Ses --%</span>
+          <span class="tray-sep"></span>
+          <span class="tray-item" id="trayBatMini">Pil --%</span>
+          <span class="tray-sep"></span>
+          <span class="tray-item tray-clock" id="trayClockMini">--:--</span>
+        </button>
+
+        <!-- MAIL INBOX BUTTON -->
+        <button id="btnOpenMail" class="bell-btn" type="button" title="Maillerim Özel Kutusu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span id="mailUnreadBadge" class="bell-badge hidden">0</span>
+        </button>
+
+        <!-- PHONE REMOTE BUTTON -->
+        <button id="btnOpenPhoneModal" class="bell-btn" type="button" title="Telefon Kontrolü & Biyometrik Kilit Açma">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span id="phoneOnlineDot" class="phone-dot hidden"></span>
+        </button>
+
+        <!-- NOTIFICATION BOX BUTTON (COMPACT POPOVER) -->
+        <button id="btnOpenNotifDrawer" class="bell-btn" type="button" title="Bildirim Kutusu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifUnreadBadge" class="bell-badge hidden">0</span>
+        </button>
+
+        <!-- SETTINGS BUTTON (TOP-RIGHT) -->
+        <button id="btnOpenSettings" class="bell-btn" type="button" title="Ayarlar (Dil, Tema, Başlangıç, Kısayol)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN BODY (COLLAPSIBLE HARDWARE DOCK — ONLY SHOWN ON DONANIMLAR TAB!) -->
+    <div id="workspaceGrid" class="workspace">
+      <!-- FAR-LEFT VERTICAL ICON RAIL -->
+      <nav class="nav-rail" aria-label="Ana Menü">
+        <button id="btnSidebarDevices" class="rail-btn selected" type="button" title="Bağlı Donanımlar (Fare, Klavye, Kulaklık, Kamera)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+          <span>Donanım</span>
+        </button>
+        <button id="btnSidebarSystem" class="rail-btn" type="button" title="Sistem, Hava Durumu & Hızlı Ayarlar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Sistem</span>
+        </button>
+        <button id="btnSidebarMonster" class="rail-btn" type="button" title="Monster Abra A5 Kontrol Merkezi & Fanlar">
+          <img src="/monster-logo.svg" alt="Monster" style="width:22px;height:22px;display:block;" />
+          <span>Monster</span>
+        </button>
+        <button id="btnSidebarUsage" class="rail-btn" type="button" title="Açık Uygulamalar (Kapat) & Kullanım Süreleri">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Uygulama</span>
+        </button>
+        <button id="btnSidebarSeries" class="rail-btn" type="button" title="Sosyal Medya — Diziler & YouTube Kanallarım">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>Sosyal Medya</span>
+        </button>
+      </nav>
+
+      <!-- REDESIGNED HARDWARE DOCK (BAĞLI DONANIMLAR) -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div class="sidebar-title-row">
+            <span class="section-kicker">BAĞLI DONANIMLAR</span>
+            <span class="live-hw-pill"><span class="live-hw-dot"></span><span id="deviceTotalBadge">0</span> Aktif</span>
+          </div>
+          <div class="hw-search-box">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="inpDeviceSearch" type="text" placeholder="Donanım ara..." autocomplete="off" />
+          </div>
+          <div id="filterPills" class="icon-filter-bar"></div>
+        </div>
+
+        <div id="deviceList" class="device-list"></div>
+      </aside>
+
+      <!-- RIGHT WORKSPACE -->
+      <main class="main-panel">
+        <!-- ===================== 1. SYSTEM & QUICK SETTINGS ===================== -->
+        <section id="systemWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              </div>
+              <div class="banner-meta">
+                <h1 class="device-title">Sistem &amp; Hızlı Ayarlar Merkezi</h1>
+                <div class="device-meta-row">
+                  <span id="sysDateFull">--.--.----</span>
+                  <span class="meta-dot">•</span>
+                  <span id="sysClockFull" class="text-green">--:--:--</span>
+                  <span class="meta-dot">•</span>
+                  <span>Çalışma Süresi: <strong id="sysUptime">--</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnRefreshSystem" class="btn btn-ghost">Yenile</button>
+              <button class="btn btn-danger sys-action-btn" data-action="lock">Şimdi Kilitle</button>
+            </div>
+          </div>
+
+          <!-- LIVE SYSTEM KPIs -->
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <div class="kpi-label">LAPTOP PİLİ</div>
+              <div class="kpi-val text-green"><span id="sysBatPct">--</span><small>%</small></div>
+              <div id="sysBatSub" class="control-desc" style="margin-top:4px;">--</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">İŞLEMCİ (CPU)</div>
+              <div class="kpi-val"><span id="sysCpuPct">0</span><small>%</small></div>
+              <div class="mini-bar"><div id="sysCpuBar" class="mini-bar-fill"></div></div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">BELLEK (RAM)</div>
+              <div class="kpi-val"><span id="sysRamPct">0</span><small>%</small></div>
+              <div id="sysRamSub" class="control-desc" style="margin-top:4px;">-- / -- GB</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">WI-FI BAĞLANTISI</div>
+              <div id="sysWifiSsid" class="kpi-val" style="font-size:15px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</div>
+              <div id="sysWifiSub" class="control-desc" style="margin-top:6px;">IP: --</div>
+            </div>
+          </div>
+
+          <!-- LIVE WEATHER CARD (OPEN-METEO) -->
+          <div id="weatherCard" class="card accent-card wx-card">
+            <div class="wx-top">
+              <div class="wx-main">
+                <div id="wxIconBox" class="wx-icon-box">☀</div>
+                <div>
+                  <div class="wx-temp-row">
+                    <span id="wxTemp" class="wx-temp">--°C</span>
+                    <span id="wxCityName" class="wx-city">Şehir Yükleniyor...</span>
+                  </div>
+                  <div id="wxCond" class="wx-cond">--</div>
+                  <div id="wxMeta" class="wx-meta">Hissedilen --°C · Nem --% · Rüzgar -- km/s</div>
+                </div>
+              </div>
+              <div class="wx-city-form">
+                <input id="inpWxCity" class="dark-input" type="text" placeholder="Şehir değiştir (ör. Ankara)..." style="width:170px;padding:6px 10px;font-size:12px;" />
+                <button id="btnWxSearch" class="btn btn-primary btn-xs" type="button">Değiştir</button>
+              </div>
+            </div>
+            <div id="wxForecastRow" class="wx-forecast-grid"></div>
+          </div>
+
+          <!-- SCREEN LOCK COUNTDOWN TIMER (PASSWORD-PROTECTED CANCEL) + CONNECTED DEVICE BATTERIES -->
+          <div class="grid-2">
+            <!-- PRO TIMER & STOPWATCH STUDIO (2 MODES: SCREEN LOCK + STOPWATCH / ALARM) -->
+            <div class="card accent-card timer-studio-card">
+              <div class="chart-head" style="margin-bottom:10px;">
+                <span class="card-kicker" style="margin:0;">ZAMANLAYICI &amp; KRONOMETRE STÜDYOSU</span>
+                <span id="lockTimerStateBadge" class="badge-cat">Hazır</span>
+              </div>
+
+              <!-- SEGMENTED MODE SWITCHER -->
+              <div class="timer-seg-bar">
+                <button id="btnTimerModeLock" class="timer-seg-btn active" type="button">🔒 Ekran Kilidi</button>
+                <button id="btnTimerModeSw" class="timer-seg-btn" type="button">⏱ Kronometre</button>
+                <button id="btnTimerModeCd" class="timer-seg-btn" type="button">🔔 Sayaç (Alarm)</button>
+              </div>
+
+              <!-- MODE 1: SCREEN LOCK COUNTDOWN -->
+              <div id="timerPaneLock" class="timer-pane">
+                <div class="timer-ring-stage">
+                  <div class="timer-ring-wrap">
+                    <svg class="timer-ring-svg" viewBox="0 0 160 160">
+                      <circle class="timer-ring-bg" cx="80" cy="80" r="68" />
+                      <circle id="lockRingProg" class="timer-ring-fg" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="0" />
+                    </svg>
+                    <div class="timer-ring-center">
+                      <div id="lockTimerDisplay" class="timer-ring-digits">00:00</div>
+                      <div id="lockRingSub" class="timer-ring-sub">EKRAN KİLİDİ</div>
+                    </div>
+                  </div>
+                  <div class="timer-side-ctrl">
+                    <div class="timer-chip-row">
+                      <button class="timer-chip lock-preset" data-min="15">15 dk</button>
+                      <button class="timer-chip lock-preset" data-min="60">1 sa</button>
+                      <button class="timer-chip lock-preset" data-min="120">2 sa</button>
+                      <button class="timer-chip lock-preset" data-min="300">5 sa</button>
+                      <button class="timer-chip lock-preset" data-min="600">10 sa</button>
+                    </div>
+                    <div class="timer-capsule">
+                      <div class="t-cap-cell"><input id="inpLockHr" type="number" min="0" max="10" value="0" style="width:40px;" /><span>sa</span></div>
+                      <span class="t-cap-colon">:</span>
+                      <div class="t-cap-cell"><input id="inpLockMin" type="number" min="0" max="59" value="15" style="width:40px;" /><span>dk</span></div>
+                      <span class="t-cap-colon">:</span>
+                      <div class="t-cap-cell"><input id="inpLockSec" type="number" min="0" max="59" value="0" style="width:40px;" /><span>sn</span></div>
+                    </div>
+                    <div class="timer-action-row">
+                      <button id="btnStartLockTimer" class="btn btn-primary" style="flex:1;">▶ Başlat</button>
+                      <button id="btnCancelLockTimer" class="btn btn-danger" style="flex:1;">🔒 İptal</button>
+                    </div>
+                    <div class="control-desc" style="font-size:10.5px;">Süre bitince ekran kilitlenir · İptal şifre/biyometrik korumalıdır</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MODE 2: STOPWATCH (SÜRE TUTMA + TUR KAYDI) -->
+              <div id="timerPaneSw" class="timer-pane hidden">
+                <div class="timer-ring-stage">
+                  <div class="timer-ring-wrap">
+                    <svg class="timer-ring-svg" viewBox="0 0 160 160">
+                      <circle class="timer-ring-bg" cx="80" cy="80" r="68" />
+                      <circle id="swRingProg" class="timer-ring-fg" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="427.26" />
+                    </svg>
+                    <div class="timer-ring-center">
+                      <div id="swDisplay" class="timer-ring-digits" style="font-size:24px;">00:00.00</div>
+                      <div id="swRingSub" class="timer-ring-sub">KRONOMETRE</div>
+                    </div>
+                  </div>
+                  <div class="timer-side-ctrl">
+                    <div class="timer-action-row">
+                      <button id="btnSwStartPause" class="btn btn-primary" style="flex:1.2;">▶ Başlat</button>
+                      <button id="btnSwLap" class="btn btn-ghost" style="flex:0.9;">🏁 Tur</button>
+                      <button id="btnSwReset" class="btn btn-danger" style="flex:0.9;">↺ Sıfırla</button>
+                    </div>
+                    <div id="swLapList" class="sw-lap-list">
+                      <div class="text-muted" style="font-size:11px;">Tur kaydetmek için kronometre çalışırken "Tur"a bas.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MODE 3: GENERAL COUNTDOWN ALARM (DOES NOT LOCK PC!) -->
+              <div id="timerPaneCd" class="timer-pane hidden">
+                <div class="timer-ring-stage">
+                  <div class="timer-ring-wrap">
+                    <svg class="timer-ring-svg" viewBox="0 0 160 160">
+                      <circle class="timer-ring-bg" cx="80" cy="80" r="68" />
+                      <circle id="cdRingProg" class="timer-ring-fg" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="0" />
+                    </svg>
+                    <div class="timer-ring-center">
+                      <div id="cdDisplay" class="timer-ring-digits">05:00</div>
+                      <div id="cdRingSub" class="timer-ring-sub">GERİ SAYAÇ</div>
+                    </div>
+                  </div>
+                  <div class="timer-side-ctrl">
+                    <div class="timer-chip-row">
+                      <button class="timer-chip cd-preset" data-min="5">5 dk</button>
+                      <button class="timer-chip cd-preset" data-min="30">30 dk</button>
+                      <button class="timer-chip cd-preset" data-min="60">1 sa</button>
+                      <button class="timer-chip cd-preset" data-min="300">5 sa</button>
+                      <button class="timer-chip cd-preset" data-min="600">10 sa</button>
+                    </div>
+                    <div class="timer-capsule">
+                      <div class="t-cap-cell"><input id="inpCdHr" type="number" min="0" max="10" value="0" style="width:40px;" /><span>sa</span></div>
+                      <span class="t-cap-colon">:</span>
+                      <div class="t-cap-cell"><input id="inpCdMin" type="number" min="0" max="59" value="5" style="width:40px;" /><span>dk</span></div>
+                      <span class="t-cap-colon">:</span>
+                      <div class="t-cap-cell"><input id="inpCdSec" type="number" min="0" max="59" value="0" style="width:40px;" /><span>sn</span></div>
+                    </div>
+                    <div class="timer-action-row">
+                      <button id="btnCdStartPause" class="btn btn-primary" style="flex:1;">▶ Başlat</button>
+                      <button id="btnCdReset" class="btn btn-ghost" style="flex:1;">↺ Sıfırla</button>
+                    </div>
+                    <div class="control-desc" style="font-size:10.5px;">Ekranı kilitlemez — süre dolunca sesli alarm ve bildirim verir</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CONNECTED DEVICE BATTERIES + LOW BATTERY ALERT CONTROLS (MOVED OUT OF NOTIFICATIONS!) -->
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">BAĞLI CİHAZLARIN ŞARJ DURUMU</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="text-muted" style="font-size:11px;">Uyarı:</span>
+                  <select id="selBatAlertThresh" class="dark-select" style="padding:3px 7px;font-size:11px;height:26px;" title="Düşük Şarj Uyarı Eşiği">
+                    <option value="10">≤%10</option>
+                    <option value="15">≤%15</option>
+                    <option value="20" selected>≤%20</option>
+                    <option value="25">≤%25</option>
+                    <option value="30">≤%30</option>
+                  </select>
+                  <button id="btnTestBatAlert" class="btn btn-ghost btn-xs">Test</button>
+                </div>
+              </div>
+              <div id="deviceBatteriesGrid" class="battery-grid" style="grid-template-columns:1fr;"></div>
+            </div>
+          </div>
+
+          <!-- BRIGHTNESS & MASTER VOLUME -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-kicker">EKRAN PARLAKLIĞI</div>
+              <div class="control-header"><label for="sliderSysBrightness">Donanım Parlaklığı</label><span id="labelSysBrightness" class="value-badge">--%</span></div>
+              <input id="sliderSysBrightness" type="range" min="0" max="100" step="2" value="70" class="accent-slider" />
+              <div class="preset-row" style="margin-top:12px;">
+                <button class="btn btn-ghost btn-xs bright-preset" data-val="25">Gece (%25)</button>
+                <button class="btn btn-ghost btn-xs bright-preset" data-val="60">Dengeli (%60)</button>
+                <button class="btn btn-ghost btn-xs bright-preset" data-val="100">Tam (%100)</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">SİSTEM ANA SESİ &amp; ÇIKIŞ DEĞİŞTİRİCİ</span>
+                <button id="btnSysMuteMaster" class="btn btn-ghost btn-xs">Sustur</button>
+              </div>
+              <div class="control-header"><label for="sliderSysVolume">Ana Ses Seviyesi</label><span id="labelSysVolume" class="value-badge">--%</span></div>
+              <input id="sliderSysVolume" type="range" min="0" max="100" step="1" value="50" class="accent-slider" />
+              <div id="sysAudioOutputs" class="preset-row" style="margin-top:12px;"></div>
+            </div>
+          </div>
+
+          <!-- WI-FI NETWORKS & POWER PLANS -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">WI-FI AĞLARI</span>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnWifiDisconnect" class="btn btn-danger btn-xs">Kes</button>
+                  <button class="btn btn-ghost btn-xs sys-action-btn" data-action="wifi">Wi-Fi Ayarları</button>
+                </div>
+              </div>
+              <div id="sysWifiList" class="mini-list">Ağlar taranıyor...</div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">WINDOWS GÜÇ PLANI &amp; MİKROFON</span>
+                <button id="btnSysMicToggle" class="btn btn-ghost btn-xs">Mic Sustur (F7)</button>
+              </div>
+              <div id="sysPowerPlans" class="fx-buttons-row"></div>
+            </div>
+          </div>
+
+          <!-- UNIFIED GAME AUTO-ACCEPT MATCH FINDER (LOL & CS2) -->
+          <div class="card accent-card">
+            <div class="chart-head" style="margin-bottom:8px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="card-kicker" style="margin:0;">🎮 OTO MAÇ KABUL — LOL &amp; CS2</span>
+                <span id="lolPhaseBadge" class="badge-cat">LoL &amp; CS2 Beklemede</span>
+              </div>
+              <span id="lolAcceptStats" class="text-muted" style="font-size:11px;">Kabul: 0 (LoL: 0 · CS2: 0) · Son: --</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+              <div style="min-width:220px;flex:1;">
+                <div class="control-title">Maç Bulunca Otomatik Kabul Et (Ortak)</div>
+                <div class="control-desc">LoL: yerel Client (LCU) · CS2: menüde yeşil Kabul Et algılama (belleğe dokunmaz, Vanguard &amp; VAC güvenli).</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="btnToggleGameLol" class="btn btn-primary btn-xs" title="LoL için aktif/pasif">✓ LoL</button>
+                <button type="button" id="btnToggleGameCs2" class="btn btn-primary btn-xs" title="CS2 için aktif/pasif">✓ CS2</button>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <span class="text-muted" style="font-size:11px;">Gecikme:</span>
+                  <select id="selLolDelay" class="dark-select" style="padding:4px 8px;font-size:11.5px;">
+                    <option value="0">0 sn</option>
+                    <option value="1" selected>1 sn</option>
+                    <option value="2">2 sn</option>
+                    <option value="3">3 sn</option>
+                  </select>
+                </div>
+                <label class="switch" title="LoL & CS2 Oto Maç Kabul Aç/Kapat">
+                  <input type="checkbox" id="chkLolAutoAccept" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- CLEAN SVG QUICK ACTION TILES (2-OPTION MODAL: SETTINGS OR DIRECT) -->
+          <div class="card">
+            <div class="chart-head">
+              <span class="card-kicker" style="margin:0;">HIZLI SİSTEM ARAÇLARI</span>
+              <span class="text-muted" style="font-size:11px;">Tıklayınca: Ayarlarına Git veya Direkt Yap</span>
+            </div>
+            <div class="quick-tiles-grid">
+              <button class="q-tile q-tool-btn" data-action="wifi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><span>Wi-Fi</span></button>
+              <button class="q-tile q-tool-btn" data-action="bluetooth"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg><span>Bluetooth</span></button>
+              <button class="q-tile q-tool-btn" data-action="airplane"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg><span>Uçak Modu</span></button>
+              <button class="q-tile q-tool-btn" data-action="nightlight"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Gece Işığı</span></button>
+              <button class="q-tile q-tool-btn" data-action="focus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><line x1="1" y1="1" x2="23" y2="23"/></svg><span>Rahatsız Etme</span></button>
+              <button class="q-tile q-tool-btn" data-action="display"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Ekran Yansıt</span></button>
+              <button class="q-tile q-tool-btn" data-action="volumeMixer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg><span>Ses Karıştırıcı</span></button>
+              <button class="q-tile q-tool-btn" data-action="snip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg><span>Ekran Alıntısı</span></button>
+              <button class="q-tile q-tool-btn" data-action="taskmgr"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Görev Yöneticisi</span></button>
+              <button class="q-tile q-tool-btn" data-action="power"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg><span>Güç &amp; Uyku</span></button>
+              <button class="q-tile q-tool-btn" data-action="storage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span>Depolama</span></button>
+              <button class="q-tile q-tool-btn" data-action="updates"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Güncellemeler</span></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1A. MONSTER KONTROL MERKEZİ (FULL 6-MODULE HUB) ===================== -->
+        <section id="monsterWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+              </div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 id="monModelName" class="device-title">MONSTER KONTROL MERKEZİ</h1>
+                  <span id="monCcBadge" class="badge-ready">Abra A5 V20.4</span>
+                </div>
+                <div class="device-meta-row">
+                  <span>BIOS: <strong id="monBiosVer" class="text-green">--</strong></span>
+                  <span class="meta-dot">•</span>
+                  <span id="monOsName">Windows 11</span>
+                  <span class="meta-dot">•</span>
+                  <span>GPU: <strong id="monHeroGpuTemp" class="text-green">--°C</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnRefreshMonster" class="btn btn-ghost">Yenile</button>
+              <button id="btnOpenMonsterCC" class="btn btn-primary">Resmi Monster CC ↗</button>
+            </div>
+          </div>
+
+          <!-- MONSTER SEARCH BAR + 6-CARD MODULE HUB (MATCHING OFFICIAL LAYOUT) -->
+          <div class="mon-search-wrap">
+            <input id="inpMonSearch" class="dark-input mon-search-input" type="text" placeholder="Kontrol Merkezinde ara... (fan, pil, 144Hz, parlaklık, dGPU, aydınlatma)" />
+          </div>
+
+          <div class="mon-hub-grid">
+            <button class="mon-hub-card active" data-mon-tab="monTabPerf" data-keywords="performans fan turbo sessiz mod cpu gpu güç">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12l4 -3"/><path d="M12 7v1"/></svg></div>
+              <div><div class="mon-hub-title">Performans &amp; Fan</div><div class="mon-hub-sub">Mod Seçimi, Fan Modları, Akıllı Güç Kontrolü</div></div>
+            </button>
+            <button class="mon-hub-card" data-mon-tab="monTabGeneral" data-keywords="genel kolay ayar dgpu win tuşu touchpad mikrofon kamera klavye haritalandırma">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="22" height="12" rx="6"/><circle cx="16" cy="12" r="3"/></svg></div>
+              <div><div class="mon-hub-title">Genel Ayarlar</div><div class="mon-hub-sub">Kolay Ayar, dGPU, Aygıtlar, Klavye Haritalandırması</div></div>
+            </button>
+            <button class="mon-hub-card" data-mon-tab="monTabLight" data-keywords="aydınlatma ışık klavye rgb blic t60 renk">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/></svg></div>
+              <div><div class="mon-hub-title">Aydınlatma Ayarları</div><div class="mon-hub-sub">Klavye Aydınlatması &amp; Blic T60 RGB</div></div>
+            </button>
+            <button class="mon-hub-card" data-mon-tab="monTabBattery" data-keywords="pil batarya şarj koruma voltaj kapasite">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><path d="M11 9l-2 3h4l-2 3"/></svg></div>
+              <div><div class="mon-hub-title">Pil</div><div class="mon-hub-sub">Pil Modu, Pil Koruma, Voltaj &amp; Kapasite</div></div>
+            </button>
+            <button class="mon-hub-card" data-mon-tab="monTabDisplay" data-keywords="görüntü ekran hz 144 60 parlaklık mavi ışık renk sinema canlı">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+              <div><div class="mon-hub-title">Görüntü Ayarları</div><div class="mon-hub-sub">60/144 Hz, Renk Modları, Parlaklık, Ekranı Kapat</div></div>
+            </button>
+            <button class="mon-hub-card" data-mon-tab="monTabInfo" data-keywords="cihaz bilgileri durum bios sürücü disk ssd ram rtx 4050">
+              <div class="mon-hub-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
+              <div><div class="mon-hub-title">Cihaz Bilgileri</div><div class="mon-hub-sub">Donanım Kimliği, Diskler &amp; Kurulu Sürücüler</div></div>
+            </button>
+          </div>
+
+          <!-- TAB 1: PERFORMANS & FAN MODLARI -->
+          <div id="monTabPerf" class="mon-tab-pane active">
+            <div class="kpi-grid">
+              <div class="card kpi-card">
+                <div class="kpi-label">RTX 4050 SICAKLIĞI</div>
+                <div class="kpi-val text-green"><span id="monGpuTemp">--</span><small>°C</small></div>
+                <div id="monGpuClock" class="control-desc" style="margin-top:4px;">-- MHz</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">GPU YÜK / VRAM</div>
+                <div class="kpi-val"><span id="monGpuUtil">0</span><small>%</small></div>
+                <div id="monGpuVram" class="control-desc" style="margin-top:4px;">-- / -- MB</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">İŞLEMCİ &amp; RAM</div>
+                <div class="kpi-val"><span id="monCpuPct">0</span><small>%</small></div>
+                <div id="monRamInfo" class="control-desc" style="margin-top:4px;">-- / -- GB</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">FAN / MONSTER MODU</div>
+                <div id="monOpMode" class="kpi-val text-green" style="font-size:15px;margin-top:8px;">Oyun Modu</div>
+                <div id="monFanState" class="control-desc" style="margin-top:6px;">Fan: Otomatik</div>
+              </div>
+            </div>
+
+            <div class="card accent-card">
+              <div class="chart-head">
+                <div>
+                  <div class="card-kicker" style="margin-bottom:2px;">FAN MODLARI &amp; SOĞUTMA KONTROLÜ</div>
+                  <div id="monEcStatusDesc" class="control-desc">Windows aktif/edilgen fan ilkesi ve işlemci ısıl limitini anında değiştirir.</div>
+                </div>
+                <button id="btnMonElevateAdmin" class="btn btn-ghost btn-xs" title="Donanım EC %100 Turbo Fan Boost ve canlı RPM için Yönetici yetkisiyle başlat">EC Fan Yetkisi (UAC)</button>
+              </div>
+              <div class="grid-4">
+                <button class="test-pad mon-fan-btn" data-fan="quiet">
+                  <div class="test-pad-kicker">SESSİZ FAN</div>
+                  <div class="test-pad-msg">Edilgen soğutma · Düşük ses (%85 CPU)</div>
+                </button>
+                <button class="test-pad mon-fan-btn active" data-fan="auto">
+                  <div class="test-pad-kicker">OTOMATİK</div>
+                  <div class="test-pad-msg">Dengeli fan eğrisi &amp; akıllı soğutma</div>
+                </button>
+                <button class="test-pad mon-fan-btn" data-fan="gaming">
+                  <div class="test-pad-kicker">OYUN FANI</div>
+                  <div class="test-pad-msg">Sürekli aktif soğutma · %100 CPU</div>
+                </button>
+                <button class="test-pad mon-fan-btn" data-fan="turbo">
+                  <div class="test-pad-kicker">TURBO FAN ⚡</div>
+                  <div class="test-pad-msg">Maksimum performans &amp; tam soğutma</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">MOD SEÇİMİ &amp; AKILLI GÜÇ KONTROLÜ</div>
+              <div class="grid-3" style="margin-bottom:14px;">
+                <button class="test-pad mon-preset-btn" data-preset="office"><div class="test-pad-kicker">OFİS MODU</div><div class="test-pad-msg">Serin çalışma &amp; uzun pil ömrü</div></button>
+                <button class="test-pad mon-preset-btn" data-preset="gaming"><div class="test-pad-kicker">OYUN MODU</div><div class="test-pad-msg">Yüksek FPS &amp; dengeli sıcaklık</div></button>
+                <button class="test-pad mon-preset-btn" data-preset="turbo"><div class="test-pad-kicker">TURBO MODU</div><div class="test-pad-msg">Maksimum işlemci &amp; GPU gücü</div></button>
+              </div>
+              <div class="control-block" style="margin-bottom:0;">
+                <div class="control-header"><label for="sliderMonCpuMax">Akıllı Güç Kontrolü — Maksimum İşlemci Gücü (Sıcaklık &amp; Fan Kontrolü)</label><span id="labelMonCpuMax" class="value-badge">100%</span></div>
+                <input id="sliderMonCpuMax" type="range" min="40" max="100" step="5" value="100" class="accent-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: GENEL AYARLAR -->
+          <div id="monTabGeneral" class="mon-tab-pane">
+            <div class="card accent-card">
+              <div class="card-kicker">KOLAY AYARLAR &amp; WINDOWS AYGITLARI</div>
+              <div class="toggle-row">
+                <div><div class="control-title">Windows Tuşu Kilidi</div><div class="control-desc">Oyundayken yanlışlıkla Başlat menüsünü açmayı engeller.</div></div>
+                <label class="switch"><input id="chkMonWinLock" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Dokunmatik Yüzey (Harici Fare Varken Açık)</div><div class="control-desc">Oyun sırasında avuç içi temasını engellemek için kapatabilirsin.</div></div>
+                <label class="switch"><input id="chkMonTouchpad" type="checkbox" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Hızlı Mikrofon Susturma (F7)</div><div class="control-desc">Sistem mikrofonunu tek tıkla kapat/aç.</div></div>
+                <button id="btnMonMicToggle" class="btn btn-ghost btn-xs">Mikrofonu Sustur / Aç</button>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Harici Ekran Kartı (dGPU — NVIDIA RTX 4050)</div><div id="monDgpuStatusText" class="control-desc">Durum okunuyor...</div></div>
+                <span id="monDgpuBadge" class="badge-ready">Aktif</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">HIZLI MODÜL GEÇİŞLERİ</div>
+              <div class="grid-3">
+                <button id="btnMonGoKbdMap" class="test-pad"><div class="test-pad-kicker">KLAVYE HARİTALANDIRMASI</div><div class="test-pad-msg">Tuş yeniden atama &amp; makrolar</div></button>
+                <button id="btnMonGoCamera" class="test-pad"><div class="test-pad-kicker">WEBCAM / KAMERA</div><div class="test-pad-msg">Canlı kamera önizleme &amp; ayarlar</div></button>
+                <button id="btnMonScreenOffQuick" class="test-pad"><div class="test-pad-kicker">EKRANI HEMEN KAPAT</div><div class="test-pad-msg">Paneli uyut (fare oynatınca açılır)</div></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: AYDINLATMA AYARLARI (BLIC T60 + MONSTER BUILT-IN LAPTOP KEYBOARD RGB!) -->
+          <div id="monTabLight" class="mon-tab-pane">
+            <div class="card accent-card">
+              <div class="chart-head">
+                <div>
+                  <div class="card-kicker" style="margin-bottom:3px;">MONSTER ABRA A5 — LAPTOP DAHİLİ KLAVYE AYDINLATMASI</div>
+                  <div class="control-desc">Laptopun kendi klavye ışığını renk, mod ve parlaklıkla kontrol et (Donanım EC yazımı için Yönetici UAC gerekir).</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnMonLapElevate" class="btn btn-primary btn-xs">Yönetici Yetkisi Aç (UAC)</button>
+                  <button id="btnMonOpenCCLight" class="btn btn-ghost btn-xs">Resmi CC ↗</button>
+                </div>
+              </div>
+              <div class="swatch-bar" style="margin-top:8px;">
+                <span class="swatch-label">Laptop Klavye Rengi:</span>
+                <button class="lap-swatch active" data-color="#00e664" style="background:#00e664" title="Monster Yeşili"></button>
+                <button class="lap-swatch" data-color="#ff2e55" style="background:#ff2e55" title="Kırmızı"></button>
+                <button class="lap-swatch" data-color="#00b4ff" style="background:#00b4ff" title="Mavi"></button>
+                <button class="lap-swatch" data-color="#a855f7" style="background:#a855f7" title="Mor"></button>
+                <button class="lap-swatch" data-color="#ff7a00" style="background:#ff7a00" title="Turuncu"></button>
+                <button class="lap-swatch" data-color="#ffd000" style="background:#ffd000" title="Sarı"></button>
+                <button class="lap-swatch" data-color="#00ffd5" style="background:#00ffd5" title="Camgöbeği"></button>
+                <button class="lap-swatch" data-color="#ffffff" style="background:#ffffff" title="Beyaz"></button>
+                <label class="custom-color-wrap">
+                  <input id="inpLapRgbColor" type="color" value="#00e664" class="color-picker" />
+                  <span id="labelLapRgbHex" class="value-badge">#00E664</span>
+                </label>
+              </div>
+              <div class="grid-2" style="margin-top:12px;align-items:end;">
+                <div class="field">
+                  <label>Laptop Klavye Modu</label>
+                  <select id="selLapRgbMode" class="dark-select">
+                    <option value="static">Sabit Renk</option>
+                    <option value="breathe">Nefes Alma (Breathe)</option>
+                    <option value="rainbow">Gökkuşağı / Renkli Geçiş</option>
+                    <option value="off">Işık Kapalı</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Parlaklık Seviyesi: <strong id="labelLapBright" class="text-green">4 / 4</strong></label>
+                  <input id="sliderLapBright" type="range" min="0" max="4" step="1" value="4" class="accent-slider" style="margin-top:8px;" />
+                </div>
+              </div>
+            </div>
+
+            <div id="monBlicCard" class="card">
+              <div class="chart-head">
+                <div>
+                  <div class="card-kicker" style="margin-bottom:3px;">HARİCİ KLAVYE — BLIC T60 (%60) GERÇEK DONANIM RGB</div>
+                  <div class="control-desc">18 Efekt, Müzik Ritim Ekolayzeri, Oyun Tuş Profilleri ve tek tuş boyama.</div>
+                </div>
+                <button id="btnMonGoBlicRgb" class="btn btn-primary">Blic T60 RGB Stüdyosunu Aç →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: PİL -->
+          <div id="monTabBattery" class="mon-tab-pane">
+            <div class="kpi-grid">
+              <div class="card kpi-card"><div class="kpi-label">PİL SEVİYESİ</div><div class="kpi-val text-green"><span id="monBatPct">--</span><small>%</small></div><div id="monBatRem" class="control-desc" style="margin-top:4px;">--</div></div>
+              <div class="card kpi-card"><div class="kpi-label">TAM KAPASİTE</div><div class="kpi-val"><span id="monBatFullWh">--</span> <small>Wh</small></div><div id="monBatRemWh" class="control-desc" style="margin-top:4px;">Kalan: -- Wh</div></div>
+              <div class="card kpi-card"><div class="kpi-label">BATARYA VOLTAJI</div><div class="kpi-val"><span id="monBatVolt">--</span> <small>V</small></div><div class="control-desc" style="margin-top:4px;">Anlık donanım sensörü</div></div>
+              <div class="card kpi-card"><div class="kpi-label">GÜÇ AKIŞI</div><div class="kpi-val"><span id="monBatRate">0</span> <small>W</small></div><div class="control-desc" style="margin-top:4px;">Şarj / Deşarj hızı</div></div>
+            </div>
+
+            <div class="card accent-card">
+              <div class="card-kicker">PİL KORUMA MODU (PİL ÖMRÜ YÖNETİMİ)</div>
+              <div class="grid-3">
+                <button class="test-pad mon-bat-btn" data-bmode="performance">
+                  <div class="test-pad-kicker">YÜKSEK KAPASİTELİ (%100)</div>
+                  <div class="test-pad-msg">Hızlı tam şarj · Mobil kullanım için</div>
+                </button>
+                <button class="test-pad mon-bat-btn active" data-bmode="balanced">
+                  <div class="test-pad-kicker">DENGELİ MOD (%80)</div>
+                  <div class="test-pad-msg">Performans ve pil ömrü dengesi</div>
+                </button>
+                <button class="test-pad mon-bat-btn" data-bmode="healthy">
+                  <div class="test-pad-kicker">SABİT MOD (%60)</div>
+                  <div class="test-pad-msg">Sürekli prizde kullanım için maksimum pil ömrü</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: GÖRÜNTÜ AYARLARI -->
+          <div id="monTabDisplay" class="mon-tab-pane">
+            <div class="card accent-card">
+              <div class="chart-head">
+                <div>
+                  <div class="card-kicker" style="margin-bottom:3px;">EKRAN YENİLEME HIZI (HZ) &amp; ÇÖZÜNÜRLÜK</div>
+                  <div id="monDispResLabel" class="control-desc">1920 × 1080 · 144 Hz</div>
+                </div>
+                <div id="monHzButtons" class="preset-row"></div>
+              </div>
+              <div class="control-block" style="margin-top:14px;margin-bottom:0;">
+                <div class="control-header"><label for="sliderMonBright">Ekran Parlaklığı</label><span id="labelMonBright" class="value-badge">--%</span></div>
+                <input id="sliderMonBright" type="range" min="0" max="100" step="2" value="70" class="accent-slider" />
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">EKRAN RENK &amp; GÖRÜNTÜ MODLARI (CANLI GAMMA)</span>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnMonScreenOff" class="btn btn-danger btn-xs">Ekranı Kapat</button>
+                  <button class="btn btn-ghost btn-xs sys-action-btn" data-action="display">Ekran Ayarları ↗</button>
+                </div>
+              </div>
+              <div class="grid-3">
+                <button class="test-pad mon-color-btn active" data-cprof="standard"><div class="test-pad-kicker">STANDART</div><div class="test-pad-msg">Doğal orijinal renk dengesi</div></button>
+                <button class="test-pad mon-color-btn" data-cprof="vibrant"><div class="test-pad-kicker">CANLI MOD</div><div class="test-pad-msg">Zengin kontrast ve canlı renkler</div></button>
+                <button class="test-pad mon-color-btn" data-cprof="fps"><div class="test-pad-kicker">OYUN / FPS</div><div class="test-pad-msg">Karanlık köşeleri aydınlatır</div></button>
+                <button class="test-pad mon-color-btn" data-cprof="cinema"><div class="test-pad-kicker">SİNEMA MODU</div><div class="test-pad-msg">Sıcak film &amp; dizi tonu</div></button>
+                <button class="test-pad mon-color-btn" data-cprof="photo"><div class="test-pad-kicker">FOTOĞRAF MODU</div><div class="test-pad-msg">Dengeli net renk tonlaması</div></button>
+                <button class="test-pad mon-color-btn" data-cprof="lowblue"><div class="test-pad-kicker">DÜŞÜK MAVİ IŞIK</div><div class="test-pad-msg">Gece göz yorgunluğunu azaltır</div></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 6: CİHAZ BİLGİLERİ -->
+          <div id="monTabInfo" class="mon-tab-pane">
+            <div class="card">
+              <div class="card-kicker">SİSTEM &amp; DONANIM KİMLİĞİ</div>
+              <div class="info-table">
+                <div class="info-key">Bilgisayar Modeli:</div><div id="monInfoModel" class="info-val"><strong>--</strong></div>
+                <div class="info-key">İşlemci (CPU):</div><div id="monInfoCpu" class="info-val">--</div>
+                <div class="info-key">Ekran Kartı (GPU):</div><div id="monInfoGpu" class="info-val text-green">--</div>
+                <div class="info-key">NVIDIA Sürücü Sürümü:</div><div id="monInfoGpuDrv" class="info-val mono">--</div>
+                <div class="info-key">BIOS Sürümü / Tarih:</div><div id="monInfoBios" class="info-val mono">--</div>
+                <div class="info-key">Monster Control Center:</div><div id="monInfoCcPath" class="info-val mono">--</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">DEPOLAMA &amp; DİSK DURUMU</div>
+              <div id="monDiskList" class="battery-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">KURULU PC &amp; MONSTER SÜRÜCÜLERİ</span>
+                <span class="text-muted" style="font-size:11px;">C:\Program Files\OEM\Control Center &amp; Sistem Sürücüleri</span>
+              </div>
+              <div id="monDriverList" class="mini-list">Sürücüler okunuyor...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1B. RUNNING APPS MANAGER & SCREEN TIME ===================== -->
+        <section id="usageWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div class="banner-meta">
+                <h1 class="device-title">Açık Uygulamalar &amp; Kullanım Süresi</h1>
+                <div class="device-meta-row">
+                  <span>Açık Pencere: <strong id="runningAppsCountHero" class="text-green">0</strong></span>
+                  <span class="meta-dot">•</span>
+                  <span>Bugün Toplam: <strong id="usageTotalHero" class="text-green">0 sn</strong></span>
+                  <span class="meta-dot">•</span>
+                  <span>Şu An Aktif: <strong id="usageActiveHero">--</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnRefreshUsage" class="btn btn-ghost">Yenile</button>
+              <button id="btnResetUsage" class="btn btn-danger">Süreyi Sıfırla</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="apps">
+            <button class="tab-btn active" data-group="apps" data-tab="tabOpenApps">Uygulama Aç &amp; Kapat</button>
+            <button class="tab-btn" data-group="apps" data-tab="tabUsageStats">Kullanım Süreleri (Gün / Hafta / Ay)</button>
+          </div>
+
+          <!-- LAUNCH & CLOSE APPS -->
+          <div id="tabOpenApps" class="tab-content active" data-group="apps">
+            <div class="card accent-card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">🔍 UYGULAMA ARA &amp; AÇ</span>
+                <span class="text-muted" style="font-size:11px;">Yüklü uygulamalarda anlık ara ve tek tıkla başlat</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <input id="inpAppLaunchSearch" class="dark-input" type="text" placeholder="🔍 Uygulama ara..." autocomplete="off" />
+              </div>
+              <div id="appLaunchResults" class="app-launch-grid hidden" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head">
+                <span class="card-kicker" style="margin:0;">ŞU AN AÇIK UYGULAMALAR (TEK TIKLA KAPAT)</span>
+                <button id="btnRefreshOpenApps" class="btn btn-ghost btn-xs">Listeyi Yenile</button>
+              </div>
+              <div id="runningAppsList" class="usage-list">Açık uygulamalar taranıyor...</div>
+            </div>
+          </div>
+
+          <!-- SCREEN TIME (DAILY / WEEKLY / MONTHLY!) -->
+          <div id="tabUsageStats" class="tab-content" data-group="apps">
+            <div class="timer-seg-bar" style="max-width:390px;margin-bottom:12px;">
+              <button id="btnUsageDay" class="timer-seg-btn active" type="button">Günlük (Bugün)</button>
+              <button id="btnUsageWeek" class="timer-seg-btn" type="button">Haftalık (7 Gün)</button>
+              <button id="btnUsageMonth" class="timer-seg-btn" type="button">Aylık (30 Gün)</button>
+            </div>
+            <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);">
+              <div class="card kpi-card"><div id="usagePeriodKpiLabel" class="kpi-label">GÜNLÜK TOPLAM SÜRE</div><div id="usageKpiTotal" class="kpi-val text-green" style="font-size:22px;">0 sn</div></div>
+              <div class="card kpi-card"><div class="kpi-label">KULLANILAN UYGULAMA</div><div id="usageKpiCount" class="kpi-val" style="font-size:22px;">0</div></div>
+              <div class="card kpi-card"><div class="kpi-label">EN ÇOK KULLANILAN</div><div id="usageKpiTop" class="kpi-val" style="font-size:16px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div></div>
+            </div>
+            <div class="card">
+              <div class="chart-head">
+                <span id="usageListTitle" class="card-kicker" style="margin:0;">UYGULAMA BAZLI CANLI EKRAN SÜRESİ</span>
+                <span class="text-muted" style="font-size:11px;">AFK (&gt;5 dk hareketsizlik) otomatik hariç tutulur</span>
+              </div>
+              <div id="usageAppList" class="usage-list">Uygulama süreleri toplanıyor...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1D. APP SETTINGS WORKSPACE (TOP-RIGHT GEAR) ===================== -->
+        <section id="settingsWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </div>
+              <div class="banner-meta">
+                <h1 class="device-title">Ayarlar — Meleven driver (M11)</h1>
+                <div class="device-meta-row">
+                  <span>Dil · Tema Rengi · Başlangıç · Kısayol · Güvenlik &amp; Yetki</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnSetOpenPhone" class="btn btn-ghost">📱 Telefon Kontrolü</button>
+              <button id="btnSetElevateAdmin" class="btn btn-primary">Yönetici Yetkisi (Fan &amp; RGB)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- LANGUAGE & THEME -->
+            <div class="card accent-card">
+              <div class="card-kicker">DİL &amp; GÖRÜNÜM TEMASI</div>
+              <div class="toggle-row" style="padding-top:0;">
+                <div><div class="control-title">Uygulama Dili</div><div class="control-desc">Türkçe veya English arayüz</div></div>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnLangTR" class="btn btn-primary btn-xs">Türkçe (TR)</button>
+                  <button id="btnLangEN" class="btn btn-ghost btn-xs">English (EN)</button>
+                </div>
+              </div>
+              <div style="margin-top:12px;">
+                <div class="control-title" style="margin-bottom:8px;">Vurgu Rengi (Canlı Tema)</div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                  <button class="theme-swatch active" data-accent="#00e664" style="background:#00e664" title="Meleven Zümrüt Yeşili"></button>
+                  <button class="theme-swatch" data-accent="#00b4ff" style="background:#00b4ff" title="Elektrik Mavi"></button>
+                  <button class="theme-swatch" data-accent="#a855f7" style="background:#a855f7" title="Neon Mor"></button>
+                  <button class="theme-swatch" data-accent="#ff2e55" style="background:#ff2e55" title="Kızıl Kırmızı"></button>
+                  <button class="theme-swatch" data-accent="#f59e0b" style="background:#f59e0b" title="Altın Amber"></button>
+                </div>
+              </div>
+              <div class="toggle-row" style="margin-top:10px;">
+                <div><div class="control-title">Yüzen Spotify Paneli</div><div class="control-desc">Köşedeki sürüklenebilir Spotify kutusunu göster/gizle</div></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button id="btnResetSpPos" class="btn btn-ghost btn-xs">Konumu Sıfırla</button>
+                  <label class="switch"><input id="chkSetShowSpotify" type="checkbox" checked /><span class="switch-track"></span></label>
+                </div>
+              </div>
+            </div>
+
+            <!-- SYSTEM, AUTOSTART & SHORTCUT -->
+            <div class="card">
+              <div class="card-kicker">PC UYGULAMA &amp; BAŞLANGIÇ</div>
+              <div class="toggle-row" style="padding-top:0;">
+                <div><div class="control-title">Windows Açılınca Otomatik Başlat</div><div class="control-desc">PC açıldığında sessizce arka planda başlar</div></div>
+                <label class="switch"><input id="chkSetAutostart" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Dış Link Tarayıcısı</div><div class="control-desc">Fragman ve web linklerini hangi tarayıcıda açsın?</div></div>
+                <select id="selSetBrowser" class="dark-select" style="width:140px;">
+                  <option value="opera">Opera GX</option>
+                  <option value="default">Varsayılan</option>
+                </select>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Düşük Cihaz Şarjı Uyarı Eşiği</div><div class="control-desc">Bağlı cihazların pili bu yüzdeliğin altına inince sağ alttan uyarır</div></div>
+                <select id="selBatAlertThreshSettings" class="dark-select" style="width:120px;">
+                  <option value="10">≤%10</option>
+                  <option value="15">≤%15</option>
+                  <option value="20" selected>≤%20</option>
+                  <option value="25">≤%25</option>
+                  <option value="30">≤%30</option>
+                </select>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Masaüstü Uygulama Kısayolu</div><div class="control-desc">Yönetici fan &amp; klavye ışığı yetkili masaüstü kısayolu oluştur</div></div>
+                <button id="btnCreateShortcut" class="btn btn-primary btn-xs">Masaüstüne Ekle</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- SECURITY & LOCK PASSWORD (REQUIRES OLD PASSWORD FIRST!) -->
+            <div class="card">
+              <div class="card-kicker">GÜVENLİK &amp; ZAMANLAYICI ŞİFRESİ</div>
+              <div class="field" style="margin-bottom:10px;">
+                <label>Mevcut (Eski) Şifre</label>
+                <input id="inpSetOldLockPwd" class="dark-input" type="password" placeholder="Önce mevcut şifreni gir..." autocomplete="off" />
+              </div>
+              <div class="field">
+                <label>Yeni Şifre</label>
+                <div style="display:flex;gap:8px;">
+                  <input id="inpSetNewLockPwd" class="dark-input" type="password" placeholder="Yeni şifreyi yaz (en az 3 karakter)..." autocomplete="off" />
+                  <button id="btnSaveLockPwd" class="btn btn-primary btn-xs" style="white-space:nowrap;">Değiştir</button>
+                </div>
+              </div>
+              <div id="lockPwdChangeMsg" class="control-desc hidden" style="margin-top:8px;font-weight:700;"></div>
+            </div>
+
+            <!-- ALERTS, DEV REFRESH & ABOUT -->
+            <div class="card">
+              <div class="card-kicker">YETKİ, YENİLEME &amp; HAKKINDA</div>
+              <div class="info-table" style="grid-template-columns:130px 1fr;">
+                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v5.5</strong></div>
+                <div class="info-key">Yetki Durumu:</div><div id="setAdminStatus" class="info-val text-green">Kontrol ediliyor...</div>
+                <div class="info-key">Sıradaki Not:</div><div class="info-val text-muted">Özel Logo Tasarımı &amp; Final Mobil Uygulama</div>
+              </div>
+              <div class="toggle-row" style="margin-top:12px;">
+                <div>
+                  <div class="control-title">Tüm Verileri &amp; Donanımları Yenile</div>
+                  <div class="control-desc">Geliştirme aşaması için geçici genel yenileme (finalde bölümlere ayrılacak)</div>
+                </div>
+                <button id="btnRefresh" class="btn btn-ghost btn-xs">Yenile</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- GOOGLE ACCOUNT INTEGRATION CARD (GMAIL + YOUTUBE SUBSCRIPTIONS) -->
+          <div class="card accent-card">
+            <div class="chart-head" style="margin-bottom:10px;">
+              <div>
+                <div class="card-kicker" style="margin-bottom:3px;">GOOGLE HESABI BAĞLA (GMAİL + TAKİP EDİLEN YOUTUBE KANALLARI)</div>
+                <div class="control-desc">Google hesabınla giriş yaptığında Gmail gelen kutun ve abone olduğun tüm YouTube kanalları otomatik olarak Meleven driver'a aktarılır.</div>
+              </div>
+              <span id="googleStatusBadge" class="badge-cat">Bağlı Değil</span>
+            </div>
+            <div id="googleConnectedBox" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#070d09;border:1px solid var(--border-strong);border-radius:11px;padding:12px 14px;margin-bottom:10px;">
+              <div>
+                <div id="googleProfileName" style="font-size:14px;font-weight:800;color:var(--text);">--</div>
+                <div id="googleProfileEmail" style="font-size:12px;color:var(--green);">--</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="btnGoogleSync" class="btn btn-primary btn-xs">🔄 Gmail &amp; YouTube Kanallarını Senkronize Et</button>
+                <button id="btnGoogleDisconnect" class="btn btn-danger btn-xs">Çıkış Yap</button>
+              </div>
+            </div>
+            <div id="googleSetupBox">
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>Google OAuth Client ID (1 Kez Girilir)</label>
+                  <input id="inpGoogleClientId" class="dark-input" type="text" placeholder="123456789-xxxx.apps.googleusercontent.com" />
+                </div>
+                <div class="field">
+                  <label>Client Secret (İsteğe Bağlı / Web App ise)</label>
+                  <input id="inpGoogleClientSecret" class="dark-input" type="password" placeholder="GOCSPX-..." />
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div class="control-desc" style="font-size:11px;">
+                  Yönlendirme URI: <code id="googleRedirectUriText">http://127.0.0.1:47110/api/google/callback</code>
+                  <button id="btnCopyGoogleRedirect" class="btn btn-ghost btn-xs" style="margin-left:4px;padding:2px 7px;font-size:10px;">Kopyala</button>
+                  <button id="btnOpenGoogleConsole" class="btn btn-ghost btn-xs" style="margin-left:4px;padding:2px 7px;font-size:10px;">Google Cloud Console ↗</button>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button id="btnSaveGoogleOAuth" class="btn btn-ghost btn-xs">Client ID Kaydet</button>
+                  <button id="btnGoogleLogin" class="btn btn-primary btn-xs">🔗 Google ile Giriş Yap</button>
+                </div>
+              </div>
+            </div>
+            <div id="googleAuthMsg" class="control-desc hidden" style="margin-top:8px;font-weight:700;"></div>
+          </div>
+        </section>
+
+        <!-- ===================== 1E. PHONE REMOTE CONTROL STUDIO (TOP-RIGHT PHONE BUTTON) ===================== -->
+        <section id="phoneWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 class="device-title">Telefon Kontrol Merkezi</h1>
+                  <span id="phoneConnStatus" class="badge-cat">Telefon Bekleniyor</span>
+                </div>
+                <div class="device-meta-row">
+                  <span>Telefondan hangi bölümleri yöneteceğini buradan seç · Anında telefonuna yansır</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnPhoneModsAll" class="btn btn-ghost btn-xs">Tümünü Aç</button>
+              <button id="btnPhoneModsMinimal" class="btn btn-ghost btn-xs">Sadece Temel</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- QR & PAIRING CARD -->
+            <div class="card accent-card">
+              <div class="card-kicker">QR EŞLEŞTİRME &amp; BİYOMETRİK KİLİT</div>
+              <p class="control-desc" style="margin-bottom:12px;">Aynı Wi-Fi ağındaki telefonundan QR kodu okut veya adresi aç, ardından 4 haneli PIN koduyla eşleştir:</p>
+              <div class="phone-qr-box">
+                <img id="phoneQrImg" class="phone-qr-img" alt="QR Kod" />
+                <div class="phone-info-col">
+                  <div class="kpi-label">TELEFON ADRESİ</div>
+                  <div id="phoneUrlText" class="phone-url">http://--:47110/mobile</div>
+                  <div class="kpi-label" style="margin-top:10px;">EŞLEŞTİRME PIN KODU</div>
+                  <div id="phonePinCode" class="phone-pin">----</div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap;">
+                <span class="control-desc">Aktif Modül: <strong id="phoneActiveModsCount" class="text-green">7 / 7</strong></span>
+                <button id="btnPhonePreviewLocal" class="btn btn-primary btn-xs">Mobil Arayüzü Önizle ↗</button>
+              </div>
+              <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+                <div class="kpi-label" style="margin-bottom:7px;">📲 MOBİL UYGULAMAYI DİREKT İNDİR</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <a href="/api/mobile/download-app?platform=android" download="Meleven-M11-App.html" class="btn btn-primary btn-xs" style="text-decoration:none;">⬇ Direkt İndir (Android / PWA)</a>
+                  <a href="/api/mobile/download-app?platform=ios" download="Meleven-M11.mobileconfig" class="btn btn-ghost btn-xs" style="text-decoration:none;">🍎 iPhone Uygulama Profili İndir</a>
+                </div>
+                <div class="control-desc" style="margin-top:6px;">Telefonunla yukarıdaki QR kodu okuttuğunda mobil sayfanın en üstündeki <strong>⬇ Direkt İndir</strong> butonuna dokunarak anında indirebilirsin.</div>
+              </div>
+            </div>
+
+            <!-- BOTTOM TABS ORDER & VISIBILITY EDITOR -->
+            <div class="card">
+              <div class="card-kicker">TELEFON ALT SEKME SIRASI &amp; YERLERİ (▲ / ▼ İLE ÖZELLEŞTİR)</div>
+              <div class="control-desc" style="margin-bottom:10px;">Sol taraftaki tüm sekmeler telefonun alt çubuğunda yer alır. İstediklerini aç/kapat ve yerlerini yukarı-aşağı değiştir:</div>
+              <div id="phoneTabsConfigList" class="phone-tabs-editor"></div>
+            </div>
+          </div>
+
+          <!-- GRANULAR MODULE SELECTION LIST -->
+          <div class="card">
+            <div class="card-kicker">TELEFON SEKMELERİNİN İÇİNDEKİ MODÜLLERİ SEÇ</div>
+            <div class="grid-2" style="gap:6px 20px;">
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">📊 Canlı PC Durumu (CPU, RTX, Pil)</div><div class="control-desc">Sistem sekmesi canlı sensörler</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="telemetry" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">⛅ Canlı Hava Durumu</div><div class="control-desc">Sistem sekmesi hava durumu kartı</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="weather" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🎵 Spotify Müzik &amp; Ses</div><div class="control-desc">Oynat/Duraklat ve Spotify ses seviyesi</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="spotify" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🔊 Sistem Sesi, Mikrofon &amp; Parlaklık</div><div class="control-desc">PC ana ses, ekran parlaklığı, F7 mic</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="audio" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">⏱ Tam Zamanlayıcı &amp; Kronometre</div><div class="control-desc">Ekran kilidi sayacı, kronometre ve alarm</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="lockTimer" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">⚡ Hızlı Sistem Araçları</div><div class="control-desc">Ekran kilitle, ekranı kapat, ses/mic sustur</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="quickTools" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🌀 Monster Fan, Profil &amp; 144Hz</div><div class="control-desc">Fan modları, güç profili ve ekran Hz</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="monster" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">⌨️ Blic T60 Gerçek Klavye RGB</div><div class="control-desc">Donanım tabında renk &amp; efektler</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="blicRgb" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">💻 Laptop Dahili Klavye Işığı</div><div class="control-desc">Monster Abra A5 klavye rengi &amp; parlaklık</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="laptopRgb" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🖱️ Fare Seri Tıklama (F8) &amp; Oyun Kilidi</div><div class="control-desc">Seri tık makrosu ve Win tuş kilidi</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="mouseMacro" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🎮 Oto Maç Kabul (LoL &amp; CS2)</div><div class="control-desc">Telefondan LoL ve CS2 otomatik maç kabul aç/kapat</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="lolAutoAccept" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🔍 Uygulama Arama &amp; Başlatma</div><div class="control-desc">PC'deki uygulamaları ara ve telefondan aç</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="appsLaunch" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🪟 Açık PC Uygulamalarını Kapat</div><div class="control-desc">Çalışan pencereleri tek tıkla kapat</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="appsClose" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">📈 Kullanım Süreleri (Gün/Hafta/Ay)</div><div class="control-desc">Hangi uygulama ne kadar kullanıldı</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="usage" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">🎬 Dizilerim &amp; YouTube Fragmanlar</div><div class="control-desc">Takip ettiğin dizilerin yeni bölüm fragmanları</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="series" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">▶ Takip Edilen YouTube Kanalları</div><div class="control-desc">Abone olduğun kanalların son videoları</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="ytChannels" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row" style="padding:7px 0;">
+                <div><div class="control-title">📧 Maillerim Özel Kutusu</div><div class="control-desc">Telefondan gelen kutusunu oku ve yenile</div></div>
+                <label class="switch"><input type="checkbox" class="chk-phone-mod" data-mod="mail" checked /><span class="switch-track"></span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1F. PRIVATE MAIL INBOX (MAİLLERİM ÖZEL KUTUSU) ===================== -->
+        <section id="mailWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+              </div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 class="device-title">Maillerim Özel Kutusu</h1>
+                  <span id="mailAccountBadge" class="badge-cat">Hesap Bağlı Değil</span>
+                </div>
+                <div class="device-meta-row">
+                  <span>Okunmamış: <strong id="mailHeroUnread" class="text-green">0</strong></span>
+                  <span class="meta-dot">•</span>
+                  <span>Son Senkron: <strong id="mailLastSync">--</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnMailGoGoogle" class="btn btn-ghost btn-xs">🔗 Google Hesabı Bağla</button>
+              <button id="btnMailSync" class="btn btn-primary hidden">Mailleri Yenile</button>
+              <button id="btnMailDisconnect" class="btn btn-danger hidden">Bağlantıyı Kes</button>
+            </div>
+          </div>
+
+          <!-- MAIL ACCOUNT CONNECT CARD -->
+          <div id="mailConnectCard" class="card accent-card">
+            <div class="card-kicker">E-POSTA HESABI BAĞLA (GMAIL · OUTLOOK · YANDEX · YAHOO · ÖZEL IMAP)</div>
+            <p class="control-desc" style="margin-bottom:14px;">
+              Mail hesabını bağladığında gelen kutunu buradan ve telefonundan özel olarak okuyabilir, yeni mail geldiğinde anında bildirim alabilirsin.<br/>
+              <strong>Gmail Notu:</strong> Normal şifre yerine Google Hesabı → Güvenlik → 2 Adımlı Doğrulama → <em>Uygulama Şifreleri</em> kısmından oluşturduğun 16 haneli şifreyi gir.
+            </p>
+            <div class="grid-3">
+              <div class="field">
+                <label>Mail Sağlayıcı</label>
+                <select id="selMailProvider" class="dark-select">
+                  <option value="gmail">Gmail (Google)</option>
+                  <option value="outlook">Outlook / Hotmail</option>
+                  <option value="yandex">Yandex Mail</option>
+                  <option value="yahoo">Yahoo Mail</option>
+                  <option value="icloud">iCloud Mail</option>
+                  <option value="custom">Özel IMAP Sunucusu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>E-Posta Adresi</label>
+                <input id="inpMailAddr" class="dark-input" type="email" placeholder="ornek@gmail.com" />
+              </div>
+              <div class="field">
+                <label>Uygulama Şifresi / Şifre</label>
+                <input id="inpMailPwd" class="dark-input" type="password" placeholder="16 haneli uygulama şifresi..." />
+              </div>
+            </div>
+            <div id="mailCustomImapRow" class="grid-2 hidden" style="margin-top:10px;">
+              <div class="field"><label>IMAP Sunucusu</label><input id="inpMailHost" class="dark-input" type="text" placeholder="imap.ornek.com" /></div>
+              <div class="field"><label>IMAP SSL Port</label><input id="inpMailPort" class="dark-input" type="number" value="993" /></div>
+            </div>
+            <div id="mailConnectErr" class="pwd-error hidden" style="margin-top:10px;"></div>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+              <button id="btnMailConnect" class="btn btn-primary">Hesabı Bağla &amp; Senkronize Et</button>
+            </div>
+          </div>
+
+          <!-- PRIVATE MAIL INBOX + READER -->
+          <div id="mailInboxPane" class="mail-split-grid hidden">
+            <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;max-height:560px;">
+              <div class="card-kicker" style="margin:0;">GELEN KUTUSU</div>
+              <div id="mailMsgList" class="mail-msg-list">Mailler yükleniyor...</div>
+            </div>
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;max-height:560px;overflow-y:auto;">
+              <div class="card-kicker" style="margin:0;">MAİL OKUYUCU</div>
+              <h2 id="mailReaderSubject" style="font-size:17px;font-weight:800;color:var(--text);">Okumak için soldan bir mail seç</h2>
+              <div id="mailReaderMeta" class="control-desc">--</div>
+              <pre id="mailReaderBody" class="mail-body-pre">Mail içeriği burada görünecek...</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1C. WATCHED TV SERIES & YOUTUBE CHANNELS ===================== -->
+        <section id="seriesWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </div>
+              <div class="banner-meta">
+                <h1 class="device-title">Sosyal Medya Merkezi</h1>
+                <div class="device-meta-row">
+                  <span>Güncel Dizi Fragmanları (≤8 sa) · Takip Edilen YouTube Kanalları (≤10 sa)</span>
+                  <span class="meta-dot">•</span>
+                  <span>Son Güncelleme: <strong id="seriesLastUpd" class="text-green">--</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnRefreshSeries" class="btn btn-primary">Gelişmeleri Yenile</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="media">
+            <button class="tab-btn active" data-group="media" data-tab="tabMediaSeries">🎬 Dizilerim (Fragman)</button>
+            <button class="tab-btn" data-group="media" data-tab="tabMediaYtChannels">▶ YouTube Kanallarım</button>
+          </div>
+
+          <div id="tabMediaSeries" class="tab-content active" data-group="media">
+            <div id="seriesCardsGrid" class="series-stack">Dizi gelişmeleri yükleniyor...</div>
+            <div class="card" style="margin-top:14px;">
+              <div class="card-kicker">YENİ DİZİ EKLE</div>
+              <div class="grid-3">
+                <div class="field"><label>Dizi Adı</label><input id="inpSeriesTitle" class="dark-input" type="text" placeholder="Örn: Uzak Şehir" /></div>
+                <div class="field"><label>Kanal / Platform</label><input id="inpSeriesChannel" class="dark-input" type="text" placeholder="Örn: Kanal D, TRT 1, Netflix" /></div>
+                <div class="field">
+                  <label>Yayın Günü</label>
+                  <select id="selSeriesDay" class="dark-select">
+                    <option value="">Belirtilmedi</option>
+                    <option value="0">Pazartesi</option>
+                    <option value="1">Salı</option>
+                    <option value="2">Çarşamba</option>
+                    <option value="3">Perşembe</option>
+                    <option value="4">Cuma</option>
+                    <option value="5">Cumartesi</option>
+                    <option value="6">Pazar</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                <button id="btnAddSeries" class="btn btn-primary">+ Takip Listesine Ekle</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- FOLLOWED YOUTUBE CHANNELS TAB (SEARCH-TO-MANAGE + FAVORITES PINNED ON TOP!) -->
+          <div id="tabMediaYtChannels" class="tab-content" data-group="media">
+            <div class="card accent-card" style="padding:14px 16px;">
+              <div class="chart-head" style="margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="card-kicker" style="margin:0;">▶ TAKİP EDİLEN YOUTUBE KANALLARI</span>
+                  <span id="ytChannelsCountPill" class="badge-ready">0 Kanal</span>
+                  <span id="ytFavCountPill" class="yt-fav-pill">★ 0 Favori</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="btnYtGoGoogle" class="btn btn-ghost btn-xs">🔗 Google Senkron</button>
+                  <button id="btnRefreshYtChannels" class="btn btn-primary btn-xs">Videoları Tara</button>
+                </div>
+              </div>
+
+              <!-- CLEAN SEARCH-FIRST TOOLBAR (SEARCH CHANNEL -> FAVORITE OR REMOVE!) -->
+              <div class="yt-toolbar-row">
+                <div style="display:flex;gap:6px;flex:1.4;min-width:240px;position:relative;">
+                  <input id="inpYtChFilter" class="dark-input" type="text" placeholder="🔍 Kanal adı yaz — Favoriye ekle, Sil veya Videolarını gör..." style="padding:7px 11px;font-size:12px;" autocomplete="off" />
+                  <button id="btnClearYtSearch" class="btn btn-ghost btn-xs hidden" type="button" title="Aramayı Temizle">✕</button>
+                </div>
+                <div style="display:flex;gap:6px;flex:0.85;min-width:200px;">
+                  <input id="inpYtChannelQuery" class="dark-input" type="text" placeholder="+ Yeni @KanalAdi veya link..." style="padding:7px 10px;font-size:12px;" />
+                  <button id="btnAddYtChannel" class="btn btn-primary btn-xs" style="white-space:nowrap;">+ Ekle</button>
+                </div>
+              </div>
+
+              <!-- SEARCH RESULTS DROPDOWN (ONLY APPEARS WHEN USER TYPES A CHANNEL NAME!) -->
+              <div id="ytSearchResults" class="yt-search-results hidden"></div>
+
+              <!-- CLEAN FAVORITES BAR (NO DELETE BUTTONS, NO 50-TAG CLUTTER!) -->
+              <div id="ytFollowedList" class="yt-ch-rail"></div>
+            </div>
+
+            <div class="card" style="margin-top:12px;">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span id="ytVideosHeader" class="card-kicker" style="margin:0;">SON YÜKLENEN VİDEOLAR</span>
+                <span class="text-muted" style="font-size:11px;">★ Favori kanalların videoları her zaman en üstte gösterilir</span>
+              </div>
+              <div id="ytLatestVideosGrid" class="yt-video-grid">Henüz video yok — yukarıdan YouTube kanalı ekle!</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 2. MOUSE CONTROL CENTER ===================== -->
+        <section id="mouseWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="mouseBannerIcon" class="hero-icon"></div>
+              <div class="banner-meta">
+                <h1 id="mouseDeviceName" class="device-title">Fare</h1>
+                <div class="device-meta-row">
+                  <span id="mouseDeviceMfg">Üretici</span>
+                  <span class="meta-dot">•</span>
+                  <span id="mouseDeviceVidPid" class="text-green">VID/PID</span>
+                  <span class="meta-dot">•</span>
+                  <span id="mouseDeviceConn" class="text-muted">USB</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <select id="profileSelect" class="dark-select"></select>
+              <button id="btnSaveProfile" class="btn btn-primary">Profili Kaydet</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="mouse">
+            <button class="tab-btn active" data-group="mouse" data-tab="tabPerf">Performans</button>
+            <button class="tab-btn" data-group="mouse" data-tab="tabPolling">Polling Rate (Hz)</button>
+            <button class="tab-btn" data-group="mouse" data-tab="tabMacros">Makro &amp; Seri Tıklama</button>
+            <button class="tab-btn" data-group="mouse" data-tab="tabHardware">Donanım Bilgisi</button>
+          </div>
+
+          <div id="tabPerf" class="tab-content active" data-group="mouse">
+            <div class="card">
+              <div class="card-kicker">HASSASİYET VE İŞARETÇİ</div>
+              <div class="control-block">
+                <div class="control-header"><label for="sliderSpeed">İşaretçi Hızı</label><span id="labelSpeed" class="value-badge">10 / 20</span></div>
+                <input id="sliderSpeed" type="range" min="1" max="20" step="1" value="10" class="accent-slider" />
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Fare İvmelenmesi (Enhance Pointer Precision)</div><div class="control-desc">FPS oyunlarında 1:1 saf hareket için kapalı önerilir.</div></div>
+                <label class="switch"><input id="chkAccel" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Sol / Sağ Tuş Değişimi (Solak Modu)</div><div class="control-desc">Birincil ve ikincil tıklama görevini değiştirir.</div></div>
+                <label class="switch"><input id="chkSwap" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">TEKERLEK VE ÇİFT TIKLAMA</div>
+              <div class="control-block">
+                <div class="control-header"><label for="sliderScroll">Tekerlek Kaydırma Hızı</label><span id="labelScroll" class="value-badge">3 satır</span></div>
+                <input id="sliderScroll" type="range" min="1" max="20" step="1" value="3" class="accent-slider" />
+              </div>
+              <div class="double-click-grid">
+                <div>
+                  <div class="control-header"><label for="sliderDoubleClick">Çift Tıklama Eşiği</label><span id="labelDoubleClick" class="value-badge">500 ms</span></div>
+                  <input id="sliderDoubleClick" type="range" min="200" max="900" step="25" value="500" class="accent-slider" />
+                </div>
+                <button id="btnDoubleClickTest" class="test-pad" type="button">
+                  <div class="test-pad-kicker">ÇİFT TIKLAMA TESTİ</div>
+                  <div id="doubleClickFeedback" class="test-pad-msg">Test etmek için çift tıkla</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="footer-actions">
+              <button id="btnReadSystem" class="btn btn-ghost">Sistemden Oku</button>
+              <button id="btnResetDefaults" class="btn btn-ghost">Varsayılana Sıfırla</button>
+            </div>
+          </div>
+
+          <div id="tabPolling" class="tab-content" data-group="mouse">
+            <div class="kpi-grid">
+              <div class="card kpi-card"><div class="kpi-label">ANLIK HZ</div><div class="kpi-val text-green"><span id="kpiCurrentHz">0</span> <small>Hz</small></div></div>
+              <div class="card kpi-card"><div class="kpi-label">ZİRVE (PEAK)</div><div class="kpi-val"><span id="kpiPeakHz">0</span> <small>Hz</small></div></div>
+              <div class="card kpi-card"><div class="kpi-label">ORTALAMA</div><div class="kpi-val"><span id="kpiAvgHz">0</span> <small>Hz</small></div></div>
+              <div class="card kpi-card"><div class="kpi-label">MİN. GECİKME</div><div class="kpi-val"><span id="kpiMinMs">0.00</span> <small>ms</small></div></div>
+            </div>
+            <div class="card">
+              <div class="chart-head"><span class="card-kicker" style="margin:0;">CANLI RAW INPUT GRAFİĞİ</span><span class="text-muted" style="font-size:12px;">Paket: <strong id="kpiReports" style="color:#f4f7f5;">0</strong></span></div>
+              <canvas id="pollingCanvas" class="polling-canvas"></canvas>
+            </div>
+            <div class="card polling-bar">
+              <div><div class="control-title">Raw Input Donanım Hz Ölçümü</div><div class="control-desc">Başlatıp fareyi dairesel hareket ettir.</div></div>
+              <div class="polling-btns">
+                <button id="btnResetPolling" class="btn btn-ghost">Sıfırla</button>
+                <button id="btnTogglePolling" class="btn btn-primary">Ölçümü Başlat</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabMacros" class="tab-content" data-group="mouse">
+            <div class="card accent-card">
+              <div class="toggle-row" style="padding-top:0;">
+                <div><div class="card-kicker" style="margin-bottom:4px;">BASILI TUTUNCA SERİ TIKLAMA (SOL TIK + SAĞ TIK)</div><div class="control-desc">Sol veya sağ tıka basılı tuttuğunda bırakana kadar seri tıklar. Oyun içinden <strong>F8</strong> ile aç/kapat.</div></div>
+                <label class="switch"><input id="chkRapidMaster" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+              <div class="grid-2" style="margin-top:12px;">
+                <div class="sub-box"><div><div class="control-title">Sol Tık (LMB)</div><div class="control-desc">Basılı tutunca seri sol tıklar</div></div><label class="switch"><input id="chkRapidLeft" type="checkbox" checked /><span class="switch-track"></span></label></div>
+                <div class="sub-box"><div><div class="control-title">Sağ Tık (RMB)</div><div class="control-desc">Basılı tutunca seri sağ tıklar</div></div><label class="switch"><input id="chkRapidRight" type="checkbox" checked /><span class="switch-track"></span></label></div>
+              </div>
+              <div class="grid-2" style="margin-top:14px;">
+                <div><div class="control-header"><label for="sliderRfInterval">Tıklama Hızı</label><span id="labelRfInterval" class="value-badge">55 ms (~18 CPS)</span></div><input id="sliderRfInterval" type="range" min="20" max="300" step="5" value="55" class="accent-slider" /></div>
+                <div><div class="control-header"><label for="sliderRfHold">Basılı Tutma Eşiği</label><span id="labelRfHold" class="value-badge">130 ms</span></div><input id="sliderRfHold" type="range" min="60" max="350" step="10" value="130" class="accent-slider" /></div>
+              </div>
+              <div class="rf-footer">
+                <label class="checkbox-inline"><input id="chkRfHotkey" type="checkbox" checked /><span><strong>F8</strong> kısayoluyla her yerden Aç/Kapat</span></label>
+                <div id="rfTestPad" class="rf-test-pad">Test Alanı: Sol <strong id="rfLeftCount">0</strong> · Sağ <strong id="rfRightCount">0</strong></div>
+              </div>
+            </div>
+
+            <div class="card toggle-row">
+              <div><div class="control-title">Yan Tuş &amp; Orta Tuş Makro Motoru</div><div class="control-desc">Tanımlı yan/orta tuş makrolarını global olarak aktif eder.</div></div>
+              <label class="switch"><input id="chkMacroEngine" type="checkbox" /><span class="switch-track"></span></label>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">YENİ MAKRO OLUŞTUR</div>
+              <div class="grid-3">
+                <div class="field"><label>Makro Adı</label><input id="inpMacroName" class="dark-input" type="text" value="Hızlı Kopyala" /></div>
+                <div class="field"><label>Tetikleyici Tuş</label><select id="selMacroTrigger" class="dark-select"><option value="XButton1">Yan Tuş 1 (Geri)</option><option value="XButton2">Yan Tuş 2 (İleri)</option><option value="MiddleButton">Orta Tuş</option></select></div>
+                <div class="field"><label>Eylem Türü</label><select id="selMacroAction" class="dark-select"><option value="KeyboardShortcut">Klavye Kısayolu</option><option value="RapidFireLeftClick">Seri Tıklama</option><option value="TypeText">Metin Yaz</option><option value="MediaControl">Medya</option><option value="LaunchApplication">Uygulama</option></select></div>
+              </div>
+              <div id="macroPayloadRow" class="field" style="margin-top:10px;"><label id="lblPayloadHint">Örn: Ctrl+C, Alt+Tab, Win+D</label><input id="inpMacroPayload" class="dark-input" type="text" value="Ctrl+C" /></div>
+              <div id="macroRapidRow" class="grid-2 hidden" style="margin-top:10px;">
+                <div class="field"><label>Tekrar (1–20)</label><input id="inpRapidCount" class="dark-input" type="number" min="1" max="20" value="3" /></div>
+                <div class="field"><label>Aralık (ms)</label><input id="inpRapidDelay" class="dark-input" type="number" min="10" max="1000" value="40" /></div>
+              </div>
+              <div class="macro-form-footer">
+                <label class="checkbox-inline"><input id="chkMacroSuppress" type="checkbox" checked /><span>Orijinal tuşu engelle</span></label>
+                <button id="btnAddMacro" class="btn btn-primary">+ Makro Ekle</button>
+              </div>
+            </div>
+
+            <div class="card"><div class="card-kicker">TANIMLI MAKROLAR</div><div id="macroList" class="macro-list"></div></div>
+            <div class="card">
+              <div class="chart-head" style="margin-bottom:8px;"><span class="card-kicker" style="margin:0;">MAKRO GÜNLÜĞÜ</span><button id="btnClearLogs" class="btn btn-ghost btn-xs">Temizle</button></div>
+              <div id="macroLogBox" class="macro-logs">Henüz tetiklenen makro yok.</div>
+            </div>
+          </div>
+
+          <div id="tabHardware" class="tab-content" data-group="mouse"><div id="mouseHardwareInspector"></div></div>
+        </section>
+
+        <!-- ===================== 3. KEYBOARD CONTROL CENTER (BLIC T60 vs LAPTOP SEPARATED!) ===================== -->
+        <section id="keyboardWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="kbdBannerIcon" class="hero-icon"></div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 id="kbdDeviceName" class="device-title">Klavye</h1>
+                  <span id="blicT60Badge" class="version-pill hidden">BLIC T60 %60 DRIVER</span>
+                </div>
+                <div class="device-meta-row">
+                  <span id="kbdDeviceMfg">Üretici</span>
+                  <span class="meta-dot">•</span>
+                  <span id="kbdDeviceVidPid" class="text-green">VID/PID</span>
+                  <span class="meta-dot">•</span>
+                  <span id="kbdDeviceConn" class="text-muted">USB</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnKbdPresetGame" class="btn btn-primary">Oyun Modu</button>
+              <button id="btnKbdReset" class="btn btn-ghost">Varsayılan</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="kbd">
+            <!-- ONLY visible for Blic T60 -->
+            <button id="btnTabBlicRgb" class="tab-btn active" data-group="kbd" data-tab="tabKbdLighting">Blic T60 RGB &amp; Işık</button>
+            <!-- ONLY visible for Built-in Laptop Keyboard -->
+            <button id="btnTabLaptopRgb" class="tab-btn hidden" data-group="kbd" data-tab="tabLaptopLighting">Laptop Klavye Işığı</button>
+            <button id="btnTabKbdPerf" class="tab-btn" data-group="kbd" data-tab="tabKbdPerf">Performans &amp; Oyun Kilidi</button>
+            <button class="tab-btn" data-group="kbd" data-tab="tabKbdMacros">Turbo Tuş &amp; Makro</button>
+            <button class="tab-btn" data-group="kbd" data-tab="tabKbdTester">Canlı Tuş Testi</button>
+            <button class="tab-btn" data-group="kbd" data-tab="tabKbdHardware">Donanım Bilgisi</button>
+          </div>
+
+          <!-- BUILT-IN LAPTOP KEYBOARD ONLY TAB: MONSTER ABRA A5 KEYBOARD RGB -->
+          <div id="tabLaptopLighting" class="tab-content" data-group="kbd">
+            <div class="card accent-card">
+              <div class="chart-head">
+                <div>
+                  <span class="card-kicker" style="margin:0;">MONSTER ABRA A5 — LAPTOP DAHİLİ KLAVYE AYDINLATMASI</span>
+                  <div class="control-desc" style="margin-top:3px;">Laptopun kendi klavyesinin rengini, parlaklığını ve efektini doğrudan ayarla.</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button id="btnLapKbdElevate" class="btn btn-primary btn-xs">Donanım Yetkisi Aç (UAC)</button>
+                  <button id="btnLapKbdOpenCC" class="btn btn-ghost btn-xs">Monster CC ↗</button>
+                </div>
+              </div>
+
+              <div id="lapVisualDeck" class="lap-visual-deck">
+                <div class="lap-deck-label">MONSTER ABRA A5 DAHİLİ KLAVYE ÖNİZLEME</div>
+                <div class="lap-key-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              </div>
+
+              <div class="swatch-bar">
+                <span class="swatch-label">Klavye Rengi:</span>
+                <button class="lap-kbd-swatch active" data-color="#00e664" style="background:#00e664" title="Monster Yeşili"></button>
+                <button class="lap-kbd-swatch" data-color="#ff2e55" style="background:#ff2e55" title="Kırmızı"></button>
+                <button class="lap-kbd-swatch" data-color="#00b4ff" style="background:#00b4ff" title="Elektrik Mavi"></button>
+                <button class="lap-kbd-swatch" data-color="#a855f7" style="background:#a855f7" title="Neon Mor"></button>
+                <button class="lap-kbd-swatch" data-color="#ff7a00" style="background:#ff7a00" title="Turuncu"></button>
+                <button class="lap-kbd-swatch" data-color="#ffd000" style="background:#ffd000" title="Altın Sarı"></button>
+                <button class="lap-kbd-swatch" data-color="#00ffd5" style="background:#00ffd5" title="Camgöbeği"></button>
+                <button class="lap-kbd-swatch" data-color="#ffffff" style="background:#ffffff" title="Saf Beyaz"></button>
+                <label class="custom-color-wrap">
+                  <input id="inpLapKbdColor" type="color" value="#00e664" class="color-picker" />
+                  <span id="labelLapKbdHex" class="value-badge">#00E664</span>
+                </label>
+              </div>
+
+              <div class="grid-2" style="margin-top:14px;align-items:end;">
+                <div class="field">
+                  <label>Aydınlatma Modu</label>
+                  <select id="selLapKbdMode" class="dark-select">
+                    <option value="static">Sabit Renk</option>
+                    <option value="breathe">Nefes Alma (Breathe)</option>
+                    <option value="rainbow">Gökkuşağı / Renkli Geçiş</option>
+                    <option value="off">Işık Kapalı</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Parlaklık Seviyesi: <strong id="labelLapKbdBright" class="text-green">4 / 4</strong></label>
+                  <input id="sliderLapKbdBright" type="range" min="0" max="4" step="1" value="4" class="accent-slider" style="margin-top:8px;" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLIC T60 ONLY TAB: REAL HARDWARE RGB STUDIO (HYRAX HCK61 PROTOCOL) -->
+          <div id="tabKbdLighting" class="tab-content active" data-group="kbd">
+            <div class="card accent-card">
+              <div class="chart-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="card-kicker" style="margin:0;">BLIC T60 — GERÇEK DONANIM RGB STÜDYOSU</span>
+                  <span id="blicHwStatusPill" class="badge-ready">Donanım RGB Hazır</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="btnRgbPaintAll" class="btn btn-primary btn-xs">Tümünü Boya</button>
+                  <button id="btnRgbReleaseHw" class="btn btn-ghost btn-xs" title="Klavyenin kendi dahili Fn ışık moduna dön">Donanım Moduna Bırak</button>
+                  <button id="btnRgbFactoryReset" class="btn btn-danger btn-xs" title="T60 ışıklarını fabrika ayarlarına döndür ve yanıp sönmeyi sıfırla">↺ Fabrika Ayarlarına Döndür</button>
+                </div>
+              </div>
+
+              <div id="t60RgbDeck" class="t60-rgb-deck mode-static"></div>
+
+              <!-- QUICK COLOR SWATCHES + FULL COLOR PICKER -->
+              <div class="swatch-bar">
+                <span class="swatch-label">Canlı Renk:</span>
+                <button class="color-swatch active" data-color="#00e664" style="background:#00e664" title="Meleven Zehir Yeşili"></button>
+                <button class="color-swatch" data-color="#ff2e55" style="background:#ff2e55" title="Kızıl Kırmızı"></button>
+                <button class="color-swatch" data-color="#00b4ff" style="background:#00b4ff" title="Elektrik Mavi"></button>
+                <button class="color-swatch" data-color="#a855f7" style="background:#a855f7" title="Neon Mor"></button>
+                <button class="color-swatch" data-color="#ff7a00" style="background:#ff7a00" title="Turuncu"></button>
+                <button class="color-swatch" data-color="#ffd000" style="background:#ffd000" title="Altın Sarı"></button>
+                <button class="color-swatch" data-color="#00ffd5" style="background:#00ffd5" title="Camgöbeği"></button>
+                <button class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="Saf Beyaz"></button>
+                <label class="custom-color-wrap" title="İstediğin Rengi Seç">
+                  <input id="inpRgbColor" type="color" value="#00e664" class="color-picker" />
+                  <span id="labelRgbHex" class="value-badge">#00E664</span>
+                </label>
+              </div>
+
+              <div class="grid-3" style="margin-top:14px;align-items:end;">
+                <div class="field">
+                  <label>Gerçek Klavye RGB Modu (Hyrax HCK61 Tüm Efektler)</label>
+                  <select id="selRgbMode" class="dark-select">
+                    <option value="static">Sabit Renk (Fixed On)</option>
+                    <option value="emerald_wave">Meleven Yeşil Dalga</option>
+                    <option value="rainbow">Gökkuşağı Dalga (Rainbow)</option>
+                    <option value="breathe">Nefes Alma (Respire)</option>
+                    <option value="music">🎵 Müzik Ritim (Canlı Ses Ekolayzeri)</option>
+                    <option value="neon_stream">Neon Akış (Neon Stream)</option>
+                    <option value="raindrops">Yağmur Damlası (Raindrops)</option>
+                    <option value="stars">Yıldız Parıltısı (Stars Twinkle)</option>
+                    <option value="sine_wave">Sinüs Dalgası (Sine Wave)</option>
+                    <option value="windmill">Dönen Yel Değirmeni (Windmill)</option>
+                    <option value="waterfall">Renkli Şelale (Waterfall)</option>
+                    <option value="storm">Dönen Fırtına (Rotating Storm)</option>
+                    <option value="collision">Çarpışma (Collision)</option>
+                    <option value="snake">Retro Yılan (Retro Snake)</option>
+                    <option value="strobe">Kırmızı / Mavi Çakar</option>
+                    <option value="custom">Özel Tuş Boyama (Tuşlara Tıkla)</option>
+                    <option value="off">Işık Kapalı (OFF)</option>
+                    <option value="hardware">Klavye Dahili Modu (Fn)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Parlaklık: <strong id="labelRgbBright" class="text-green">100%</strong></label>
+                  <input id="sliderRgbBright" type="range" min="10" max="100" step="5" value="100" class="accent-slider" style="margin-top:8px;" />
+                </div>
+                <div class="field">
+                  <label>Efekt Hızı: <strong id="labelRgbSpeed" class="text-green">5 / 10</strong></label>
+                  <input id="sliderRgbSpeed" type="range" min="1" max="10" step="1" value="5" class="accent-slider" style="margin-top:8px;" />
+                </div>
+              </div>
+
+              <!-- GAME PRESETS + DIRECTION + KEYBOARD SYNC SHORTCUTS -->
+              <div class="swatch-bar" style="margin-top:12px;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="swatch-label">Oyun Tuşları:</span>
+                  <button class="btn btn-ghost btn-xs blic-game-preset" data-preset="fps">FPS / Valorant</button>
+                  <button class="btn btn-ghost btn-xs blic-game-preset" data-preset="lol">LOL / QWER</button>
+                  <button class="btn btn-ghost btn-xs blic-game-preset" data-preset="cod">COD / BR</button>
+                  <button class="btn btn-ghost btn-xs blic-game-preset" data-preset="wasd">WASD</button>
+                  <button class="btn btn-ghost btn-xs blic-game-preset" data-preset="m11">M11 Özel</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button id="btnRgbDirLeft" class="btn btn-ghost btn-xs" title="Sola Akış">◀ Sol</button>
+                  <button id="btnRgbDirRight" class="btn btn-primary btn-xs" title="Sağa Akış">Sağ ▶</button>
+                </div>
+              </div>
+              <div class="control-desc" style="margin-top:8px;">
+                <strong>Klavyeden Canlı Senkron Kısayollar:</strong> <code>Ctrl+Alt+F9</code> (Efekt Değiştir) · <code>Ctrl+Alt+F10</code> (Renk Değiştir) · <code>Ctrl+Alt+F11 / F12</code> (Parlaklık) — klavyeden bastığında hem ışık hem uygulama anında güncellenir!
+              </div>
+            </div>
+
+            <!-- REAL SAFE INDICATOR LED EFFECTS -->
+            <div class="card">
+              <div class="card-kicker">GERÇEK DONANIM LED KONTROLÜ (NUM / CAPS / SCROLL EFEKTLERİ)</div>
+              <div class="led-pills-row">
+                <button id="btnLedNum" class="led-chip" data-led="numLock"><span class="led-bulb"></span> NumLock</button>
+                <button id="btnLedCaps" class="led-chip" data-led="capsLock"><span class="led-bulb"></span> CapsLock</button>
+                <button id="btnLedScroll" class="led-chip" data-led="scrollLock"><span class="led-bulb"></span> ScrollLock</button>
+              </div>
+              <div class="fx-buttons-row" style="margin-top:14px;">
+                <button class="fx-btn active" data-fx="off">Efekt Kapalı</button>
+                <button class="fx-btn" data-fx="wave">Kara Şimşek (Dalga)</button>
+                <button class="fx-btn" data-fx="pulse">Nefes / Senkron</button>
+                <button class="fx-btn" data-fx="alternate">Çakar</button>
+              </div>
+              <div class="control-block" style="margin-top:14px;margin-bottom:0;">
+                <div class="control-header"><label for="sliderLedSpeed">LED Efekt Hızı</label><span id="labelLedSpeed" class="value-badge">240 ms</span></div>
+                <input id="sliderLedSpeed" type="range" min="120" max="800" step="20" value="240" class="accent-slider" />
+              </div>
+            </div>
+
+            <!-- BLIC T60 HARDWARE RGB & FN DRIVER GUIDE -->
+            <div class="card">
+              <div class="card-kicker">BLIC T60 (%60) HYRAX HCK61 DONANIM PROTOKOLÜ &amp; FN KISAYOLLARI</div>
+              <p class="roadmap-text" style="margin-bottom:12px;">
+                <strong>Gerçek Donanım RGB Entegre Edildi (VID_258A · PID_0049):</strong> Resmi <strong>Hyrax HCK61</strong> sürücüsünün güvenli RAM-akışı (<code>0x08 · 382 byte</code>) protokolü doğrudan <strong>Meleven driver (M11)</strong> içine gömüldü. Flash belleğe yazmadan sıfır riskle gerçek klavye ışıklarını ve tek tek tuş renklerini anında değiştirebilirsin. Dilersen klavyenin kendi <code>Fn</code> kısayolları:
+              </p>
+              <div class="fn-guide-grid">
+                <div class="fn-item"><kbd>Fn + \|</kbd><span>RGB Efekt Modunu Değiştir</span></div>
+                <div class="fn-item"><kbd>Fn + Backspace</kbd><span>Sabit Tek Renk Değiştir</span></div>
+                <div class="fn-item"><kbd>Fn + [{ / ]}</kbd><span>RGB Parlaklık Azalt / Artır</span></div>
+                <div class="fn-item"><kbd>Fn + ;: / '"</kbd><span>Efekt Hızını Yavaşlat / Hızlandır</span></div>
+                <div class="fn-item"><kbd>Fn + 1..0 / - / +</kbd><span>F1 – F12 Fonksiyon Tuşları</span></div>
+                <div class="fn-item"><kbd>Fn + Esc (3sn)</kbd><span>Klavyeyi Fabrika Ayarına Sıfırla</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabKbdPerf" class="tab-content" data-group="kbd">
+            <div class="card accent-card">
+              <div class="card-kicker">OYUN MODU TUŞ KİLİDİ</div>
+              <div class="toggle-row"><div><div class="control-title">Windows Tuşu Kilidi (Sol &amp; Sağ Win)</div><div class="control-desc">Oyundayken yanlışlıkla Başlat menüsünü açmayı engeller.</div></div><label class="switch"><input id="chkLockWin" type="checkbox" /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">Alt + Tab Kilidi</div><div class="control-desc">Yanlışlıkla masaüstüne geçmeyi engeller.</div></div><label class="switch"><input id="chkLockAltTab" type="checkbox" /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">Alt + F4 Kilidi</div><div class="control-desc">Yanlışlıkla oyunu kapatmayı engeller.</div></div><label class="switch"><input id="chkLockAltF4" type="checkbox" /><span class="switch-track"></span></label></div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">TUŞ TEKRAR HIZI VE TEPKİ</div>
+              <div class="control-block"><div class="control-header"><label for="sliderKbdDelay">Tekrar Gecikmesi</label><span id="labelKbdDelay" class="value-badge">En Hızlı</span></div><input id="sliderKbdDelay" type="range" min="0" max="3" step="1" value="1" class="accent-slider" /></div>
+              <div class="control-block"><div class="control-header"><label for="sliderKbdSpeed">Tekrar Hızı</label><span id="labelKbdSpeed" class="value-badge">31 / 31</span></div><input id="sliderKbdSpeed" type="range" min="0" max="31" step="1" value="31" class="accent-slider" /></div>
+              <div class="control-block" style="margin-bottom:0;"><div class="control-header"><label for="sliderKbdBlink">İmleç Yanıp Sönme Hızı</label><span id="labelKbdBlink" class="value-badge">530 ms</span></div><input id="sliderKbdBlink" type="range" min="200" max="1200" step="50" value="530" class="accent-slider" /></div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">ERİŞİLEBİLİRLİK KORUMASI</div>
+              <div class="toggle-row"><div><div class="control-title">Yapışkan Tuşlar (5x Shift)</div><div class="control-desc">Oyunlarda Shift spam uyarısını engellemek için kapat.</div></div><label class="switch"><input id="chkStickyKeys" type="checkbox" /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">Filtre Tuşları (8sn Sağ Shift)</div><div class="control-desc">Klavye yavaşlama korumasını kapalı tut.</div></div><label class="switch"><input id="chkFilterKeys" type="checkbox" /><span class="switch-track"></span></label></div>
+            </div>
+
+            <div class="card"><div class="card-kicker">CANLI TEKRAR HIZI TEST KUTUSU</div><input id="inpKbdRepeatTest" class="dark-input" type="text" placeholder="Bir harfe basılı tutup yeni tekrar hızını test et..." /></div>
+          </div>
+
+          <div id="tabKbdMacros" class="tab-content" data-group="kbd">
+            <div class="card accent-card">
+              <div class="toggle-row" style="padding-top:0;">
+                <div><div class="card-kicker" style="margin-bottom:4px;">BASILI TUTUNCA SERİ TUŞ (KLAVYE TURBO)</div><div class="control-desc">Seçili tuşa basılı tuttuğunda bırakana kadar ultra hızlı basar.</div></div>
+                <label class="switch"><input id="chkKbdTurbo" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
+              <div class="grid-3" style="margin-top:10px;">
+                <div class="field"><label>Turbo Tuşu</label><select id="selTurboKey" class="dark-select"><option value="Space">Space</option><option value="E">E</option><option value="F">F</option><option value="Q">Q</option><option value="R">R</option><option value="C">C</option><option value="V">V</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+                <div class="field"><label>Hız: <strong id="labelTurboInterval" class="text-green">45 ms</strong></label><input id="sliderTurboInterval" type="range" min="25" max="300" step="5" value="45" class="accent-slider" style="margin-top:8px;" /></div>
+                <div class="field"><label>Eşik: <strong id="labelTurboHold" class="text-green">120 ms</strong></label><input id="sliderTurboHold" type="range" min="60" max="350" step="10" value="120" class="accent-slider" style="margin-top:8px;" /></div>
+              </div>
+            </div>
+
+            <div class="card toggle-row"><div><div class="control-title">Global Klavye Makro &amp; Tuş Yeniden Atama</div><div class="control-desc">İstediğin tuşu başka bir kısayol, metin veya medya tuşuna ata.</div></div><label class="switch"><input id="chkKbdMacroEngine" type="checkbox" /><span class="switch-track"></span></label></div>
+
+            <div class="card">
+              <div class="card-kicker">YENİ KLAVYE TUŞ ATAMASI</div>
+              <div class="grid-3">
+                <div class="field"><label>Makro Adı</label><input id="inpKbdMacroName" class="dark-input" type="text" value="CapsLock → Esc" /></div>
+                <div class="field"><label>Tetikleyici Tuş</label><select id="selKbdTrigger" class="dark-select"><option value="CapsLock">CapsLock</option><option value="F1">F1</option><option value="F2">F2</option><option value="F3">F3</option><option value="F4">F4</option><option value="F5">F5</option><option value="F6">F6</option><option value="F9">F9</option><option value="F10">F10</option><option value="F11">F11</option><option value="F12">F12</option><option value="Insert">Insert</option><option value="Home">Home</option><option value="End">End</option></select></div>
+                <div class="field"><label>Eylem</label><select id="selKbdAction" class="dark-select"><option value="KeyboardShortcut">Tuş / Kısayol</option><option value="TypeText">Metin Yaz</option><option value="MediaControl">Medya</option><option value="LaunchApplication">Uygulama</option></select></div>
+              </div>
+              <div class="field" style="margin-top:10px;"><label id="lblKbdPayloadHint">Örn: Esc, Ctrl+C, Alt+Tab</label><input id="inpKbdPayload" class="dark-input" type="text" value="Esc" /></div>
+              <div class="macro-form-footer"><label class="checkbox-inline"><input id="chkKbdSuppress" type="checkbox" checked /><span>Orijinal tuşu engelle</span></label><button id="btnAddKbdMacro" class="btn btn-primary">+ Ekle</button></div>
+            </div>
+
+            <div class="card"><div class="card-kicker">TANIMLI KLAVYE MAKROLARI</div><div id="kbdMacroList" class="macro-list"></div></div>
+            <div class="card"><div class="chart-head" style="margin-bottom:8px;"><span class="card-kicker" style="margin:0;">KLAVYE MAKRO GÜNLÜĞÜ</span><button id="btnClearKbdLogs" class="btn btn-ghost btn-xs">Temizle</button></div><div id="kbdLogBox" class="macro-logs">Henüz tetiklenen makro yok.</div></div>
+          </div>
+
+          <div id="tabKbdTester" class="tab-content" data-group="kbd">
+            <div class="grid-3">
+              <div class="card kpi-card"><div class="kpi-label">SON BASILAN</div><div id="kpiLastKey" class="kpi-val text-green" style="font-size:20px;">—</div></div>
+              <div class="card kpi-card"><div class="kpi-label">ANLIK BASILI (NKRO)</div><div class="kpi-val"><span id="kpiActiveKeys">0</span> <small>tuş</small></div></div>
+              <div class="card kpi-card"><div class="kpi-label">MAKS. NKRO</div><div class="kpi-val"><span id="kpiMaxNkro">0</span> <small>tuş</small></div></div>
+            </div>
+            <div class="card">
+              <div class="chart-head"><span class="card-kicker" style="margin:0;">CANLI KLAVYE MATRİSİ</span><button id="btnResetKeyTester" class="btn btn-ghost btn-xs">Temizle</button></div>
+              <div id="visualKeyboard" class="visual-keyboard"></div>
+            </div>
+          </div>
+
+          <div id="tabKbdHardware" class="tab-content" data-group="kbd"><div id="kbdHardwareInspector"></div></div>
+        </section>
+
+        <!-- ===================== 4. UNIFIED AUDIO CENTER (SPEAKER + MIC + BATTERY) ===================== -->
+        <section id="audioWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="audioBannerIcon" class="hero-icon"></div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 id="audioDeviceName" class="device-title">Kulaklık / Ses</h1>
+                  <span id="audioBatteryPill" class="battery-pill hidden">Şarj --%</span>
+                </div>
+                <div class="device-meta-row">
+                  <span id="audioDeviceFlow" class="version-pill">Hoparlör + Mikrofon</span>
+                  <span id="audioBalanceModeChip" class="text-muted">Bağımsız Sol/Sağ Kanal Hazır</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <label class="checkbox-inline" style="background:#0d1310;border:1px solid #1d2b24;padding:7px 12px;border-radius:8px;">
+                <input id="chkMicHotkey" type="checkbox" checked />
+                <span><strong>F7</strong> Mikrofon Sustur</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="audio">
+            <button class="tab-btn active" data-group="audio" data-tab="tabAudioControl">Hoparlör &amp; Mikrofon</button>
+            <button class="tab-btn" data-group="audio" data-tab="tabAudioStudio">Ses Test Stüdyosu</button>
+            <button class="tab-btn" data-group="audio" data-tab="tabAudioHardware">Donanım Bilgisi</button>
+          </div>
+
+          <div id="tabAudioControl" class="tab-content active" data-group="audio">
+            <div id="audioOutputSection" class="card accent-card">
+              <div class="chart-head">
+                <div><div class="card-kicker" style="margin-bottom:3px;">BÖLÜM 1 · KULAKLIK / HOPARLÖR (ÇIKIŞ)</div><div id="audioOutSubName" class="control-desc">Çıkış Aygıtı</div></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <span id="audioOutDefaultBadge" class="badge-ready hidden">Varsayılan Çıkış</span>
+                  <button id="btnAudioOutSetDefault" class="btn btn-primary btn-xs">Varsayılan Yap</button>
+                  <button id="btnAudioOutMute" class="btn btn-ghost btn-xs">Sustur</button>
+                </div>
+              </div>
+
+              <div class="vu-row"><div class="vu-track"><div id="vuOutFill" class="vu-fill"></div></div><span id="labelOutPeak" class="value-badge" style="min-width:38px;text-align:right;">0%</span></div>
+              <div class="control-block" style="margin-top:14px;"><div class="control-header"><label for="sliderOutMaster">Ana Ses Seviyesi</label><span id="labelOutMaster" class="value-badge">50%</span></div><input id="sliderOutMaster" type="range" min="0" max="100" step="1" value="50" class="accent-slider" /></div>
+
+              <div class="preset-row" style="margin-bottom:16px;">
+                <button class="btn btn-ghost btn-xs audio-preset" data-vol="85">Oyun (%85)</button>
+                <button class="btn btn-ghost btn-xs audio-preset" data-vol="100">Sinema (%100)</button>
+                <button class="btn btn-ghost btn-xs audio-preset" data-vol="50">Dengeli (%50)</button>
+                <button class="btn btn-ghost btn-xs audio-preset" data-vol="25">Gece (%25)</button>
+                <button class="btn btn-ghost btn-xs sys-action-btn" data-action="sound">Uzamsal Ses / EQ Ayarları ↗</button>
+              </div>
+
+              <div id="stereoBalanceBox" class="sub-panel">
+                <div class="chart-head" style="margin-bottom:10px;"><span class="card-kicker" style="margin:0;">BAĞIMSIZ SOL / SAĞ KULAK KANAL KONTROLÜ</span><button id="btnBalanceEqual" class="btn btn-ghost btn-xs">Kanalları Eşitle</button></div>
+                <div class="grid-2">
+                  <div><div class="control-header"><label for="sliderAudioLeft">Sol Kulak (L)</label><span id="labelAudioLeft" class="value-badge">50%</span></div><input id="sliderAudioLeft" type="range" min="0" max="100" step="1" value="50" class="accent-slider" /></div>
+                  <div><div class="control-header"><label for="sliderAudioRight">Sağ Kulak (R)</label><span id="labelAudioRight" class="value-badge">50%</span></div><input id="sliderAudioRight" type="range" min="0" max="100" step="1" value="50" class="accent-slider" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="audioInputSection" class="card">
+              <div class="chart-head">
+                <div><div class="card-kicker" style="margin-bottom:3px;">BÖLÜM 2 · MİKROFON (GİRİŞ)</div><div id="audioInSubName" class="control-desc">Giriş Aygıtı</div></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <span id="audioInDefaultBadge" class="badge-ready hidden">Varsayılan Mikrofon</span>
+                  <button id="btnAudioInSetDefault" class="btn btn-primary btn-xs">Varsayılan Yap</button>
+                  <button id="btnAudioInMute" class="btn btn-ghost btn-xs">Sustur</button>
+                </div>
+              </div>
+              <div class="vu-row"><div class="vu-track"><div id="vuInFill" class="vu-fill"></div></div><span id="labelInPeak" class="value-badge" style="min-width:38px;text-align:right;">0%</span></div>
+              <div class="control-block" style="margin-top:14px;margin-bottom:0;"><div class="control-header"><label for="sliderInMaster">Mikrofon Ses / Kazanç Seviyesi</label><span id="labelInMaster" class="value-badge">100%</span></div><input id="sliderInMaster" type="range" min="0" max="100" step="1" value="100" class="accent-slider" /></div>
+            </div>
+          </div>
+
+          <div id="tabAudioStudio" class="tab-content" data-group="audio">
+            <div class="card"><div class="card-kicker">STEREO KANAL VE YÖN TESTİ</div><div class="grid-3"><button id="btnTestLeftEar" class="test-pad"><div class="test-pad-kicker">SOL KULAK (L)</div><div class="test-pad-msg">Sadece sol taraftan ton çal</div></button><button id="btnTestStereoPan" class="test-pad"><div class="test-pad-kicker">360° STEREO GEZİNME</div><div class="test-pad-msg">Soldan sağa geçiş testi</div></button><button id="btnTestRightEar" class="test-pad"><div class="test-pad-kicker">SAĞ KULAK (R)</div><div class="test-pad-msg">Sadece sağ taraftan ton çal</div></button></div></div>
+            <div class="card"><div class="chart-head"><span class="card-kicker" style="margin:0;">BAS, ORTA VE TİZ FREKANS TESTİ</span><button id="btnStopTone" class="btn btn-danger btn-xs">Durdur</button></div><div class="grid-3"><button class="btn btn-ghost freq-btn" data-hz="60">Sub-Bass (60 Hz)</button><button class="btn btn-ghost freq-btn" data-hz="120">Derin Bas (120 Hz)</button><button class="btn btn-ghost freq-btn" data-hz="440">Vokal (440 Hz)</button><button class="btn btn-ghost freq-btn" data-hz="1000">Orta Band (1 kHz)</button><button class="btn btn-ghost freq-btn" data-hz="4000">Ayak Sesi (4 kHz)</button><button class="btn btn-ghost freq-btn" data-hz="10000">Ultra Tiz (10 kHz)</button></div></div>
+          </div>
+
+          <div id="tabAudioHardware" class="tab-content" data-group="audio"><div id="audioHardwareInspector"></div></div>
+        </section>
+
+        <!-- ===================== 5. CAMERA STUDIO ===================== -->
+        <section id="cameraWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="camBannerIcon" class="hero-icon"></div>
+              <div class="banner-meta">
+                <h1 id="camDeviceName" class="device-title">HD Webcam</h1>
+                <div class="device-meta-row"><span id="camDeviceMfg">Üretici</span><span class="meta-dot">•</span><span id="camDeviceVidPid" class="text-green">VID/PID</span><span class="meta-dot">•</span><span id="camResLabel" class="text-muted">Hazır</span></div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnCamToggle" class="btn btn-primary">Kamerayı Başlat</button>
+              <button id="btnCamSnap" class="btn btn-ghost" disabled>Fotoğraf Çek</button>
+              <button class="btn btn-ghost sys-action-btn" data-action="camera">Kamera Gizliliği</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" data-group="cam">
+            <button class="tab-btn active" data-group="cam" data-tab="tabCamStudio">Canlı Önizleme &amp; Ayarlar</button>
+            <button class="tab-btn" data-group="cam" data-tab="tabCamHardware">Donanım Bilgisi</button>
+          </div>
+
+          <div id="tabCamStudio" class="tab-content active" data-group="cam">
+            <div class="card">
+              <div class="cam-stage">
+                <video id="camVideo" autoplay playsinline muted class="cam-video"></video>
+                <div id="camGridOverlay" class="cam-grid hidden"></div>
+                <div id="camPlaceholder" class="cam-placeholder">
+                  <div class="text-green" style="font-weight:700;font-size:15px;">Kamera Hazır</div>
+                  <div class="control-desc">Canlı görüntü ve renk/zoom kontrolü için yukarıdan "Kamerayı Başlat" butonuna tıkla.</div>
+                </div>
+              </div>
+              <div class="grid-3" style="margin-top:16px;">
+                <div class="field"><label>Çözünürlük</label><select id="selCamRes" class="dark-select"><option value="1280x720">HD (1280 × 720)</option><option value="640x480">SD (640 × 480)</option><option value="1920x1080">Full HD (1920 × 1080)</option></select></div>
+                <div class="sub-box"><span class="control-title">Yatay Aynala</span><label class="switch"><input id="chkCamMirror" type="checkbox" checked /><span class="switch-track"></span></label></div>
+                <div class="sub-box"><span class="control-title">3×3 Izgara</span><label class="switch"><input id="chkCamGrid" type="checkbox" /><span class="switch-track"></span></label></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="chart-head"><span class="card-kicker" style="margin:0;">CANLI GÖRÜNTÜ İŞLEME</span><button id="btnCamResetFx" class="btn btn-ghost btn-xs">Sıfırla</button></div>
+              <div class="grid-2">
+                <div class="control-block"><div class="control-header"><label for="sliderCamBright">Parlaklık</label><span id="labelCamBright" class="value-badge">100%</span></div><input id="sliderCamBright" type="range" min="50" max="170" step="5" value="100" class="accent-slider" /></div>
+                <div class="control-block"><div class="control-header"><label for="sliderCamContrast">Kontrast</label><span id="labelCamContrast" class="value-badge">100%</span></div><input id="sliderCamContrast" type="range" min="50" max="170" step="5" value="100" class="accent-slider" /></div>
+                <div class="control-block" style="margin-bottom:0;"><div class="control-header"><label for="sliderCamSat">Doygunluk</label><span id="labelCamSat" class="value-badge">100%</span></div><input id="sliderCamSat" type="range" min="0" max="200" step="5" value="100" class="accent-slider" /></div>
+                <div class="control-block" style="margin-bottom:0;"><div class="control-header"><label for="sliderCamZoom">Dijital Zoom</label><span id="labelCamZoom" class="value-badge">1.0x</span></div><input id="sliderCamZoom" type="range" min="10" max="25" step="1" value="10" class="accent-slider" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabCamHardware" class="tab-content" data-group="cam"><div id="camHardwareInspector"></div></div>
+        </section>
+
+        <!-- ===================== 6. TOUCHPAD ===================== -->
+        <section id="touchpadWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="tpBannerIcon" class="hero-icon"></div>
+              <div class="banner-meta"><h1 id="tpDeviceName" class="device-title">Dahili Dokunmatik Yüzey</h1><div class="device-meta-row"><span id="tpDeviceMfg">Dahili Donanım</span><span class="meta-dot">•</span><span class="version-pill">Precision Touchpad</span></div></div>
+            </div>
+            <div class="banner-right"><button id="btnOpenWinTouchpad" class="btn btn-ghost">Windows Touchpad Ayarları</button></div>
+          </div>
+
+          <div class="tabs-bar" data-group="tp">
+            <button class="tab-btn active" data-group="tp" data-tab="tabTpSettings">Dokunma &amp; Hareketler</button>
+            <button class="tab-btn" data-group="tp" data-tab="tabTpHardware">Donanım Bilgisi</button>
+          </div>
+
+          <div id="tabTpSettings" class="tab-content active" data-group="tp">
+            <div class="card">
+              <div class="card-kicker">DOKUNMATİK YÜZEY AYARLARI</div>
+              <div class="control-block"><div class="control-header"><label for="sliderTpSpeed">Touchpad İmleç Hızı</label><span id="labelTpSpeed" class="value-badge">10 / 20</span></div><input id="sliderTpSpeed" type="range" min="1" max="20" step="1" value="10" class="accent-slider" /></div>
+              <div class="control-block"><div class="control-header"><label for="sliderTpPalm">Avuç İçi Koruması</label><span id="labelTpPalm" class="value-badge">Orta Koruma</span></div><input id="sliderTpPalm" type="range" min="0" max="3" step="1" value="2" class="accent-slider" /></div>
+              <div class="toggle-row"><div><div class="control-title">Harici Fare Takılıyken Touchpad Açık Kalsın</div><div class="control-desc">Oyun sırasında yanlış dokunmayı önlemek için kapat.</div></div><label class="switch"><input id="chkTpLeaveOn" type="checkbox" checked /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">Dokunarak Tıklama (Tap to Click)</div><div class="control-desc">Yüzeye dokunarak sol tıklama yap.</div></div><label class="switch"><input id="chkTpTap" type="checkbox" checked /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">İki Parmakla Sağ Tık</div><div class="control-desc">İki parmakla dokununca sağ tık menüsü açar.</div></div><label class="switch"><input id="chkTpTwoFinger" type="checkbox" checked /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">Doğal Kaydırma Yönü</div><div class="control-desc">Mobil cihazlardaki gibi ters kaydırma yönü.</div></div><label class="switch"><input id="chkTpNaturalScroll" type="checkbox" checked /><span class="switch-track"></span></label></div>
+              <div class="toggle-row"><div><div class="control-title">İki Parmakla Yakınlaştırma</div><div class="control-desc">Kıstırma hareketiyle büyütme/küçültme.</div></div><label class="switch"><input id="chkTpZoom" type="checkbox" checked /><span class="switch-track"></span></label></div>
+            </div>
+            <div class="card"><div class="card-kicker">DOKUNMATİK YÜZEY TEST ALANI</div><div id="tpTestSurface" class="tp-test-surface"><div class="test-pad-kicker">TOUCHPAD TEST YÜZEYİ</div><div id="tpTestReadout" class="test-pad-msg">Üzerinde parmağını gezdir, dokun veya kaydır...</div></div></div>
+          </div>
+
+          <div id="tabTpHardware" class="tab-content" data-group="tp"><div id="tpHardwareInspector"></div></div>
+        </section>
+
+        <!-- ===================== 7. OTHER DEVICES ===================== -->
+        <section id="otherWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left"><div id="otherBannerIcon" class="hero-icon"></div><div class="banner-meta"><h1 id="otherDeviceName" class="device-title">Cihaz</h1><div class="device-meta-row"><span id="otherDeviceCat" class="version-pill">Kategori</span><span id="otherDeviceMfg">Üretici</span></div></div></div>
+          </div>
+          <div id="otherHardwareInspector"></div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <div class="status-left"><span class="status-dot"></span><span id="statusText">Meleven driver (M11) hazır</span></div>
+      <div class="status-right">Meleven driver (M11) · Monster Abra A5 V20.4</div>
+    </footer>
+  </div>
+
+  <!-- FREELY DRAGGABLE FLOATING SPOTIFY CONTROLLER -->
+  <div id="spotifyCornerWidget" class="spotify-floating">
+    <div id="spDragHandle" class="sp-top sp-drag-handle" title="Basılı tutup istediğin köşeye sürükle">
+      <div class="sp-brand">
+        <span class="sp-grip" aria-hidden="true">⋮⋮</span>
+        <span id="spLiveDot" class="sp-dot"></span>
+        <span class="sp-kicker">SPOTIFY</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button id="btnSpLock" class="sp-min-btn" type="button" title="Köşeye Kilitle / Serbest Bırak (Yapış)">🔓</button>
+        <button id="btnSpSize" class="sp-min-btn" type="button" title="Spotify Kutusunun Boyutunu Değiştir (S / M / L)">M</button>
+        <button id="btnSpOpen" class="sp-open-btn" type="button" title="Spotify'ı Aç / Öne Getir">Aç ↗</button>
+        <button id="btnSpCollapse" class="sp-min-btn" type="button" title="Küçült / Büyüt">−</button>
+      </div>
+    </div>
+    <div id="spWidgetBody">
+      <div class="sp-track-info">
+        <div id="spTrackTitle" class="sp-title" title="Spotify">Spotify Bekleniyor</div>
+        <div id="spArtistName" class="sp-artist">Müzik kontrolü hazır</div>
+      </div>
+      <div class="sp-controls">
+        <button id="btnSpPrev" class="sp-ctrl-btn" type="button" title="Önceki Parça">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button id="btnSpPlayPause" class="sp-ctrl-btn play" type="button" title="Oynat / Duraklat">
+          <svg id="spPlayIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button id="btnSpNext" class="sp-ctrl-btn" type="button" title="Sonraki Parça">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <div class="sp-vol-wrap">
+          <button id="btnSpMute" class="sp-vol-btn" type="button" title="Spotify Sesi Aç/Kapat">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+          <input id="sliderSpVol" type="range" min="0" max="100" step="1" value="100" class="accent-slider sp-slider" title="Spotify Uygulama İçi Ses Seviyesi" />
+          <span id="labelSpVol" class="sp-vol-pct">100%</span>
+        </div>
+      </div>
+    </div>
+    <div id="spResizeHandle" class="sp-resize-handle" title="Genişliği sürükleyerek ayarla"></div>
+  </div>
+
+  <!-- PASSWORD MODAL FOR LOCK TIMER CANCEL -->
+  <div id="lockCancelModal" class="qa-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="qa-modal" style="width:min(390px,calc(100vw - 32px));">
+      <div class="qa-modal-head">
+        <div>
+          <div class="card-kicker" style="margin-bottom:4px;">GÜVENLİK DOĞRULAMASI</div>
+          <h2 class="qa-modal-title">Zamanlayıcıyı İptal Et</h2>
+        </div>
+        <button id="btnLockPwdClose" class="qa-close-btn" type="button">✕</button>
+      </div>
+      <p class="qa-modal-sub">Süre bitmeden ekran kilidini iptal etmek için şifreni gir:</p>
+      <div class="field">
+        <label for="inpLockCancelPwd">Şifre</label>
+        <input id="inpLockCancelPwd" class="dark-input" type="password" placeholder="Şifreyi yaz..." autocomplete="off" />
+      </div>
+      <div id="lockCancelError" class="pwd-error hidden"></div>
+      <div style="margin-top:12px;">
+        <button id="btnRequestPhoneBioUnlock" class="btn btn-primary" type="button" style="width:100%;">📱 Telefondan Parmak İzi / Yüz Tanıma ile Aç</button>
+        <div id="phoneUnlockWaitMsg" class="control-desc text-green hidden" style="margin-top:6px;text-align:center;">Telefonuna onay isteği gönderildi — telefondan parmak izi/yüz tanıma ile onayla...</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button id="btnLockPwdAbort" class="btn btn-ghost" type="button">Vazgeç</button>
+        <button id="btnLockPwdConfirm" class="btn btn-danger" type="button">Şifreyle İptal Et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPACT NOTIFICATION POPOVER (NO BATTERY THRESHOLD HERE — CLEAN ALERTS ONLY!) -->
+  <div id="notifPopover" class="notif-popover hidden">
+    <div class="notif-pop-head">
+      <span class="card-kicker" style="margin:0;">BİLDİRİMLER</span>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button id="btnNotifReadAll" class="btn btn-ghost btn-xs" style="padding:3px 7px;font-size:10px;">Oku</button>
+        <button id="btnNotifClear" class="btn btn-danger btn-xs" style="padding:3px 7px;font-size:10px;">Sil</button>
+      </div>
+    </div>
+    <div id="notifList" class="notif-list">Henüz bildirim yok.</div>
+  </div>
+
+  <!-- BOTTOM-RIGHT LOW BATTERY & ALERT TOAST STACK -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

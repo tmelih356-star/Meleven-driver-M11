@@ -1,0 +1,16 @@
+<Application x:Class="M11.Driver.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:M11.Driver.App.Helpers"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DarkTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <helpers:BoolToVisibilityConverter x:Key="BoolToVis"/>
+            <helpers:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True"/>
+            <helpers:NullToVisibilityConverter x:Key="NullToVis"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
