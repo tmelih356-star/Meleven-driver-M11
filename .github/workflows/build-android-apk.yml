@@ -29,7 +29,7 @@ jobs:
 
       - name: Build Android APK
         working-directory: android
-        run: gradle assembleRelease -x lintVitalRelease --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: Prepare Meleven-M11.apk
         run: |
