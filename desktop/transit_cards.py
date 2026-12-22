@@ -28,14 +28,14 @@ def _transit_path() -> Path:
 
 
 TRANSIT_TEMPLATES: list[dict[str, Any]] = [
-    {"key": "tokart", "name": "Tokart (Tokat)", "city": "Tokat", "color": "#00e664", "fare": 16.0, "topupUrl": "https://www.tokart.com.tr/"},
-    {"key": "istanbulkart", "name": "İstanbulkart", "city": "İstanbul", "color": "#0ea5e9", "fare": 20.0, "topupUrl": "https://www.istanbulkart.istanbul/"},
-    {"key": "ankarakart", "name": "AnkaraKart (EGO)", "city": "Ankara", "color": "#ef4444", "fare": 21.0, "topupUrl": "https://www.ankarakart.com.tr/"},
-    {"key": "izmirim", "name": "İzmirim Kart", "city": "İzmir", "color": "#f97316", "fare": 20.0, "topupUrl": "https://www.izmirimkart.com.tr/"},
-    {"key": "kentkart", "name": "KentKart", "city": "Türkiye Geneli", "color": "#a855f7", "fare": 18.0, "topupUrl": "https://www.kentkart.com/"},
-    {"key": "bursakart", "name": "BursaKart", "city": "Bursa", "color": "#22c55e", "fare": 20.0, "topupUrl": "https://www.bursakart.com.tr/"},
-    {"key": "antalyakart", "name": "AntalyaKart", "city": "Antalya", "color": "#eab308", "fare": 20.0, "topupUrl": "https://www.antalyakart.com.tr/"},
-    {"key": "custom", "name": "Özel Ulaşım Kartı", "city": "Diğer Şehir", "color": "#38bdf8", "fare": 18.0, "topupUrl": ""},
+    {"key": "tokart", "name": "Tokart (Tokat)", "city": "Tokat", "color": "#00e664", "fare": 16.0, "topupUrl": "https://www.tokart.com.tr/", "appPackage": "com.kentkart.tokat", "appName": "Tokart Mobil"},
+    {"key": "istanbulkart", "name": "İstanbulkart", "city": "İstanbul", "color": "#0ea5e9", "fare": 20.0, "topupUrl": "https://www.istanbulkart.istanbul/", "appPackage": "com.belbim.istanbulkart", "appName": "İstanbulkart Mobil"},
+    {"key": "ankarakart", "name": "AnkaraKart (EGO)", "city": "Ankara", "color": "#ef4444", "fare": 21.0, "topupUrl": "https://www.ankarakart.com.tr/", "appPackage": "com.ego.android.egocepte", "appName": "EGO Cep'te"},
+    {"key": "izmirim", "name": "İzmirim Kart", "city": "İzmir", "color": "#f97316", "fare": 20.0, "topupUrl": "https://www.izmirimkart.com.tr/", "appPackage": "tr.gov.izmir.izmirimkart", "appName": "İzmirim Kart"},
+    {"key": "kentkart", "name": "KentKart", "city": "Türkiye Geneli", "color": "#a855f7", "fare": 18.0, "topupUrl": "https://www.kentkart.com/", "appPackage": "com.kentkart.mobile", "appName": "KentKart Mobil"},
+    {"key": "bursakart", "name": "BursaKart", "city": "Bursa", "color": "#22c55e", "fare": 20.0, "topupUrl": "https://www.bursakart.com.tr/", "appPackage": "com.burulas.bursakart", "appName": "BursaKart"},
+    {"key": "antalyakart", "name": "AntalyaKart", "city": "Antalya", "color": "#eab308", "fare": 20.0, "topupUrl": "https://www.antalyakart.com.tr/", "appPackage": "com.kentkart.antalya", "appName": "AntalyaKart"},
+    {"key": "custom", "name": "Özel Ulaşım Kartı", "city": "Diğer Şehir", "color": "#38bdf8", "fare": 18.0, "topupUrl": "", "appPackage": "", "appName": "Resmi Uygulama"},
 ]
 
 
@@ -82,6 +82,9 @@ class TransitCardsManager:
                 fare = max(0.5, float(row.get("fare") or 16.0))
                 row["ridesLeft"] = int(bal // fare)
                 row["lowBalance"] = bal < (fare * 2.5)
+                tpl = next((t for t in TRANSIT_TEMPLATES if t["key"] == row.get("templateKey")), TRANSIT_TEMPLATES[-1])
+                row.setdefault("appPackage", tpl.get("appPackage", ""))
+                row.setdefault("appName", tpl.get("appName", "Resmi Uygulama"))
                 out.append(row)
         return {"ok": True, "cards": out, "templates": TRANSIT_TEMPLATES}
 

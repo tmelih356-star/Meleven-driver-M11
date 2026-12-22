@@ -74,6 +74,7 @@ from win32_monster import (
     set_display_color_profile,
     set_display_refresh_rate,
     set_laptop_keyboard_rgb,
+    setup_silent_admin_task,
     turn_off_display_screen,
 )
 from win32_mouse import apply_mouse_settings, get_mouse_settings
@@ -104,7 +105,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "6.3"
+APP_VERSION = "6.4"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -1140,6 +1141,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(SUBSCRIPTIONS.dismiss(str(data.get("id", ""))))
             return
 
+        if path == "/api/subscriptions/connect-kick":
+            self._send_json(SUBSCRIPTIONS.connect_kick_account(str(data.get("username", ""))))
+            return
+
         # Creator Studio & Multi-Platform Analytics (#17)
         if path == "/api/creator/save":
             self._send_json(CREATOR_STUDIO.add_or_update_account(data))
@@ -1190,6 +1195,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/custom-drivers/launch":
             self._send_json(CUSTOM_DRIVERS.launch_driver(str(data.get("id", ""))))
+            return
+
+        if path == "/api/custom-drivers/settings":
+            self._send_json(CUSTOM_DRIVERS.update_settings(str(data.get("id", "")), data.get("settings") or data))
             return
 
         if path == "/api/custom-drivers/delete":
@@ -1355,6 +1364,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                     os._exit(0)
                 threading.Thread(target=_die, daemon=True).start()
             self._send_json(relaunch_as_admin(on_elevated_spawned=_handoff_exit))
+            return
+
+        if path == "/api/monster/setup-auto-admin":
+            self._send_json(setup_silent_admin_task())
             return
 
         # Phone Remote Control & Biometric Unlock endpoints

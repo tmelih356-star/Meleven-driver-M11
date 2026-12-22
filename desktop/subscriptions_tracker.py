@@ -123,6 +123,7 @@ class SubscriptionsTracker:
         self._path = _subs_path()
         self._subs: list[dict[str, Any]] = []
         self._dismissed: set[str] = set()
+        self._kick_username: str = ""
         self._last_scan_at: str = ""
         self._last_error: str = ""
         self._load()
@@ -134,6 +135,7 @@ class SubscriptionsTracker:
                 if isinstance(d, dict):
                     self._subs = [s for s in (d.get("subs") or []) if isinstance(s, dict) and s.get("id")]
                     self._dismissed = set(str(x) for x in (d.get("dismissed") or []))
+                    self._kick_username = str(d.get("kickUsername") or "")
                     self._last_scan_at = str(d.get("lastScanAt") or "")
         except Exception:
             pass
@@ -143,6 +145,7 @@ class SubscriptionsTracker:
             payload = {
                 "subs": self._subs,
                 "dismissed": list(self._dismissed),
+                "kickUsername": self._kick_username,
                 "lastScanAt": self._last_scan_at,
             }
             self._path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -182,6 +185,7 @@ class SubscriptionsTracker:
                 "ok": True,
                 "googleConnected": GOOGLE_ACCOUNT.is_connected(),
                 "googleEmail": GOOGLE_ACCOUNT.get_status().get("email", ""),
+                "kickUsername": self._kick_username,
                 "subscriptions": out,
                 "warnings": warnings,
                 "warningCount": len(warnings),
@@ -268,6 +272,19 @@ class SubscriptionsTracker:
         cnt = len(snap["subscriptions"])
         snap["message"] = f"✓ Google hesabından {cnt} aktif abonelik otomatik bulundu!" if cnt else "Google hesabında son 6 ayda yeni abonelik faturası bulunamadı."
         return snap
+
+    def connect_kick_account(self, username: str) -> dict[str, Any]:
+        u = re.sub(r"[^a-zA-Z0-9_\-]", "", str(username or "").strip().lstrip("@"))
+        if not u:
+            return {"ok": False, "error": "Geçerli bir Kick kullanıcı adı gir."}
+        with self._lock:
+            self._kick_username = u
+            self._save_unlocked()
+        if GOOGLE_ACCOUNT.is_connected():
+            res = self.scan_from_google()
+            res["message"] = f"🟢 Kick (@{u}) bağlandı ve abonelikler tarandı!"
+            return res
+        return {"ok": True, "message": f"🟢 Kick (@{u}) abonelik takibine bağlandı! Google hesabını da bağlarsan Kick/Play Store faturaları otomatik düşer.", **self.get_snapshot()}
 
     def dismiss(self, sub_id: str) -> dict[str, Any]:
         with self._lock:

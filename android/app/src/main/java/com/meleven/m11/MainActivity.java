@@ -2,34 +2,27 @@ package com.meleven.m11;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
-import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import java.net.HttpURLConnection;
@@ -41,28 +34,25 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Meleven driver (M11) — Native Android Live-Shell Companion App
- * - Fullscreen obsidian-black & emerald-green experience with Crescent M11 launcher icon
- * - 1-Tap Automatic LAN Discovery (scans Wi-Fi subnet for Meleven driver PC on port 47110)
- * - Loads live mobile UI from PC with zero stale cache (PC updates appear instantly without reinstalling APK!)
- * - Opens YouTube / external links cleanly in native phone apps
+ * Meleven driver (M11) v6.4 — Offline-First Native Android Companion App
+ * - Launches IMMEDIATELY into the standalone offline mobile UI (Cep + Baglan) with ZERO blocking connection screen!
+ * - Silently probes saved PC IP in the background when Auto-Connect is ON; seamlessly switches to live PC server if reachable.
+ * - If PC is offline or unreachable, stays cleanly in standalone offline mobile mode without any error overlay.
+ * - Supports Android intent:// URIs (Galaxy Wearable, Tokart, Istanbulkart) & native DownloadManager saves.
  */
 public class MainActivity extends Activity {
 
     private static final String PREFS = "meleven_m11_prefs";
     private static final String KEY_HOST = "pc_host";
+    private static final String KEY_AUTO_CONN = "auto_connect";
     private static final int DEFAULT_PORT = 47110;
+    private static final String OFFLINE_URL = "file:///android_asset/mobile.html";
 
-    private FrameLayout rootLayout;
     private WebView webView;
-    private LinearLayout setupOverlay;
-    private EditText ipInput;
-    private TextView setupStatus;
-    private Button btnAutoScan;
-    private Button btnConnect;
     private String activeHost = "";
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -73,28 +63,74 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        rootLayout = new FrameLayout(this);
+        FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.parseColor("#050806"));
         setContentView(rootLayout);
 
-        // 1) Fullscreen Live WebView
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#050806"));
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccessFromFileURLs(true);
+        ws.setAllowUniversalAccessFromFileURLs(true);
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/5.9");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/6.4");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
         webView.setWebChromeClient(new WebChromeClient());
+
+        // Native DownloadManager hook so downloaded videos/audio/images save straight to Downloads/Gallery!
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            try {
+                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                req.setMimeType(mimetype);
+                req.setTitle(fileName);
+                req.setDescription("Meleven driver (M11) indiriliyor...");
+                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (dm != null) {
+                    dm.enqueue(req);
+                    Toast.makeText(MainActivity.this, "İndirilenlere kaydediliyor: " + fileName, Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) {
+                }
+            }
+        });
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String urlStr = uri.toString();
+                String scheme = uri.getScheme();
+                if ("file".equalsIgnoreCase(scheme)) {
+                    return false;
+                }
+                if ("intent".equalsIgnoreCase(scheme)) {
+                    try {
+                        Intent intent = Intent.parseUri(urlStr, Intent.URI_INTENT_SCHEME);
+                        if (intent.resolveActivity(getPackageManager()) != null) {
+                            startActivity(intent);
+                        } else {
+                            String fb = intent.getStringExtra("browser_fallback_url");
+                            if (fb != null && !fb.isEmpty()) {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fb)));
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                }
                 String host = uri.getHost();
                 if (host != null && !activeHost.isEmpty() && activeHost.contains(host)) {
                     return false;
@@ -107,19 +143,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                if (url != null && url.contains("/mobile")) {
-                    setupOverlay.setVisibility(View.GONE);
-                    webView.setVisibility(View.VISIBLE);
-                }
-            }
-
-            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
-                    mainHandler.post(() -> showSetup("Bilgisayara ulaşılamadı (" + activeHost + "). PC'nin açık ve aynı Wi-Fi ağında olduğundan emin ol."));
+                    String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                    if (!failingUrl.startsWith("file://")) {
+                        mainHandler.post(() -> loadOfflineStandalone());
+                    }
                 }
             }
         });
@@ -127,146 +157,85 @@ public class MainActivity extends Activity {
         rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 2) Obsidian & Emerald Setup / Reconnect Overlay
-        buildSetupOverlay();
-        rootLayout.addView(setupOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
+        // Always start immediately in the clean standalone offline mobile UI (NEVER show a blocking error screen!)
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
-        String saved = sp.getString(KEY_HOST, "").trim();
-        if (!saved.isEmpty()) {
-            ipInput.setText(saved);
-            connectToHost(saved);
-        } else {
-            showSetup("Aynı Wi-Fi ağındaki bilgisayarını otomatik bul veya PC IP adresini yaz:");
-            startAutoScan();
+        activeHost = sp.getString(KEY_HOST, "").trim();
+        boolean autoConn = sp.getBoolean(KEY_AUTO_CONN, true);
+
+        loadOfflineStandalone();
+
+        // Quietly check saved PC host in background if Auto-Connect is ON
+        if (autoConn && !activeHost.isEmpty()) {
+            probeAndSwitchToPc(activeHost, true);
         }
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+    private void loadOfflineStandalone() {
+        webView.loadUrl(OFFLINE_URL);
     }
 
-    private GradientDrawable roundedBg(int fill, int stroke, int radiusDp) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(radiusDp));
-        if (stroke != 0) d.setStroke(dp(1), stroke);
-        return d;
-    }
-
-    private void buildSetupOverlay() {
-        setupOverlay = new LinearLayout(this);
-        setupOverlay.setOrientation(LinearLayout.VERTICAL);
-        setupOverlay.setGravity(Gravity.CENTER);
-        setupOverlay.setBackgroundColor(Color.parseColor("#050806"));
-        setupOverlay.setPadding(dp(24), dp(32), dp(24), dp(32));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setBackground(roundedBg(Color.parseColor("#0B130F"), Color.parseColor("#2200E664"), 20));
-        card.setPadding(dp(22), dp(26), dp(22), dp(24));
-
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        LinearLayout.LayoutParams lpLogo = new LinearLayout.LayoutParams(dp(76), dp(76));
-        lpLogo.bottomMargin = dp(14);
-        card.addView(logo, lpLogo);
-
-        TextView title = new TextView(this);
-        title.setText("Meleven driver (M11)");
-        title.setTextColor(Color.parseColor("#00E664"));
-        title.setTextSize(20);
-        title.setTypeface(null, Typeface.BOLD);
-        card.addView(title);
-
-        setupStatus = new TextView(this);
-        setupStatus.setTextColor(Color.parseColor("#9CB3A6"));
-        setupStatus.setTextSize(13);
-        setupStatus.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lpStat = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpStat.topMargin = dp(8);
-        lpStat.bottomMargin = dp(18);
-        card.addView(setupStatus, lpStat);
-
-        btnAutoScan = new Button(this);
-        btnAutoScan.setText("PC'yi Wi-Fi'da Otomatik Bul");
-        btnAutoScan.setAllCaps(false);
-        btnAutoScan.setTextColor(Color.parseColor("#04140A"));
-        btnAutoScan.setTextSize(14);
-        btnAutoScan.setTypeface(null, Typeface.BOLD);
-        btnAutoScan.setBackground(roundedBg(Color.parseColor("#00E664"), 0, 12));
-        btnAutoScan.setOnClickListener(v -> startAutoScan());
-        LinearLayout.LayoutParams lpBtn1 = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        lpBtn1.bottomMargin = dp(14);
-        card.addView(btnAutoScan, lpBtn1);
-
-        ipInput = new EditText(this);
-        ipInput.setHint("Örn: 192.168.1.35");
-        ipInput.setHintTextColor(Color.parseColor("#5B7366"));
-        ipInput.setTextColor(Color.parseColor("#F3F8F5"));
-        ipInput.setTextSize(15);
-        ipInput.setGravity(Gravity.CENTER);
-        ipInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        ipInput.setBackground(roundedBg(Color.parseColor("#060B08"), Color.parseColor("#21382B"), 12));
-        ipInput.setPadding(dp(12), dp(12), dp(12), dp(12));
-        LinearLayout.LayoutParams lpInp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        lpInp.bottomMargin = dp(10);
-        card.addView(ipInput, lpInp);
-
-        btnConnect = new Button(this);
-        btnConnect.setText("Bağlan");
-        btnConnect.setAllCaps(false);
-        btnConnect.setTextColor(Color.parseColor("#00E664"));
-        btnConnect.setTextSize(14);
-        btnConnect.setTypeface(null, Typeface.BOLD);
-        btnConnect.setBackground(roundedBg(Color.parseColor("#112119"), Color.parseColor("#00E664"), 12));
-        btnConnect.setOnClickListener(v -> {
-            String raw = ipInput.getText().toString().trim();
-            if (raw.isEmpty()) {
-                Toast.makeText(this, "PC IP adresini yaz veya Otomatik Bul'a bas", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            connectToHost(raw);
-        });
-        card.addView(btnConnect, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
-
-        setupOverlay.addView(card, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    private String normalizeHostOnly(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        s = s.replace("http://", "").replace("https://", "");
+        int slash = s.indexOf('/');
+        if (slash >= 0) s = s.substring(0, slash);
+        return s.trim();
     }
 
     private String normalizeMobileUrl(String raw) {
-        String s = raw.trim();
-        if (s.startsWith("http://") || s.startsWith("https://")) {
-            if (!s.contains("/mobile")) {
-                return s.endsWith("/") ? s + "mobile" : s + "/mobile";
+        String host = normalizeHostOnly(raw);
+        if (host.contains(":")) {
+            return "http://" + host + "/mobile";
+        }
+        return "http://" + host + ":" + DEFAULT_PORT + "/mobile";
+    }
+
+    private String normalizeVersionUrl(String raw) {
+        String host = normalizeHostOnly(raw);
+        if (host.contains(":")) {
+            return "http://" + host + "/api/version";
+        }
+        return "http://" + host + ":" + DEFAULT_PORT + "/api/version";
+    }
+
+    private void notifyJsStatus(boolean ok, String msg) {
+        String safe = msg.replace("\\", "\\\\").replace("'", "\\'");
+        mainHandler.post(() -> webView.evaluateJavascript(
+                "if(window.onAndroidPcStatus){window.onAndroidPcStatus(" + ok + ",'" + safe + "');}", null));
+    }
+
+    private void probeAndSwitchToPc(String rawHost, boolean silent) {
+        String clean = normalizeHostOnly(rawHost);
+        if (clean.isEmpty()) {
+            if (!silent) notifyJsStatus(false, "PC IP adresini yaz veya Wi-Fi Bul'a bas!");
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            boolean ok = false;
+            try {
+                URL u = new URL(normalizeVersionUrl(clean));
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(1200);
+                conn.setReadTimeout(1200);
+                conn.setRequestMethod("GET");
+                ok = (conn.getResponseCode() == 200);
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
             }
-            return s;
-        }
-        if (s.contains(":")) {
-            return "http://" + s + "/mobile";
-        }
-        return "http://" + s + ":" + DEFAULT_PORT + "/mobile";
-    }
-
-    private void connectToHost(String rawHost) {
-        activeHost = rawHost.trim();
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, activeHost).apply();
-        String targetUrl = normalizeMobileUrl(activeHost);
-        setupStatus.setText("Bağlanılıyor: " + activeHost + "...");
-        webView.clearCache(true);
-        webView.loadUrl(targetUrl);
-    }
-
-    private void showSetup(String msg) {
-        setupStatus.setText(msg);
-        webView.setVisibility(View.GONE);
-        setupOverlay.setVisibility(View.VISIBLE);
+            if (ok) {
+                activeHost = clean;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, clean).apply();
+                String targetUrl = normalizeMobileUrl(clean);
+                mainHandler.post(() -> {
+                    webView.clearCache(true);
+                    webView.loadUrl(targetUrl);
+                });
+            } else if (!silent) {
+                notifyJsStatus(false, "PC bulunamadı (" + clean + ") — PC açık ve aynı Wi-Fi'da mı?");
+            }
+        }).start();
     }
 
     private String detectLocalSubnetPrefix() {
@@ -299,12 +268,9 @@ public class MainActivity extends Activity {
         return "192.168.1.";
     }
 
-    private void startAutoScan() {
+    private void startLanScanInBackground() {
         if (!scanning.compareAndSet(false, true)) return;
         String prefix = detectLocalSubnetPrefix();
-        setupStatus.setText("Wi-Fi ağı taranıyor (" + prefix + "x)...");
-        btnAutoScan.setEnabled(false);
-
         ExecutorService pool = Executors.newFixedThreadPool(32);
         AtomicBoolean found = new AtomicBoolean(false);
 
@@ -321,12 +287,13 @@ public class MainActivity extends Activity {
                     conn.setRequestMethod("GET");
                     if (conn.getResponseCode() == 200) {
                         if (found.compareAndSet(false, true)) {
+                            activeHost = ip;
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, ip).apply();
                             mainHandler.post(() -> {
                                 scanning.set(false);
-                                btnAutoScan.setEnabled(true);
-                                ipInput.setText(ip);
                                 Toast.makeText(MainActivity.this, "Meleven PC bulundu: " + ip, Toast.LENGTH_SHORT).show();
-                                connectToHost(ip);
+                                webView.clearCache(true);
+                                webView.loadUrl(normalizeMobileUrl(ip));
                             });
                         }
                     }
@@ -340,22 +307,19 @@ public class MainActivity extends Activity {
         pool.shutdown();
         new Thread(() -> {
             try {
-                pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+                pool.awaitTermination(5, TimeUnit.SECONDS);
             } catch (InterruptedException ignored) {
             }
             if (!found.get()) {
-                mainHandler.post(() -> {
-                    scanning.set(false);
-                    btnAutoScan.setEnabled(true);
-                    setupStatus.setText("PC otomatik bulunamadı. PC'de Meleven driver açık mı? IP adresini elle de yazabilirsin:");
-                });
+                scanning.set(false);
+                notifyJsStatus(false, "Wi-Fi'da açık PC bulunamadı — Bağımsız Mobil Modda devam ediliyor.");
             }
         }).start();
     }
 
     @Override
     public void onBackPressed() {
-        if (setupOverlay.getVisibility() == View.GONE && webView.canGoBack()) {
+        if (webView.canGoBack()) {
             webView.goBack();
             return;
         }
@@ -375,8 +339,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getSavedHost() {
+            return activeHost != null ? activeHost : "";
+        }
+
+        @JavascriptInterface
+        public void setAutoConnect(boolean on) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_AUTO_CONN, on).apply();
+        }
+
+        @JavascriptInterface
+        public void connectToPc(String host) {
+            probeAndSwitchToPc(host, false);
+        }
+
+        @JavascriptInterface
+        public void scanLanForPc() {
+            startLanScanInBackground();
+        }
+
+        @JavascriptInterface
+        public void disconnectToOffline() {
+            mainHandler.post(() -> loadOfflineStandalone());
+        }
+
+        @JavascriptInterface
         public void openServerSettings() {
-            mainHandler.post(() -> showSetup("Bağlı PC IP adresini değiştir veya Wi-Fi'da yeniden tara:"));
+            startLanScanInBackground();
         }
     }
 }

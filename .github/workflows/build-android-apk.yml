@@ -27,6 +27,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Bundle Offline Mobile UI Assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp desktop/web/mobile.html android/app/src/main/assets/mobile.html
+          cp desktop/web/icon-192.png android/app/src/main/assets/icon-192.png
+          cp desktop/web/monster-logo.svg android/app/src/main/assets/monster-logo.svg
+
       - name: Build Android APK
         working-directory: android
         run: gradle assembleRelease --no-daemon

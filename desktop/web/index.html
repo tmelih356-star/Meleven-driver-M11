@@ -70,6 +70,11 @@
           <span id="phoneOnlineDot" class="phone-dot hidden"></span>
         </button>
 
+        <!-- LAYOUT EDIT MODE QUICK TOGGLE (RIGHT NEXT TO PHONE & SETTINGS!) -->
+        <button id="btnTopEditMode" class="bell-btn" type="button" title="Düzenleme Modu (Sol Menüyü Fareyle Sürükle & Yer Değiştir)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14l2.5 2.5-5.5 5.5H12v-2.5L17.5 14z"/></svg>
+        </button>
+
         <!-- NOTIFICATION BOX BUTTON (COMPACT POPOVER) -->
         <button id="btnOpenNotifDrawer" class="bell-btn" type="button" title="Bildirim Kutusu">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -593,7 +598,10 @@
                   <div class="card-kicker" style="margin-bottom:2px;">FAN MODLARI &amp; SOĞUTMA KONTROLÜ</div>
                   <div id="monEcStatusDesc" class="control-desc">Windows aktif/edilgen fan ilkesi ve işlemci ısıl limitini anında değiştirir.</div>
                 </div>
-                <button id="btnMonElevateAdmin" class="btn btn-ghost btn-xs" title="Donanım EC %100 Turbo Fan Boost ve canlı RPM için Yönetici yetkisiyle başlat">EC Fan Yetkisi (UAC)</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="btnMonSetupAutoAdmin" class="btn btn-primary btn-xs" title="Tek seferlik onay verirsin — bundan sonra kısayoldan her açışta izin sormadan fanlar otomatik çalışır">⚡ İzinsiz Oto-Fan Kur (1 Kez)</button>
+                  <button id="btnMonElevateAdmin" class="btn btn-ghost btn-xs" title="Donanım EC %100 Turbo Fan Boost ve canlı RPM için Yönetici yetkisiyle başlat">EC Fan Yetkisi (UAC)</button>
+                </div>
               </div>
               <div class="grid-3">
                 <button class="test-pad mon-fan-btn active" data-fan="office">
@@ -1007,8 +1015,9 @@
                   <span class="card-kicker" style="margin:0;">📅 GÜNLÜK PLANLAYICI &amp; HEDEFLİ BİLDİRİM</span>
                   <span id="pcPlanCount" class="badge-cat">0 plan</span>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 94px;gap:6px;margin-bottom:6px;">
-                  <input id="inpPcPlanTitle" class="dark-input" type="text" placeholder="Plan / Rutin (örn: Spor, Ders, İlaç...)" />
+                <div style="display:grid;grid-template-columns:1fr 122px 92px;gap:6px;margin-bottom:6px;">
+                  <input id="inpPcPlanTitle" class="dark-input" type="text" placeholder="Plan / Rutin (örn: Spor, Ders, Sınav...)" />
+                  <input id="inpPcPlanDate" class="dark-input" type="date" title="Tarih seç (boş bırakırsan her gün tekrarlar)" />
                   <input id="inpPcPlanTime" class="dark-input" type="time" value="18:00" />
                 </div>
                 <div style="display:flex;gap:6px;margin-bottom:10px;">
@@ -1037,7 +1046,11 @@
                 <div style="font-size:11.5px;font-weight:900;color:#ff6b7a;margin-bottom:4px;">⚠️ ÖDEMESİ YAKLAŞAN ABONELİKLER</div>
                 <div id="subWarningsList" style="font-size:11.5px;line-height:1.45;"></div>
               </div>
-              <div id="subScanMeta" class="control-desc" style="margin-bottom:9px;">Bağlı Google hesabındaki Google Play Store, Kick, Spotify, YouTube ve Netflix fatura/yenileme maillerinden otomatik bulunur.</div>
+              <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+                <input id="inpSubKickUser" class="dark-input" type="text" placeholder="Kick kullanıcı adını yaz (Kick abonelikleri için)" style="flex:1;" />
+                <button id="btnSubConnectKick" class="btn btn-ghost btn-xs" type="button">🔗 Kick Bağla</button>
+              </div>
+              <div id="subScanMeta" class="control-desc" style="margin-bottom:9px;">Bağlı Google ve Kick hesaplarındaki Google Play Store, Kick, Spotify, YouTube ve Netflix fatura/yenileme kayıtlarından otomatik bulunur.</div>
               <div id="subListBox" style="display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;"></div>
             </div>
 
@@ -1199,15 +1212,11 @@
                 </div>
               </div>
               <div class="toggle-row" style="margin-top:10px;">
-                <div><div class="control-title">Yüzen Spotify Paneli (Uygulama İçi)</div><div class="control-desc">Köşedeki sürüklenebilir Spotify kutusunu göster/gizle</div></div>
+                <div><div class="control-title">🎵 Yüzen Spotify Mini Oynatıcı</div><div class="control-desc">Göster/gizle. Üzerindeki 🔓 kilit tuşuna basınca tüm Windows ekranında her yere sürüklenebilir</div></div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <button id="btnResetSpPos" class="btn btn-ghost btn-xs">Konumu Sıfırla</button>
                   <label class="switch"><input id="chkSetShowSpotify" type="checkbox" checked /><span class="switch-track"></span></label>
                 </div>
-              </div>
-              <div class="toggle-row">
-                <div><div class="control-title">🎵 Bağımsız Ekran Üstü Spotify Widget'ı</div><div class="control-desc">Uygulama kapalıyken bile tüm Windows ekranında her yere sürüklenebilir mini oynatıcı</div></div>
-                <button id="btnToggleDesktopSpotify" class="btn btn-primary btn-xs" type="button">↗ Masaüstünde Aç</button>
               </div>
             </div>
 
@@ -1268,7 +1277,7 @@
             <div class="card">
               <div class="card-kicker">YETKİ, YENİLEME &amp; HAKKINDA</div>
               <div class="info-table" style="grid-template-columns:130px 1fr;">
-                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v5.5</strong></div>
+                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v6.4</strong></div>
                 <div class="info-key">Yetki Durumu:</div><div id="setAdminStatus" class="info-val text-green">Kontrol ediliyor...</div>
                 <div class="info-key">Sıradaki Not:</div><div class="info-val text-muted">Özel Logo Tasarımı &amp; Final Mobil Uygulama</div>
               </div>
@@ -1331,11 +1340,16 @@
           <div class="grid-2" style="margin-top:14px;align-items:start;">
             <div class="card">
               <div class="chart-head" style="margin-bottom:8px;">
-                <span class="card-kicker" style="margin:0;">🧩 MENÜ &amp; DÜZEN ÖZELLEŞTİRME (PC)</span>
-                <button id="btnResetPcNav" class="btn btn-ghost btn-xs" type="button">↺ Sıfırla</button>
+                <span class="card-kicker" style="margin:0;">🧩 FARE İLE DÜZENLEME MODU</span>
+                <button id="btnResetPcNav" class="btn btn-ghost btn-xs" type="button">↺ Varsayılana Sıfırla</button>
               </div>
-              <div class="control-desc" style="margin-bottom:8px;">Sol menüdeki tüm sayfaların sırasını değiştir veya gizle/göster:</div>
-              <div id="pcNavOrderEditor" style="display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;"></div>
+              <div class="toggle-row" style="padding-top:2px;">
+                <div>
+                  <div class="control-title">Düzenleme Modunu Aç (Sürükle &amp; Bırak)</div>
+                  <div class="control-desc">Açtığında üstte düzenleme çubuğu çıkar; sol menüdeki tüm sekmeleri fareyle tutup yerini değiştirebilir veya 👁️ simgesiyle gizleyebilirsin.</div>
+                </div>
+                <label class="switch"><input id="chkPcEditMode" type="checkbox" /><span class="switch-track"></span></label>
+              </div>
             </div>
 
             <!-- SMARTWATCH BLUETOOTH + MANUAL MODEL (#8) -->
@@ -2516,6 +2530,100 @@
           </div>
           <div id="otherHardwareInspector"></div>
         </section>
+
+        <!-- ===================== 8. CUSTOM MANUAL DRIVER STUDIO (NATIVE UI #1) ===================== -->
+        <section id="customDriverWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div id="cdHeroIcon" class="hero-icon" style="font-size:22px;">🔌</div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 id="cdHeroName" class="device-title">Özel Driver</h1>
+                  <span id="cdHeroCat" class="badge-ready">Donanım</span>
+                </div>
+                <div class="device-meta-row">
+                  <span id="cdHeroPath">Özel Sürücü Profili</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnCdLaunch" class="btn btn-primary" type="button">▶ Resmi Driver'ı Aç</button>
+              <button id="btnCdDelete" class="btn btn-danger" type="button">🗑 Sil</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <div class="card accent-card">
+              <div class="card-kicker">PERFORMANS &amp; HASSASİYET STÜDYOSU</div>
+              <div class="control-block">
+                <div class="control-header">
+                  <label for="slCdDpi">Sensör DPI / Hassasiyet</label>
+                  <span id="lblCdDpi" class="value-badge">1600 DPI</span>
+                </div>
+                <input id="slCdDpi" type="range" min="400" max="26000" step="100" value="1600" class="accent-slider" />
+              </div>
+              <div class="control-block">
+                <div class="control-header"><label>Raporlama Hızı (Polling Rate)</label></div>
+                <div class="cd-hz-row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+                  <button type="button" class="btn btn-ghost btn-xs cd-hz-btn" data-hz="125">125 Hz</button>
+                  <button type="button" class="btn btn-ghost btn-xs cd-hz-btn" data-hz="500">500 Hz</button>
+                  <button type="button" class="btn btn-primary btn-xs cd-hz-btn active" data-hz="1000">1000 Hz</button>
+                  <button type="button" class="btn btn-ghost btn-xs cd-hz-btn" data-hz="4000">4000 Hz</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Aktif Sürücü Profili</label>
+                <select id="selCdProfile" class="dark-select">
+                  <option value="Oyun">🎮 Oyun (Yüksek Tepki)</option>
+                  <option value="E-Spor">⚡ E-Spor (Turnuva)</option>
+                  <option value="Ofis">🌿 Ofis / Günlük</option>
+                  <option value="Özel">✨ Özel Profil</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">RGB AYDINLATMA &amp; SES KONTROLÜ</div>
+              <div class="control-block">
+                <div class="control-header">
+                  <label for="inpCdRgbColor">RGB Renk</label>
+                  <span id="lblCdRgbHex" class="value-badge">#00E664</span>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input id="inpCdRgbColor" type="color" value="#00e664" style="width:44px;height:32px;border:none;border-radius:8px;background:transparent;cursor:pointer;" />
+                  <select id="selCdRgbMode" class="dark-select" style="flex:1;">
+                    <option value="Statik">Statik Tek Renk</option>
+                    <option value="Nefes">Nefes Efekti</option>
+                    <option value="Gökkuşağı">Gökkuşağı Dalga</option>
+                    <option value="Kapalı">Aydınlatma Kapalı</option>
+                  </select>
+                </div>
+              </div>
+              <div class="control-block">
+                <div class="control-header">
+                  <label for="slCdRgbBright">Aydınlatma Parlaklığı</label>
+                  <span id="lblCdRgbBright" class="value-badge">80%</span>
+                </div>
+                <input id="slCdRgbBright" type="range" min="0" max="100" step="5" value="80" class="accent-slider" />
+              </div>
+              <div class="control-block" style="margin-bottom:0;">
+                <div class="control-header">
+                  <label for="slCdVol">Ses / Mikrofon Kazancı</label>
+                  <span id="lblCdVol" class="value-badge">100%</span>
+                </div>
+                <input id="slCdVol" type="range" min="0" max="100" step="2" value="100" class="accent-slider" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px;">
+            <div class="chart-head" style="margin-bottom:8px;">
+              <span class="card-kicker" style="margin:0;">MAKRO &amp; DRİVER NOTLARI</span>
+              <button id="btnCdSaveSettings" class="btn btn-primary btn-xs" type="button">💾 Ayarları Kaydet</button>
+            </div>
+            <textarea id="txtCdNotes" class="dark-input" rows="3" placeholder="Tuş atamaları, EQ ayarı veya bu cihazla ilgili notların..." style="width:100%;resize:vertical;"></textarea>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -2523,6 +2631,15 @@
       <div class="status-left"><span class="status-dot"></span><span id="statusText">Meleven driver (M11) hazır</span></div>
       <div class="status-right">Meleven driver (M11) · Monster Abra A5 V20.4</div>
     </footer>
+  </div>
+
+  <!-- FLOATING MOUSE EDIT MODE BAR (OUTSIDE GRID SO IT NEVER BLOCKS THE SCREEN!) -->
+  <div id="pcEditModeBar" class="pc-edit-bar hidden">
+    <span>🧩 <strong>Düzenleme Modu:</strong> Sol menü sekmelerini fareyle sürükleyip sırala veya <strong>👁️</strong> ile gizle/göster.</span>
+    <div style="display:flex;gap:6px;flex-shrink:0;">
+      <button id="btnEditBarReset" class="btn btn-ghost btn-xs" type="button">↺ Sıfırla</button>
+      <button id="btnEditBarDone" class="btn btn-primary btn-xs" type="button">✓ Bitir</button>
+    </div>
   </div>
 
   <!-- FREELY DRAGGABLE FLOATING SPOTIFY CONTROLLER -->
@@ -2534,8 +2651,7 @@
         <span class="sp-kicker">SPOTIFY</span>
       </div>
       <div style="display:flex;align-items:center;gap:4px;">
-        <button id="btnSpPopout" class="sp-min-btn" type="button" title="Bağımsız Masaüstü Widget'ı Olarak Ekranın Her Yerine Çıkar">↗</button>
-        <button id="btnSpLock" class="sp-min-btn" type="button" title="Köşeye Kilitle / Serbest Bırak (Yapış)">🔓</button>
+        <button id="btnSpLock" class="sp-min-btn" type="button" title="Kilidi Aç: Tüm Masaüstünde Her Yerde Gezdir">🔓</button>
         <button id="btnSpSize" class="sp-min-btn" type="button" title="Spotify Kutusunun Boyutunu Değiştir (S / M / L)">M</button>
         <button id="btnSpOpen" class="sp-open-btn" type="button" title="Spotify'ı Aç / Öne Getir">Aç ↗</button>
         <button id="btnSpCollapse" class="sp-min-btn" type="button" title="Küçült / Büyüt">−</button>

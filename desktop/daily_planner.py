@@ -77,10 +77,16 @@ class DailyPlannerManager:
         today = self._today()
         with self._lock:
             out = []
-            for it in sorted(self._items, key=lambda x: str(x.get("time") or "99:99")):
+            for it in sorted(self._items, key=lambda x: (str(x.get("date") or "0000-00-00"), str(x.get("time") or "99:99"))):
                 row = dict(it)
                 row["doneToday"] = row.get("doneDay") == today
                 row["notifyLabel"] = _TARGET_LABELS.get(str(row.get("notifyTarget") or "both"), "🖥️+📱 PC & Mobil")
+                d_str = str(row.get("date") or "").strip()
+                if d_str and len(d_str) == 10:
+                    p = d_str.split("-")
+                    row["dateLabel"] = f"{p[2]}.{p[1]}.{p[0]}" if len(p) == 3 else d_str
+                else:
+                    row["dateLabel"] = "Her Gün"
                 out.append(row)
         return {"ok": True, "items": out, "today": today}
 
@@ -91,10 +97,13 @@ class DailyPlannerManager:
         t_str = str(data.get("time") or "09:00").strip()[:5]
         if len(t_str) != 5 or ":" not in t_str:
             t_str = "09:00"
+        d_str = str(data.get("date") or "").strip()[:10]
+        if d_str and (len(d_str) != 10 or d_str.count("-") != 2):
+            d_str = ""
         target = str(data.get("notifyTarget") or "both").lower()
         if target not in _TARGET_LABELS:
             target = "both"
-        repeat = data.get("repeatDaily", True) is not False
+        repeat = (not d_str) and (data.get("repeatDaily", True) is not False)
         iid = str(data.get("id") or "").strip()
 
         with self._lock:
@@ -102,21 +111,24 @@ class DailyPlannerManager:
             if existing:
                 existing["title"] = title
                 existing["time"] = t_str
+                existing["date"] = d_str
                 existing["notifyTarget"] = target
                 existing["repeatDaily"] = repeat
-                existing["lastNotifiedDay"] = ""  # allow re-fire if time changed
+                existing["lastNotifiedDay"] = ""
                 msg = f"'{title}' güncellendi."
             else:
                 self._items.append({
                     "id": f"pl_{secrets.token_hex(4)}",
                     "title": title,
+                    "date": d_str,
                     "time": t_str,
                     "notifyTarget": target,
                     "repeatDaily": repeat,
                     "doneDay": "",
                     "lastNotifiedDay": "",
                 })
-                msg = f"📅 '{title}' ({t_str}) planlandı!"
+                when_txt = f"{d_str} {t_str}" if d_str else f"Her Gün {t_str}"
+                msg = f"📅 '{title}' ({when_txt}) planlandı!"
             self._save_unlocked()
         return {"ok": True, "message": msg, **self.get_snapshot()}
 
@@ -156,6 +168,9 @@ class DailyPlannerManager:
                     if it.get("doneDay") == today:
                         continue
                     if it.get("lastNotifiedDay") == today:
+                        continue
+                    item_date = str(it.get("date") or "").strip()
+                    if item_date and item_date != today:
                         continue
                     if str(it.get("time") or "") != hhmm:
                         continue

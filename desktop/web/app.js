@@ -479,7 +479,7 @@ function renderRichHardwareInspector(containerId, d, extraMeta = []) {
 const ALL_WORKSPACES = [
   "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
   "mouseWorkspace", "touchpadWorkspace", "keyboardWorkspace",
-  "audioWorkspace", "cameraWorkspace", "otherWorkspace",
+  "audioWorkspace", "cameraWorkspace", "otherWorkspace", "customDriverWorkspace",
 ];
 
 function syncDevicesDockVisibility() {
@@ -1705,7 +1705,6 @@ async function loadAppSettings() {
     if (Array.isArray(s.pcNavOrder)) state.pcNavOrder = s.pcNavOrder;
     if (s.pcNavEnabled) state.pcNavEnabled = s.pcNavEnabled;
     applyPcNavLayout();
-    renderPcNavEditor();
     const showSp = s.showSpotify !== false;
     if ($("chkSetShowSpotify")) $("chkSetShowSpotify").checked = showSp;
     if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.toggle("hidden", !showSp);
@@ -2100,17 +2099,17 @@ function initDraggableSpotifyWidget() {
     state.spLocked = !!locked;
     el.classList.toggle("sp-locked", state.spLocked);
     if (lockBtn) {
-      lockBtn.textContent = state.spLocked ? "📌" : "🔓";
-      lockBtn.title = state.spLocked ? "Köşeye Kilitli (Açmak için tıkla)" : "Serbest / Köşeye Yapış (Kilitlemek için tıkla)";
+      lockBtn.textContent = state.spLocked ? "🔒" : "🔓";
+      lockBtn.title = "Kilidi Aç: Tüm Masaüstünde Her Yerde Gezdir (Kapatınca Uygulamaya Geri Döner)";
     }
     try { localStorage.setItem("meleven_spotify_locked", state.spLocked ? "1" : "0"); } catch {}
   };
   try { applySpLockUI(localStorage.getItem("meleven_spotify_locked") === "1"); } catch {}
   if (lockBtn) {
-    lockBtn.addEventListener("click", (e) => {
+    lockBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      applySpLockUI(!state.spLocked);
-      setStatus(state.spLocked ? "📌 Spotify kutusu köşeye kilitlendi!" : "🔓 Spotify kilidi açıldı — sürükleyince en yakın köşeye yapışır.");
+      // Unified single Spotify widget (#3): clicking unlock floats this exact widget freely across the entire Windows desktop!
+      await floatUnifiedSpotifyToDesktop(true);
     });
   }
 
@@ -2687,14 +2686,35 @@ function renderDeviceList(preferredId) {
 
   const external = list.filter((d) => !d.isInternal);
   const internal = list.filter((d) => d.isInternal);
+  const customList = (state.customDrivers || []).filter((dr) => {
+    if (!q) return true;
+    return `${dr.name} ${dr.category} ${dr.driverPath || ""}`.toLowerCase().includes(q);
+  });
   let html = "";
   if (external.length) {
     html += `<div class="hw-group-label">HARİCİ &amp; ÇEVRE BİRİMLERİ (${external.length})</div>`;
-    html += external.map((d) => renderDeviceCardHtml(d, state.activeView === "device" && selected && d.instanceId === selected.instanceId)).join("");
+    html += external.map((d) => renderDeviceCardHtml(d, state.activeView === "device" && !state.selectedCustomDriverId && selected && d.instanceId === selected.instanceId)).join("");
+  }
+  if (customList.length) {
+    const catIco = { Fare: "🖱️", Klavye: "⌨️", Kulaklık: "🎧", Kamera: "📷", Kontrolcü: "🎮", Diğer: "🔌" };
+    html += `<div class="hw-group-label">MANUEL DRİVERLAR (${customList.length})</div>`;
+    html += customList.map((dr) => {
+      const isSel = state.activeView === "device" && state.selectedCustomDriverId === dr.id;
+      const s = dr.settings || {};
+      return `
+        <div class="device-card ${isSel ? "selected" : ""}" data-custom-drv="${escapeHtml(dr.id)}">
+          <div class="dev-ico" style="font-size:17px;">${catIco[dr.category] || "🔌"}</div>
+          <div class="dev-meta">
+            <div class="dev-name">${escapeHtml(dr.name)}</div>
+            <div class="dev-sub">${escapeHtml(dr.category)} · ${s.dpi || 1600} DPI · ${s.profile || "Oyun"}</div>
+          </div>
+          <span class="badge-cat" style="font-size:9px;">Driver</span>
+        </div>`;
+    }).join("");
   }
   if (internal.length) {
     html += `<div class="hw-group-label">DAHİLİ LAPTOP DONANIMI (${internal.length})</div>`;
-    html += internal.map((d) => renderDeviceCardHtml(d, state.activeView === "device" && selected && d.instanceId === selected.instanceId)).join("");
+    html += internal.map((d) => renderDeviceCardHtml(d, state.activeView === "device" && !state.selectedCustomDriverId && selected && d.instanceId === selected.instanceId)).join("");
   }
   container.innerHTML = html || `<div class="text-muted" style="font-size:11.5px;padding:12px 6px;">Eşleşen donanım bulunamadı.</div>`;
 
@@ -2703,11 +2723,25 @@ function renderDeviceList(preferredId) {
     clearSidebarNavSelection();
     if ($("btnSidebarDevices")) $("btnSidebarDevices").classList.add("selected");
     syncDevicesDockVisibility();
-    state.selectedInstanceId = card.dataset.id;
-    renderDeviceList(state.selectedInstanceId);
+    if (card.dataset.customDrv) {
+      state.selectedCustomDriverId = card.dataset.customDrv;
+      renderDeviceList(state.selectedInstanceId);
+      openCustomDriverWorkspace(card.dataset.customDrv);
+    } else {
+      state.selectedCustomDriverId = null;
+      state.selectedInstanceId = card.dataset.id;
+      renderDeviceList(state.selectedInstanceId);
+    }
   }));
 
-  if (state.activeView === "device") renderSelectedWorkspace(selected);
+  if (state.activeView === "device") {
+    if (state.selectedCustomDriverId && customList.some((x) => x.id === state.selectedCustomDriverId)) {
+      openCustomDriverWorkspace(state.selectedCustomDriverId);
+    } else {
+      state.selectedCustomDriverId = null;
+      renderSelectedWorkspace(selected);
+    }
+  }
 }
 
 function switchTab(group, tabId) {
@@ -3577,6 +3611,13 @@ function bindEvents() {
     }
   };
   $("btnMonElevateAdmin").addEventListener("click", triggerElevation);
+  if ($("btnMonSetupAutoAdmin")) {
+    $("btnMonSetupAutoAdmin").addEventListener("click", async () => {
+      setStatus("Tek seferlik izinsiz oto-fan görevi kuruluyor (1 kez onay penceresi açılacak)...");
+      const r = await apiPost("/api/monster/setup-auto-admin", {});
+      setStatus(r.message || r.error || "Kurulum tamamlandı!");
+    });
+  }
   if ($("btnSetElevateAdmin")) $("btnSetElevateAdmin").addEventListener("click", triggerElevation);
   if ($("btnMonLapElevate")) $("btnMonLapElevate").addEventListener("click", triggerElevation);
   if ($("btnLapKbdElevate")) $("btnLapKbdElevate").addEventListener("click", triggerElevation);
@@ -4219,6 +4260,9 @@ function applyHostAutoAdapt(hp) {
   }
 }
 
+let pcEditMode = false;
+let pcDragSrcKey = null;
+
 function applyPcNavLayout() {
   const rail = document.querySelector(".nav-rail");
   if (!rail) return;
@@ -4229,47 +4273,129 @@ function applyPcNavLayout() {
     if (!meta) return;
     const btn = $(meta.btnId);
     if (!btn) return;
-    btn.classList.toggle("hidden", enabled[key] === false);
+    btn.dataset.navKey = key;
+    const isHidden = enabled[key] === false;
+    btn.classList.toggle("nav-is-hidden", isHidden);
+    btn.classList.toggle("hidden", !pcEditMode && isHidden);
+    btn.draggable = pcEditMode;
+    let eye = btn.querySelector(".nav-eye-btn");
+    if (!eye) {
+      eye = document.createElement("span");
+      eye.className = "nav-eye-btn";
+      eye.title = "Gizle / Göster";
+      eye.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const k = btn.dataset.navKey;
+        const cur = (state.pcNavEnabled || {})[k] !== false;
+        state.pcNavEnabled = { ...(state.pcNavEnabled || {}), [k]: !cur };
+        applyPcNavLayout();
+        await apiPost("/api/settings", { pcNavOrder: state.pcNavOrder, pcNavEnabled: state.pcNavEnabled });
+        setStatus(!cur ? `👁️ ${PC_NAV_META[k]?.label || k} gösterildi.` : `🙈 ${PC_NAV_META[k]?.label || k} gizlendi.`);
+      });
+      btn.appendChild(eye);
+    }
+    eye.textContent = isHidden ? "🚫" : "👁️";
     rail.appendChild(btn);
   });
 }
 
-function renderPcNavEditor() {
-  const box = $("pcNavOrderEditor");
-  if (!box) return;
-  const order = state.pcNavOrder || Object.keys(PC_NAV_META);
-  const enabled = state.pcNavEnabled || {};
-  box.innerHTML = order.map((key, idx) => {
-    const meta = PC_NAV_META[key] || { label: key };
-    const on = enabled[key] !== false;
-    return `
-      <div class="phone-tab-row" style="padding:5px 8px;">
-        <span style="font-size:12px;font-weight:700;">${escapeHtml(meta.label)}</span>
-        <div class="phone-tab-order-btns">
-          <button type="button" class="tab-ord-btn pc-nav-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>▲</button>
-          <button type="button" class="tab-ord-btn pc-nav-dn" data-idx="${idx}" ${idx === order.length - 1 ? "disabled" : ""}>▼</button>
-          <label class="switch" style="margin-left:4px;"><input type="checkbox" class="chk-pc-nav" data-key="${key}" ${on ? "checked" : ""} /><span class="switch-track"></span></label>
-        </div>
-      </div>`;
-  }).join("");
+function setPcEditMode(on) {
+  pcEditMode = !!on;
+  document.body.classList.toggle("pc-edit-mode", pcEditMode);
+  if ($("pcEditModeBar")) $("pcEditModeBar").classList.toggle("hidden", !pcEditMode);
+  if ($("chkPcEditMode")) $("chkPcEditMode").checked = pcEditMode;
+  if ($("btnTopEditMode")) $("btnTopEditMode").classList.toggle("active", pcEditMode);
+  applyPcNavLayout();
+  setStatus(pcEditMode
+    ? "🧩 Düzenleme Modu AÇIK — sol menü öğelerini fareyle sürükleyip sırala veya 👁️ ile gizle."
+    : "✓ Düzenleme Modu kapatıldı ve düzen kaydedildi.");
+}
 
-  const saveNav = async () => {
+function bindPcNavDragAndDrop() {
+  const rail = document.querySelector(".nav-rail");
+  if (!rail || rail.dataset.dndBound) return;
+  rail.dataset.dndBound = "1";
+
+  rail.addEventListener("dragstart", (e) => {
+    if (!pcEditMode) { e.preventDefault(); return; }
+    const btn = e.target.closest(".rail-btn");
+    if (!btn) return;
+    pcDragSrcKey = btn.dataset.navKey;
+    btn.classList.add("dragging");
+    try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", pcDragSrcKey || ""); } catch {}
+  });
+
+  rail.addEventListener("dragover", (e) => {
+    if (!pcEditMode) return;
+    e.preventDefault();
+    const btn = e.target.closest(".rail-btn");
+    rail.querySelectorAll(".rail-btn.drag-over").forEach((b) => b.classList.remove("drag-over"));
+    if (btn && btn.dataset.navKey !== pcDragSrcKey) btn.classList.add("drag-over");
+  });
+
+  rail.addEventListener("dragleave", (e) => {
+    const btn = e.target.closest(".rail-btn");
+    if (btn) btn.classList.remove("drag-over");
+  });
+
+  rail.addEventListener("drop", async (e) => {
+    if (!pcEditMode) return;
+    e.preventDefault();
+    const targetBtn = e.target.closest(".rail-btn");
+    rail.querySelectorAll(".rail-btn").forEach((b) => b.classList.remove("drag-over", "dragging"));
+    if (!targetBtn || !pcDragSrcKey) return;
+    const dstKey = targetBtn.dataset.navKey;
+    if (!dstKey || dstKey === pcDragSrcKey) return;
+    const order = [...(state.pcNavOrder || Object.keys(PC_NAV_META))];
+    const fromIdx = order.indexOf(pcDragSrcKey);
+    const toIdx = order.indexOf(dstKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    order.splice(fromIdx, 1);
+    order.splice(toIdx, 0, pcDragSrcKey);
+    state.pcNavOrder = order;
     applyPcNavLayout();
-    renderPcNavEditor();
     await apiPost("/api/settings", { pcNavOrder: state.pcNavOrder, pcNavEnabled: state.pcNavEnabled });
-  };
-  box.querySelectorAll(".pc-nav-up").forEach((b) => b.addEventListener("click", () => {
-    const i = Number(b.dataset.idx);
-    if (i > 0) { const a = [...order]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; state.pcNavOrder = a; saveNav(); }
-  }));
-  box.querySelectorAll(".pc-nav-dn").forEach((b) => b.addEventListener("click", () => {
-    const i = Number(b.dataset.idx);
-    if (i < order.length - 1) { const a = [...order]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; state.pcNavOrder = a; saveNav(); }
-  }));
-  box.querySelectorAll(".chk-pc-nav").forEach((c) => c.addEventListener("change", () => {
-    state.pcNavEnabled = { ...(state.pcNavEnabled || {}), [c.dataset.key]: c.checked };
-    saveNav();
-  }));
+    setStatus("✓ Menü sırası fareyle güncellendi!");
+  });
+
+  rail.addEventListener("dragend", () => {
+    pcDragSrcKey = null;
+    rail.querySelectorAll(".rail-btn").forEach((b) => b.classList.remove("drag-over", "dragging"));
+  });
+}
+
+function openCustomDriverWorkspace(drvId) {
+  const dr = (state.customDrivers || []).find((x) => x.id === drvId);
+  if (!dr) return;
+  stopCameraStream();
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
+  $("customDriverWorkspace")?.classList.remove("hidden");
+  const catIco = { Fare: "🖱️", Klavye: "⌨️", Kulaklık: "🎧", Kamera: "📷", Kontrolcü: "🎮", Diğer: "🔌" };
+  const s = dr.settings || {};
+  if ($("cdHeroIcon")) $("cdHeroIcon").textContent = catIco[dr.category] || "🔌";
+  if ($("cdHeroName")) $("cdHeroName").textContent = dr.name || "Özel Driver";
+  if ($("cdHeroCat")) $("cdHeroCat").textContent = dr.category || "Donanım";
+  if ($("cdHeroPath")) $("cdHeroPath").textContent = dr.driverPath || "Meleven Dahili Sürücü Profili";
+  if ($("btnCdLaunch")) $("btnCdLaunch").classList.toggle("hidden", !dr.driverPath);
+  if ($("slCdDpi")) { $("slCdDpi").value = s.dpi || 1600; paintSlider($("slCdDpi")); }
+  if ($("lblCdDpi")) $("lblCdDpi").textContent = `${s.dpi || 1600} DPI`;
+  document.querySelectorAll(".cd-hz-btn").forEach((b) => {
+    const active = Number(b.dataset.hz) === Number(s.pollingHz || 1000);
+    b.classList.toggle("active", active);
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-ghost", !active);
+  });
+  if ($("selCdProfile")) $("selCdProfile").value = s.profile || "Oyun";
+  const rgb = s.rgbColor || "#00e664";
+  if ($("inpCdRgbColor")) $("inpCdRgbColor").value = rgb;
+  if ($("lblCdRgbHex")) $("lblCdRgbHex").textContent = rgb.toUpperCase();
+  if ($("selCdRgbMode")) $("selCdRgbMode").value = s.rgbMode || "Statik";
+  if ($("slCdRgbBright")) { $("slCdRgbBright").value = s.rgbBrightness ?? 80; paintSlider($("slCdRgbBright")); }
+  if ($("lblCdRgbBright")) $("lblCdRgbBright").textContent = `${s.rgbBrightness ?? 80}%`;
+  if ($("slCdVol")) { $("slCdVol").value = s.volume ?? 100; paintSlider($("slCdVol")); }
+  if ($("lblCdVol")) $("lblCdVol").textContent = `${s.volume ?? 100}%`;
+  if ($("txtCdNotes")) $("txtCdNotes").value = dr.notes || "";
 }
 
 async function loadPcSmartwatches(scan = false) {
@@ -4304,45 +4430,118 @@ async function loadPcCustomDrivers() {
 }
 
 function renderPcCustomDrivers(d) {
+  const list = (d && d.drivers) ? d.drivers : [];
+  state.customDrivers = list;
   const box = $("pcCustomDriversList");
-  if (!box || !d) return;
-  const list = d.drivers || [];
   if ($("customDrvCount")) $("customDrvCount").textContent = `${list.length} kayıt`;
-  if (!list.length) {
-    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz manuel eklenen driver yok.</div>`;
-    return;
-  }
-  box.innerHTML = list.map((dr) => `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(6,12,9,0.85);border:1px solid rgba(255,255,255,0.08);">
-      <div style="min-width:0;flex:1;">
-        <div style="font-size:12.5px;font-weight:800;">🔌 ${escapeHtml(dr.name)} <span style="font-size:10px;color:var(--text-sec);">(${escapeHtml(dr.category)})</span></div>
-        <div style="font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(dr.driverPath || "Özel cihaz kaydı")}</div>
-      </div>
-      ${dr.driverPath ? `<button type="button" class="btn btn-primary btn-xs" data-drv-run="${escapeHtml(dr.id)}">▶ Aç</button>` : ""}
-      <button type="button" class="btn btn-danger btn-xs" data-drv-del="${escapeHtml(dr.id)}">✕</button>
-    </div>`).join("");
+  if (box) {
+    if (!list.length) {
+      box.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz manuel eklenen driver yok.</div>`;
+    } else {
+      box.innerHTML = list.map((dr) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:10px;background:rgba(6,12,9,0.85);border:1px solid rgba(255,255,255,0.08);">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:12.5px;font-weight:800;">🔌 ${escapeHtml(dr.name)} <span style="font-size:10px;color:var(--text-sec);">(${escapeHtml(dr.category)})</span></div>
+            <div style="font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(dr.driverPath || "Meleven Dahili Sürücü Arayüzü")}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" data-drv-studio="${escapeHtml(dr.id)}">🎛️ Arayüz</button>
+          ${dr.driverPath ? `<button type="button" class="btn btn-ghost btn-xs" data-drv-run="${escapeHtml(dr.id)}">▶</button>` : ""}
+          <button type="button" class="btn btn-danger btn-xs" data-drv-del="${escapeHtml(dr.id)}">✕</button>
+        </div>`).join("");
 
-  box.querySelectorAll("[data-drv-run]").forEach((b) => b.addEventListener("click", async () => {
-    const r = await apiPost("/api/custom-drivers/launch", { id: b.dataset.drvRun });
-    setStatus(r.ok ? (r.message || "Başlatıldı!") : (r.error || "Açılamadı."));
-  }));
-  box.querySelectorAll("[data-drv-del]").forEach((b) => b.addEventListener("click", async () => {
-    renderPcCustomDrivers(await apiPost("/api/custom-drivers/delete", { id: b.dataset.drvDel }));
-  }));
+      box.querySelectorAll("[data-drv-studio]").forEach((b) => b.addEventListener("click", () => {
+        state.selectedCustomDriverId = b.dataset.drvStudio;
+        openDevicesWorkspace();
+        openCustomDriverWorkspace(b.dataset.drvStudio);
+      }));
+      box.querySelectorAll("[data-drv-run]").forEach((b) => b.addEventListener("click", async () => {
+        const r = await apiPost("/api/custom-drivers/launch", { id: b.dataset.drvRun });
+        setStatus(r.ok ? (r.message || "Başlatıldı!") : (r.error || "Açılamadı."));
+      }));
+      box.querySelectorAll("[data-drv-del]").forEach((b) => b.addEventListener("click", async () => {
+        if (state.selectedCustomDriverId === b.dataset.drvDel) state.selectedCustomDriverId = null;
+        renderPcCustomDrivers(await apiPost("/api/custom-drivers/delete", { id: b.dataset.drvDel }));
+      }));
+    }
+  }
+  renderDeviceList(state.selectedInstanceId);
 }
 
 function bindFaz4Modules() {
+  bindPcNavDragAndDrop();
   if ($("btnDockAddDriver")) $("btnDockAddDriver").addEventListener("click", () => {
     openSettingsWorkspace();
     setTimeout(() => $("manualDriverCard")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
   });
-  if ($("btnResetPcNav")) $("btnResetPcNav").addEventListener("click", async () => {
+  const resetPcNav = async () => {
     state.pcNavOrder = Object.keys(PC_NAV_META);
     state.pcNavEnabled = Object.fromEntries(Object.keys(PC_NAV_META).map((k) => [k, true]));
     applyPcNavLayout();
-    renderPcNavEditor();
     await apiPost("/api/settings", { pcNavOrder: state.pcNavOrder, pcNavEnabled: state.pcNavEnabled });
     setStatus("Sol menü varsayılan sıraya döndürüldü.");
+  };
+  if ($("btnResetPcNav")) $("btnResetPcNav").addEventListener("click", resetPcNav);
+  if ($("btnEditBarReset")) $("btnEditBarReset").addEventListener("click", resetPcNav);
+  if ($("btnEditBarDone")) $("btnEditBarDone").addEventListener("click", () => setPcEditMode(false));
+  if ($("chkPcEditMode")) $("chkPcEditMode").addEventListener("change", (e) => setPcEditMode(e.target.checked));
+  if ($("btnTopEditMode")) $("btnTopEditMode").addEventListener("click", () => setPcEditMode(!pcEditMode));
+
+  // Custom Driver Studio live bindings (#1)
+  if ($("slCdDpi")) $("slCdDpi").addEventListener("input", () => {
+    if ($("lblCdDpi")) $("lblCdDpi").textContent = `${$("slCdDpi").value} DPI`;
+    paintSlider($("slCdDpi"));
+  });
+  if ($("slCdRgbBright")) $("slCdRgbBright").addEventListener("input", () => {
+    if ($("lblCdRgbBright")) $("lblCdRgbBright").textContent = `${$("slCdRgbBright").value}%`;
+    paintSlider($("slCdRgbBright"));
+  });
+  if ($("slCdVol")) $("slCdVol").addEventListener("input", () => {
+    if ($("lblCdVol")) $("lblCdVol").textContent = `${$("slCdVol").value}%`;
+    paintSlider($("slCdVol"));
+  });
+  if ($("inpCdRgbColor")) $("inpCdRgbColor").addEventListener("input", () => {
+    if ($("lblCdRgbHex")) $("lblCdRgbHex").textContent = $("inpCdRgbColor").value.toUpperCase();
+  });
+  document.querySelectorAll(".cd-hz-btn").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".cd-hz-btn").forEach((x) => {
+      const on = x === b;
+      x.classList.toggle("active", on);
+      x.classList.toggle("btn-primary", on);
+      x.classList.toggle("btn-ghost", !on);
+    });
+  }));
+  if ($("btnCdLaunch")) $("btnCdLaunch").addEventListener("click", async () => {
+    if (!state.selectedCustomDriverId) return;
+    const r = await apiPost("/api/custom-drivers/launch", { id: state.selectedCustomDriverId });
+    setStatus(r.ok ? (r.message || "Driver açıldı!") : (r.error || "Açılamadı."));
+  });
+  if ($("btnCdDelete")) $("btnCdDelete").addEventListener("click", async () => {
+    if (!state.selectedCustomDriverId) return;
+    const id = state.selectedCustomDriverId;
+    state.selectedCustomDriverId = null;
+    renderPcCustomDrivers(await apiPost("/api/custom-drivers/delete", { id }));
+    setStatus("Driver kaydı silindi.");
+  });
+  if ($("btnCdSaveSettings")) $("btnCdSaveSettings").addEventListener("click", async () => {
+    if (!state.selectedCustomDriverId) return;
+    const activeHzBtn = document.querySelector(".cd-hz-btn.active");
+    const r = await apiPost("/api/custom-drivers/settings", {
+      id: state.selectedCustomDriverId,
+      settings: {
+        dpi: Number($("slCdDpi")?.value || 1600),
+        pollingHz: Number(activeHzBtn?.dataset.hz || 1000),
+        profile: $("selCdProfile")?.value || "Oyun",
+        rgbColor: $("inpCdRgbColor")?.value || "#00e664",
+        rgbMode: $("selCdRgbMode")?.value || "Statik",
+        rgbBrightness: Number($("slCdRgbBright")?.value || 80),
+        volume: Number($("slCdVol")?.value || 100),
+        notes: $("txtCdNotes")?.value || "",
+      },
+    });
+    if (r.ok) {
+      renderPcCustomDrivers(r);
+      setStatus("✓ Driver ayarları kaydedildi!");
+    }
   });
   if ($("btnSwScanBt")) $("btnSwScanBt").addEventListener("click", async () => { setStatus("Bluetooth saatler taranıyor..."); await loadPcSmartwatches(true); setStatus("Bluetooth taraması tamamlandı!"); });
   if ($("btnSwOpenBt")) $("btnSwOpenBt").addEventListener("click", async () => { const r = await apiPost("/api/smartwatch/open-bt", {}); setStatus(r.message || "Bluetooth ayarları açıldı."); });
@@ -4353,8 +4552,16 @@ function bindFaz4Modules() {
   });
   if ($("btnDrvAdd")) $("btnDrvAdd").addEventListener("click", async () => {
     const r = await apiPost("/api/custom-drivers/add", { name: $("inpDrvName")?.value || "", category: $("selDrvCat")?.value || "Diğer", driverPath: $("inpDrvPath")?.value || "" });
-    if (r.ok) { $("inpDrvName").value = ""; $("inpDrvPath").value = ""; renderPcCustomDrivers(r); setStatus(r.message || "Driver eklendi!"); }
-    else setStatus(r.error || "Hata");
+    if (r.ok) {
+      $("inpDrvName").value = ""; $("inpDrvPath").value = "";
+      renderPcCustomDrivers(r);
+      if (r.added?.id) {
+        state.selectedCustomDriverId = r.added.id;
+        openDevicesWorkspace();
+        openCustomDriverWorkspace(r.added.id);
+      }
+      setStatus(r.message || "Driver eklendi ve arayüzü açıldı!");
+    } else setStatus(r.error || "Hata");
   });
 }
 
@@ -4421,10 +4628,16 @@ function renderSubscriptionsUI(d) {
     warnBox.classList.toggle("hidden", !warns.length);
     warnList.innerHTML = warns.map((w) => `<div>• <strong>${escapeHtml(w.serviceName)}</strong> (${escapeHtml(w.platform)}) — <strong style="color:#ff6b7a;">${escapeHtml(w.dueText)}</strong> · ${escapeHtml(w.priceText)}</div>`).join("");
   }
+  if ($("inpSubKickUser") && document.activeElement !== $("inpSubKickUser") && d.kickUsername) {
+    $("inpSubKickUser").value = d.kickUsername;
+  }
   if ($("subScanMeta")) {
-    $("subScanMeta").textContent = d.googleConnected
-      ? `Bağlı Google: ${d.googleEmail} · Son tarama: ${d.lastScanAt || "--"}`
-      : "Otomatik tarama için Ayarlar / Mail sekmesinden Google hesabını bağla.";
+    const parts = [];
+    if (d.googleConnected) parts.push(`Google: ${d.googleEmail}`);
+    if (d.kickUsername) parts.push(`Kick: @${d.kickUsername}`);
+    $("subScanMeta").textContent = parts.length
+      ? `Bağlı: ${parts.join(" · ")} · Son tarama: ${d.lastScanAt || "--"}`
+      : "Otomatik tarama için Google hesabını bağla veya yukarıdan Kick kullanıcı adını gir.";
   }
   const box = $("subListBox");
   if (!box) return;
@@ -4588,6 +4801,14 @@ function bindFaz3Modules() {
     renderSubscriptionsUI(r);
     setStatus(r.message || r.error || "Tarama tamamlandı");
   });
+  if ($("btnSubConnectKick")) $("btnSubConnectKick").addEventListener("click", async () => {
+    const u = ($("inpSubKickUser")?.value || "").trim();
+    if (!u) { setStatus("Kick kullanıcı adını yaz!"); return; }
+    setStatus("Kick hesabı aboneliklere bağlanıyor...");
+    const r = await apiPost("/api/subscriptions/connect-kick", { username: u });
+    renderSubscriptionsUI(r);
+    setStatus(r.message || r.error || "Kick bağlandı!");
+  });
 
   if ($("btnCreatorToggleForm")) $("btnCreatorToggleForm").addEventListener("click", () => {
     $("crEditId").value = "";
@@ -4635,17 +4856,35 @@ function bindFaz3Modules() {
 // ==================== FAZ 2: MEDYA İNDİRİCİ, GOODBYEDPI, SPOTIFY DESKTOP WIDGET & PLANLAYICI ====================
 let mediaPollTmr = null;
 let desktopSpWidgetOpen = false;
+let spDesktopPollTmr = null;
 
-async function toggleDesktopSpotifyWidget(forceOpen = null) {
-  const want = forceOpen === null ? !desktopSpWidgetOpen : !!forceOpen;
-  const r = await apiPost("/api/spotify/desktop-widget", { open: want });
+async function floatUnifiedSpotifyToDesktop(wantOpen) {
+  const r = await apiPost("/api/spotify/desktop-widget", { open: !!wantOpen });
   desktopSpWidgetOpen = !!r.open;
-  if ($("btnToggleDesktopSpotify")) {
-    $("btnToggleDesktopSpotify").textContent = desktopSpWidgetOpen ? "⏹ Masaüstü Widget'ı Kapat" : "↗ Masaüstünde Aç";
-    $("btnToggleDesktopSpotify").classList.toggle("btn-danger", desktopSpWidgetOpen);
-    $("btnToggleDesktopSpotify").classList.toggle("btn-primary", !desktopSpWidgetOpen);
+  const box = $("spotifyCornerWidget");
+  const showSp = state.appSettings?.showSpotify !== false;
+  if (box) box.classList.toggle("hidden", desktopSpWidgetOpen || !showSp);
+  if (desktopSpWidgetOpen) {
+    if (!spDesktopPollTmr) {
+      spDesktopPollTmr = setInterval(async () => {
+        try {
+          const st = await apiGet("/api/spotify/desktop-widget");
+          if (!st.open) {
+            desktopSpWidgetOpen = false;
+            clearInterval(spDesktopPollTmr);
+            spDesktopPollTmr = null;
+            const showNow = state.appSettings?.showSpotify !== false;
+            if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.toggle("hidden", !showNow);
+            setStatus("🔒 Spotify oynatıcı uygulamaya geri döndü.");
+          }
+        } catch {}
+      }, 2000);
+    }
+    setStatus("🔓 Spotify serbest modda — tüm masaüstünde istediğin yere sürükleyebilirsin!");
+  } else {
+    if (spDesktopPollTmr) { clearInterval(spDesktopPollTmr); spDesktopPollTmr = null; }
+    if (r.message) setStatus(r.message);
   }
-  if (r.message) setStatus(r.message);
 }
 
 async function loadMediaStatus() {
@@ -4728,7 +4967,10 @@ function renderPcPlanner(items) {
   box.innerHTML = items.map((p) => `
     <div class="mi-row ${p.doneToday ? "done" : ""}">
       <button type="button" class="mi-chk ${p.doneToday ? "on" : ""}" data-pl-tog="${escapeHtml(p.id)}">${p.doneToday ? "✓" : ""}</button>
-      <strong style="font-size:12.5px;color:var(--accent,#00e664);font-variant-numeric:tabular-nums;flex-shrink:0;">${escapeHtml(p.time)}</strong>
+      <div style="flex-shrink:0;text-align:center;">
+        <strong style="font-size:12.5px;color:var(--accent,#00e664);font-variant-numeric:tabular-nums;display:block;">${escapeHtml(p.time)}</strong>
+        <span style="font-size:9px;color:var(--text-sec);">${escapeHtml(p.dateLabel || "Her Gün")}</span>
+      </div>
       <div style="flex:1;min-width:0;">
         <div class="mi-txt" style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.title)}</div>
         <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}</div>
@@ -4747,12 +4989,10 @@ function renderPcPlanner(items) {
 }
 
 function bindFaz2Tools() {
-  if ($("btnSpPopout")) $("btnSpPopout").addEventListener("click", () => toggleDesktopSpotifyWidget(true));
-  if ($("btnToggleDesktopSpotify")) $("btnToggleDesktopSpotify").addEventListener("click", () => toggleDesktopSpotifyWidget(null));
   apiGet("/api/spotify/desktop-widget").then((r) => {
-    desktopSpWidgetOpen = !!r?.open;
-    if ($("btnToggleDesktopSpotify")) {
-      $("btnToggleDesktopSpotify").textContent = desktopSpWidgetOpen ? "⏹ Masaüstü Widget'ı Kapat" : "↗ Masaüstünde Aç";
+    if (r?.open) {
+      desktopSpWidgetOpen = true;
+      if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.add("hidden");
     }
   }).catch(() => {});
 
@@ -4805,11 +5045,13 @@ function bindFaz2Tools() {
   if ($("btnPcAddPlan")) $("btnPcAddPlan").addEventListener("click", async () => {
     const title = ($("inpPcPlanTitle")?.value || "").trim();
     if (!title) { setStatus("Plan başlığı yaz!"); return; }
+    const date = $("inpPcPlanDate")?.value || "";
     const time = $("inpPcPlanTime")?.value || "18:00";
     const notifyTarget = $("selPcPlanTarget")?.value || "both";
-    const r = await apiPost("/api/planner/save", { title, time, notifyTarget });
+    const r = await apiPost("/api/planner/save", { title, date, time, notifyTarget });
     if (r.ok) {
       $("inpPcPlanTitle").value = "";
+      if ($("inpPcPlanDate")) $("inpPcPlanDate").value = "";
       renderPcPlanner(r.items || []);
       setStatus(r.message || "Plan eklendi!");
     }
@@ -5258,7 +5500,7 @@ const PC_SERVICES = [
   { ico: "🚌", title: "Ulaşım Kartları (Tokart, İstanbulkart vb.)", sub: "Tokart ve diğer şehir kartları bakiye, biniş ve yükleme merkezi", cat: "Araçlar", kw: "tokart istanbulkart ankarakart izmirim kentkart ulasim kart bakiye otobus", go: () => { openToolsWorkspace(); return "pcTransitList"; } },
   { ico: "⌚", title: "Akıllı Kol Saati & Bluetooth", sub: "Samsung Galaxy Watch 6, manuel model ekleme ve Bluetooth bağlantısı", cat: "Ayarlar", kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { openSettingsWorkspace(); loadPcSmartwatches(false); return "pcWatchList"; } },
   { ico: "🔌", title: "Manuel Cihaz & Driver Ekleme", sub: "Kendi fare, klavye veya donanım sürücünü ekle ve tek tıkla aç", cat: "Ayarlar", kw: "manuel driver surucu cihaz ekle logitech razer donanim", go: () => { openSettingsWorkspace(); loadPcCustomDrivers(); return "manualDriverCard"; } },
-  { ico: "🧩", title: "Menü & Düzen Özelleştirme", sub: "Sol menüdeki tüm sayfaların sırasını ve görünürlüğünü düzenle", cat: "Ayarlar", kw: "duzen sira ozellestir menu yer degistir gizle goster", go: () => { openSettingsWorkspace(); return "pcNavOrderEditor"; } },
+  { ico: "🧩", title: "Fare ile Düzenleme Modu", sub: "Sol menüdeki sekmeleri fareyle sürükle-bırak ile sırala ve gizle", cat: "Ayarlar", kw: "duzen sira ozellestir menu yer degistir gizle goster surukle", go: () => { openSettingsWorkspace(); return "chkPcEditMode"; } },
   { ico: "🎮", title: "LoL & CS2 Oto Maç Kabul", sub: "LoL ve CS2 maç bulunca sessizce onayla", cat: "Sistem", kw: "lol cs2 cs go oto kabul mac kabul auto accept aram oyun", go: () => { openSystemWorkspace(); return "lolAutoAcceptCard"; } },
   { ico: "🌀", title: "Monster Fan Modları & 144Hz", sub: "Turbo / Oyun / Ofis / Sessiz fan, güç profili, batarya", cat: "Monster", kw: "monster abra fan turbo sessiz ofis oyun 144hz ekran pil sicaklik gpu", go: () => openMonsterWorkspace() },
   { ico: "🌈", title: "Monster Laptop Klavye Işığı", sub: "Laptop klavye rengi ve parlaklık", cat: "Monster", kw: "laptop klavye isik rgb renk parlaklik monster", go: () => openMonsterWorkspace() },

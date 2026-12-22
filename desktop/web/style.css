@@ -1490,3 +1490,73 @@ html, body {
   display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
 }
 .mi-chk.on { background: var(--accent, #00e664); border-color: var(--accent, #00e664); }
+
+/* ===== v6.4 MOUSE DRAG-AND-DROP EDIT MODE (#8) ===== */
+.pc-edit-bar {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 140px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(8, 22, 14, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 230, 100, 0.65);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  color: #e9fff2;
+  z-index: 95;
+}
+#btnTopEditMode.active {
+  background: rgba(0, 230, 100, 0.22);
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 14px rgba(0, 230, 100, 0.35);
+}
+body.pc-edit-mode .nav-rail .rail-btn {
+  position: relative;
+  border: 1.5px dashed rgba(0, 230, 100, 0.65) !important;
+  cursor: grab !important;
+  user-select: none;
+}
+body.pc-edit-mode .nav-rail .rail-btn.dragging {
+  opacity: 0.45;
+  transform: scale(0.95);
+  cursor: grabbing !important;
+}
+body.pc-edit-mode .nav-rail .rail-btn.drag-over {
+  border-color: #ffffff !important;
+  background: rgba(0, 230, 100, 0.22) !important;
+  box-shadow: 0 0 12px rgba(0, 230, 100, 0.35);
+}
+body.pc-edit-mode .nav-rail .rail-btn.nav-is-hidden {
+  display: flex !important;
+  opacity: 0.38;
+  border-color: rgba(255, 79, 98, 0.65) !important;
+}
+.nav-eye-btn {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 12, 9, 0.92);
+  color: #e9fff2;
+  font-size: 10px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+body.pc-edit-mode .nav-rail .rail-btn .nav-eye-btn {
+  display: inline-flex;
+}

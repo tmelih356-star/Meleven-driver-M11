@@ -630,6 +630,54 @@ def set_laptop_keyboard_rgb(patch: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "ecApplied": ec_ok, "needsAdmin": not is_adm, "laptopKbd": dict(_current_laptop_kbd), "message": msg}
 
 
+def setup_silent_admin_task() -> dict[str, Any]:
+    """Official Windows Task Scheduler (schtasks /RL HIGHEST) one-time setup:
+    User confirms ONE UAC prompt to register 'MelevenDriverM11-Admin'. After that,
+    the Desktop shortcut launches Meleven with full EC Fan + LED + RGB privileges
+    with ZERO UAC prompts ever again!
+    """
+    root_dir = Path(__file__).parent.parent.resolve()
+    main_py = (root_dir / "desktop" / "main.py").resolve()
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    exe = str(pyw) if pyw.exists() else sys.executable
+    ico = root_dir / "meleven.ico"
+    ico_line = f"$s.IconLocation = '{ico}'; " if ico.exists() else ""
+
+    ps_script = (
+        f"schtasks.exe /Create /TN 'MelevenDriverM11-Admin' "
+        f"/TR '\"{exe}\" \"{main_py}\" --port 47110 --wait-port' "
+        f"/SC ONCE /ST 00:00 /RL HIGHEST /F | Out-Null; "
+        f"$desk = [Environment]::GetFolderPath('Desktop'); "
+        f"$lnk = Join-Path $desk 'Meleven driver (M11).lnk'; "
+        f"$ws = New-Object -ComObject WScript.Shell; "
+        f"$s = $ws.CreateShortcut($lnk); "
+        f"$s.TargetPath = 'schtasks.exe'; "
+        f"$s.Arguments = '/run /tn \"MelevenDriverM11-Admin\"'; "
+        f"$s.WorkingDirectory = '{root_dir}'; "
+        f"$s.WindowStyle = 7; "
+        f"{ico_line}"
+        f"$s.Save(); "
+        f"schtasks.exe /run /tn 'MelevenDriverM11-Admin'"
+    )
+    ret = shell32.ShellExecuteW(
+        None,
+        "runas",
+        "powershell.exe",
+        f'-NoProfile -WindowStyle Hidden -Command "{ps_script}"',
+        str(root_dir),
+        0,
+    )
+    ok = int(ret) > 32
+    return {
+        "ok": ok,
+        "message": (
+            "✓ Tek seferlik izin onaylandı! Artık masaüstü kısayolundan açıldığında izin sormadan Fan + Güç LED + Laptop RGB otomatik çalışır."
+            if ok
+            else "İzin iptal edildi."
+        ),
+    }
+
+
 def relaunch_as_admin(on_elevated_spawned: Any = None) -> dict[str, Any]:
     """Sanctioned Windows UAC elevation (ShellExecuteW 'runas') with clean port 47110 handoff!"""
     if is_running_as_admin():

@@ -584,13 +584,41 @@
       color: var(--text); font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .mob-nb-chip.active { background: rgba(0, 230, 100, 0.18); border-color: var(--green); color: var(--green); }
+    /* ===== v6.4 COLLAPSIBLE 3-LINE CEP LEFT RAIL (#9) ===== */
+    .cep-shell { display: flex; gap: 8px; align-items: flex-start; }
+    .cep-rail {
+      width: 46px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px;
+      background: rgba(7, 13, 10, 0.92); border: 1px solid #1a2d23; border-radius: 14px;
+      padding: 6px 4px; transition: width 0.2s ease; position: sticky; top: 6px; z-index: 8;
+    }
+    .cep-rail.expanded { width: 152px; padding: 6px; }
+    .cep-ham {
+      width: 100%; height: 34px; border-radius: 10px; border: 1px solid rgba(0, 230, 100, 0.35);
+      background: rgba(0, 230, 100, 0.12); color: var(--green); font-size: 17px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; margin-bottom: 2px;
+    }
+    .cep-ham .cep-lbl { display: none; font-size: 11px; letter-spacing: 0.4px; }
+    .cep-rail.expanded .cep-ham { justify-content: flex-start; padding: 0 9px; }
+    .cep-rail.expanded .cep-ham .cep-lbl { display: inline; }
+    .cep-btn {
+      width: 100%; height: 36px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--text); display: flex; align-items: center;
+      justify-content: center; gap: 8px; cursor: pointer; padding: 0 4px;
+      font-size: 12px; font-weight: 800; overflow: hidden; white-space: nowrap;
+    }
+    .cep-rail.expanded .cep-btn { justify-content: flex-start; padding: 0 9px; }
+    .cep-btn .cep-ico { font-size: 17px; flex-shrink: 0; }
+    .cep-btn .cep-lbl { display: none; overflow: hidden; text-overflow: ellipsis; }
+    .cep-rail.expanded .cep-btn .cep-lbl { display: inline; }
+    .cep-btn.active { background: rgba(0, 230, 100, 0.18); border-color: var(--green); color: var(--green); }
+    .cep-content { flex: 1; min-width: 0; }
   </style>
 </head>
 <body>
   <div id="mobBgLayer" class="mob-bg-layer hidden"><div id="mobBgDim" class="mob-bg-dim"></div></div>
   <div class="top">
     <div class="brand">
-      <img src="/icon-192.png?v=2" alt="M11" class="badge-img" />
+      <img src="icon-192.png" alt="M11" class="badge-img" />
       <div style="min-width:0;">
         <div class="title">Meleven <span>driver</span></div>
         <div id="mobSubTitle" class="sub">Cep Yaşam &amp; Araç Merkezi</div>
@@ -841,19 +869,24 @@
 
   <!-- ==================== TAB 1.2: CEP (STANDALONE TELEFON ARAÇLARI — ÇEVRİMDIŞI ÇALIŞIR!) ==================== -->
   <section id="pane-phone" class="mob-pane">
-    <div class="hw-subbar">
-      <button id="phBtn-notebook" class="hw-sub active" onclick="switchPhoneSub('notebook')">📓 Defter</button>
-      <button id="phBtn-missing" class="hw-sub" onclick="switchPhoneSub('missing')">🛒 Eksikler</button>
-      <button id="phBtn-transit" class="hw-sub" onclick="switchPhoneSub('transit')">🚌 Kartlar</button>
-      <button id="phBtn-watch" class="hw-sub" onclick="switchPhoneSub('watch')">⌚ Saat</button>
-      <button id="phBtn-plan" class="hw-sub" onclick="switchPhoneSub('plan')">📅 Plan</button>
-      <button id="phBtn-dl" class="hw-sub" onclick="switchPhoneSub('dl')">⬇️ İndir</button>
-      <button id="phBtn-notes" class="hw-sub" onclick="switchPhoneSub('notes')">📝 Görevler</button>
-      <button id="phBtn-pomo" class="hw-sub" onclick="switchPhoneSub('pomo')">🍅 Odak</button>
-      <button id="phBtn-habits" class="hw-sub" onclick="switchPhoneSub('habits')">💧 Alışkanlık</button>
-      <button id="phBtn-wallet" class="hw-sub" onclick="switchPhoneSub('wallet')">💸 Cüzdan</button>
-      <button id="phBtn-tools" class="hw-sub" onclick="switchPhoneSub('tools')">🧰 Araçlar</button>
-    </div>
+    <div class="cep-shell">
+      <aside id="cepRail" class="cep-rail" aria-label="Cep Menüsü">
+        <button id="btnCepHam" class="cep-ham" type="button" onclick="toggleCepRail()" title="Menüyü Genişlet / Daralt">
+          <span>☰</span><span class="cep-lbl">CEP MENÜSÜ</span>
+        </button>
+        <button id="phBtn-notebook" class="cep-btn active" type="button" onclick="switchPhoneSub('notebook')" title="Defter"><span class="cep-ico">📓</span><span class="cep-lbl">Defter</span></button>
+        <button id="phBtn-missing" class="cep-btn" type="button" onclick="switchPhoneSub('missing')" title="Eksikler"><span class="cep-ico">🛒</span><span class="cep-lbl">Eksikler</span></button>
+        <button id="phBtn-transit" class="cep-btn" type="button" onclick="switchPhoneSub('transit')" title="Ulaşım Kartları"><span class="cep-ico">🚌</span><span class="cep-lbl">Kartlar</span></button>
+        <button id="phBtn-watch" class="cep-btn" type="button" onclick="switchPhoneSub('watch')" title="Akıllı Saat"><span class="cep-ico">⌚</span><span class="cep-lbl">Saat</span></button>
+        <button id="phBtn-plan" class="cep-btn" type="button" onclick="switchPhoneSub('plan')" title="Planlayıcı"><span class="cep-ico">📅</span><span class="cep-lbl">Plan</span></button>
+        <button id="phBtn-dl" class="cep-btn" type="button" onclick="switchPhoneSub('dl')" title="Video/Resim İndir"><span class="cep-ico">⬇️</span><span class="cep-lbl">İndir</span></button>
+        <button id="phBtn-notes" class="cep-btn" type="button" onclick="switchPhoneSub('notes')" title="Görevler"><span class="cep-ico">📝</span><span class="cep-lbl">Görevler</span></button>
+        <button id="phBtn-pomo" class="cep-btn" type="button" onclick="switchPhoneSub('pomo')" title="Odak"><span class="cep-ico">🍅</span><span class="cep-lbl">Odak</span></button>
+        <button id="phBtn-habits" class="cep-btn" type="button" onclick="switchPhoneSub('habits')" title="Alışkanlık"><span class="cep-ico">💧</span><span class="cep-lbl">Alışkanlık</span></button>
+        <button id="phBtn-wallet" class="cep-btn" type="button" onclick="switchPhoneSub('wallet')" title="Cüzdan"><span class="cep-ico">💸</span><span class="cep-lbl">Cüzdan</span></button>
+        <button id="phBtn-tools" class="cep-btn" type="button" onclick="switchPhoneSub('tools')" title="Araçlar"><span class="cep-ico">🧰</span><span class="cep-lbl">Araçlar</span></button>
+      </aside>
+      <div class="cep-content">
 
     <!-- PHONE SUB 0A: DÜZ DEFTERİM (OFFLINE + PC TWO-WAY SYNC!) -->
     <div id="phSub-notebook">
@@ -952,8 +985,9 @@
           <div class="kicker" style="margin:0;">📅 GÜNLÜK PLANLAYICI</div>
           <span id="mobPlanCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 plan</span>
         </div>
+        <input id="mobPlanTitle" class="inp" type="text" placeholder="Plan yaz (Spor, Ders, Sınav...)" style="margin-bottom:7px;" />
         <div class="row" style="gap:6px;margin-bottom:7px;">
-          <input id="mobPlanTitle" class="inp" type="text" placeholder="Plan yaz (Spor, Ders, İlaç...)" style="flex:1;" />
+          <input id="mobPlanDate" class="inp" type="date" style="flex:1;" title="Tarih (boş = her gün)" />
           <input id="mobPlanTime" class="inp" type="time" value="18:00" style="width:94px;" />
         </div>
         <div class="row" style="gap:6px;margin-bottom:10px;">
@@ -973,7 +1007,7 @@
     <div id="phSub-dl" class="hidden">
       <div class="card">
         <div class="kicker">⬇️ LİNK İLE VİDEO, SES &amp; RESİM İNDİRİCİ</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">YouTube, Instagram, TikTok, X, Kick veya resim linkini yapıştır (PC bağlıyken indirip doğrudan telefona kaydedebilirsin):</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">YouTube, Instagram, TikTok, X, Kick veya resim linkini yapıştır — indirme bitince otomatik doğrudan telefona/galeriye iner:</div>
         <input id="mobDlUrl" class="inp" type="url" placeholder="https://..." style="margin-bottom:8px;" />
         <div class="grid2" style="margin-bottom:10px;">
           <button class="btn primary sm" onclick="startMobMediaDl('mp4_best')">🎥 En İyi MP4</button>
@@ -1130,6 +1164,8 @@
           <button class="btn sm" onclick="flipPhCoin()">🪙 Yazı / Tura</button>
         </div>
         <div id="phDecOut" style="font-size:14px;font-weight:900;color:#facc15;text-align:center;min-height:22px;"></div>
+      </div>
+    </div>
       </div>
     </div>
   </section>
@@ -1705,6 +1741,10 @@
       <div id="mobConnDesc" style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:11px;">
         PC bağlı değilken uygulama tamamen bağımsız bir telefon uygulaması olarak çalışır. PC'yi kontrol etmek istediğinde aşağıdan bağlanabilirsin.
       </div>
+      <div class="row" style="gap:6px;margin-bottom:8px;">
+        <input id="mobPcIpInp" class="inp" type="text" placeholder="PC IP (örn: 192.168.1.35)" style="flex:1;" />
+        <button class="btn sm" onclick="scanMobPcWifi()">🔍 Wi-Fi Bul</button>
+      </div>
       <div class="grid2" style="margin-bottom:10px;">
         <button id="btnMobConnToggle" class="btn primary" onclick="toggleManualPcConnection()">🔗 PC'ye Bağlan</button>
         <button class="btn" onclick="openMobServerPicker()">📡 IP / QR Tara</button>
@@ -1800,8 +1840,9 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const get = (u) => fetch(u).then(r => r.json());
-    const post = (u, b = {}) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json());
+    const isOfflineAssetMode = location.protocol === "file:";
+    const get = (u) => isOfflineAssetMode ? Promise.reject(new Error("offline")) : fetch(u).then(r => r.json());
+    const post = (u, b = {}) => isOfflineAssetMode ? Promise.reject(new Error("offline")) : fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json());
     let sayTimer = null;
     const say = (m) => {
       const el = $("statusMsg");
@@ -1830,7 +1871,7 @@
       system:  { ico: "📊", lbl: "Sistem",   sub: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
       games:   { ico: "🎮", lbl: "Oyun",     sub: "LoL & CS2 Oto Kabul, Şampiyon Seçimi & ARAM" },
       devices: { ico: "🔌", lbl: "Donanım",  sub: "Blic T60 RGB, Laptop Işığı & Fare Makro" },
-      monster: { ico: `<img src="/monster-logo.svg" alt="Monster" />`, lbl: "Monster", sub: "Monster Abra A5 Fan, Profil & 144Hz" },
+      monster: { ico: `<img src="monster-logo.svg" alt="Monster" />`, lbl: "Monster", sub: "Monster Abra A5 Fan, Profil & 144Hz" },
       apps:    { ico: "🪟", lbl: "Uygulama", sub: "Anında Uygulama Aç/Kapat & Süreler" },
       series:  { ico: "🎬", lbl: "Sosyal",   sub: "Sosyal Medya · Diziler & YouTube Kanalları" },
       mail:    { ico: "📧", lbl: "Mail",     sub: "Maillerim Özel Kutusu" },
@@ -4036,8 +4077,16 @@
     const phLoad = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v !== null ? v : fb; } catch { return fb; } };
     const phSave = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+    function toggleCepRail(force = null) {
+      const rail = $("cepRail");
+      if (!rail) return;
+      if (force === null) rail.classList.toggle("expanded");
+      else rail.classList.toggle("expanded", !!force);
+    }
+
     function switchPhoneSub(sub) {
       phSub = sub;
+      $("cepRail")?.classList.remove("expanded");
       ["notebook", "missing", "transit", "watch", "plan", "dl", "notes", "pomo", "habits", "wallet", "tools"].forEach(k => {
         $(`phSub-${k}`)?.classList.toggle("hidden", k !== sub);
         $(`phBtn-${k}`)?.classList.toggle("active", k === sub);
@@ -4223,6 +4272,25 @@
       phSave("m11_mob_transit", mobTransitCache);
       renderMobTransit();
     }
+    const TRANSIT_PKG_MAP = {
+      tokart: { pkg: "com.kentkart.tokat", app: "Tokart / KentKart" },
+      istanbulkart: { pkg: "com.belbim.istanbulkart", app: "İstanbulkart Mobil" },
+      ankarakart: { pkg: "com.ego.android.egocepte", app: "EGO Cep'te" },
+      izmirim: { pkg: "tr.gov.izmir.izmirimkart", app: "İzmirim Kart" },
+      kentkart: { pkg: "com.kentkart.mobile", app: "KentKart Mobil" },
+      bursakart: { pkg: "com.burulas.bursakart", app: "BursaKart" },
+      antalyakart: { pkg: "com.kentkart.antalya", app: "AntalyaKart" },
+    };
+    function openTransitApp(pkg, fallbackUrl) {
+      if (pkg) {
+        const fb = encodeURIComponent(fallbackUrl || `https://play.google.com/store/apps/details?id=${pkg}`);
+        try {
+          location.href = `intent://#Intent;package=${pkg};S.browser_fallback_url=${fb};end`;
+          return;
+        } catch {}
+      }
+      if (fallbackUrl) window.open(fallbackUrl, "_blank");
+    }
     function renderMobTransit() {
       const box = $("mobTrList"); if (!box) return;
       if (!mobTransitCache.length) { box.innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:10px;">Henüz ulaşım kartı yok. '+ Kart Ekle'ye dokun!</div>`; return; }
@@ -4230,6 +4298,9 @@
         const bal = Number(c.balance || 0), fare = Math.max(0.5, Number(c.fare || 16));
         const rides = Math.floor(bal / fare);
         const low = bal < fare * 2.5;
+        const meta = TRANSIT_PKG_MAP[c.templateKey] || {};
+        const pkg = c.appPackage || meta.pkg || "";
+        const appLbl = c.appName || meta.app || "Resmi Uygulama";
         return `
           <div style="padding:11px;border-radius:14px;margin-bottom:9px;background:linear-gradient(135deg,${c.color || "#00e664"}22,#07100c);border:1px solid ${low ? "rgba(250,204,21,0.75)" : `${c.color || "#00e664"}55`};">
             <div class="row" style="margin-bottom:6px;">
@@ -4243,7 +4314,7 @@
               <button class="btn sm" onclick="adjMobTransit('${esc(c.id)}',-${fare})">−1 Biniş (${fare}₺)</button>
               <button class="btn primary sm" onclick="adjMobTransit('${esc(c.id)}',50)">+50₺</button>
               <button class="btn primary sm" onclick="adjMobTransit('${esc(c.id)}',100)">+100₺</button>
-              ${c.topupUrl ? `<a class="btn sm" href="${esc(c.topupUrl)}" target="_blank" rel="noopener" style="text-decoration:none;">Yükle ↗</a>` : ""}
+              ${(pkg || c.topupUrl) ? `<button class="btn sm" onclick="openTransitApp('${esc(pkg)}','${esc(c.topupUrl || "")}')">📱 ${esc(appLbl)}</button>` : ""}
               <button class="btn danger sm" style="margin-left:auto;" onclick="delMobTransit('${esc(c.id)}')">🗑</button>
             </div>
           </div>`;
@@ -4261,17 +4332,24 @@
       }
       renderMobPlanner();
     }
+    function fmtMobPlanDate(d) {
+      if (!d || d.length !== 10) return "Her Gün";
+      const p = d.split("-");
+      return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : "Her Gün";
+    }
     async function addMobPlan() {
       const title = ($("mobPlanTitle")?.value || "").trim();
       if (!title) { say("Plan başlığı yaz!"); return; }
+      const date = $("mobPlanDate")?.value || "";
       const time = $("mobPlanTime")?.value || "18:00";
       const notifyTarget = $("mobPlanTarget")?.value || "both";
       $("mobPlanTitle").value = "";
+      if ($("mobPlanDate")) $("mobPlanDate").value = "";
       if (pcConnected) {
-        const r = await post("/api/planner/save", { title, time, notifyTarget });
+        const r = await post("/api/planner/save", { title, date, time, notifyTarget });
         if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); say(r.message || "Plan eklendi!"); return; }
       }
-      mobPlanCache.push({ id: `pl_${Date.now()}`, title, time, notifyTarget, notifyLabel: notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil")), doneToday: false });
+      mobPlanCache.push({ id: `pl_${Date.now()}`, title, date, dateLabel: fmtMobPlanDate(date), time, notifyTarget, notifyLabel: notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil")), doneToday: false });
       phSave("m11_mob_planner", mobPlanCache);
       renderMobPlanner();
       say("📅 Plan telefona eklendi!");
@@ -4303,7 +4381,10 @@
       box.innerHTML = list.map(p => `
         <div class="ph-item-row ${p.doneToday ? "done" : ""}" style="align-items:center;">
           <button class="ph-chk ${p.doneToday ? "on" : ""}" onclick="toggleMobPlan('${esc(p.id)}')">${p.doneToday ? "✓" : ""}</button>
-          <strong style="font-size:13px;color:var(--green);font-variant-numeric:tabular-nums;flex-shrink:0;">${esc(p.time || "--:--")}</strong>
+          <div style="flex-shrink:0;text-align:center;">
+            <strong style="font-size:13px;color:var(--green);font-variant-numeric:tabular-nums;display:block;">${esc(p.time || "--:--")}</strong>
+            <span style="font-size:9px;color:var(--muted);">${esc(p.dateLabel || fmtMobPlanDate(p.date))}</span>
+          </div>
           <div style="flex:1;min-width:0;">
             <div class="ph-txt" style="font-size:12.5px;font-weight:800;">${esc(p.title)}</div>
             <div style="font-size:9.8px;color:var(--muted);">${esc(p.notifyLabel || "")}</div>
@@ -4312,8 +4393,19 @@
         </div>`).join("");
     }
 
-    // 0D) MOBILE MEDIA DOWNLOADER (USES PC YT-DLP + DIRECT SAVE TO PHONE!)
+    // 0D) MOBILE MEDIA DOWNLOADER (AUTO DIRECT DOWNLOAD TO PHONE/GALLERY — NO MANUAL BUTTON!)
     let mobDlTimer = null;
+    const mobPendingDlIds = new Set();
+    const mobAutoDownloadedIds = new Set();
+    function triggerMobDirectFileDownload(id, fileName) {
+      const a = document.createElement("a");
+      a.href = `/api/media/file?id=${encodeURIComponent(id)}`;
+      a.download = fileName || "meleven_medya";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 400);
+    }
     async function loadMobMediaStatus() {
       const box = $("mobDlList"); if (!box) return;
       if (!pcConnected) {
@@ -4324,19 +4416,28 @@
         const d = await get("/api/media/status");
         const active = (d.activeJobs || []).filter(j => j.status === "downloading" || j.status === "error");
         const hist = d.history || [];
+        // Auto-save finished jobs directly to phone Downloads/Gallery!
+        hist.forEach(h => {
+          if (h.exists && mobPendingDlIds.has(h.id) && !mobAutoDownloadedIds.has(h.id)) {
+            mobAutoDownloadedIds.add(h.id);
+            mobPendingDlIds.delete(h.id);
+            triggerMobDirectFileDownload(h.id, h.fileName);
+            say(`✅ Galeriye / İndirilenlere indiriliyor: ${h.fileName}`);
+          }
+        });
         let html = active.map(j => `<div style="padding:8px;border-radius:10px;background:rgba(0,230,100,0.1);border:1px solid rgba(0,230,100,0.35);margin-bottom:7px;font-size:11.5px;font-weight:800;">⬇️ ${esc(j.title || j.platform)} · ${esc(j.message || "")}</div>`).join("");
         html += hist.slice(0, 8).map(h => `
           <div class="ph-item-row" style="align-items:center;">
             <div style="flex:1;min-width:0;">
               <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(h.title || h.fileName)}</div>
-              <div style="font-size:10px;color:var(--muted);">${esc(h.sizeText || "")}</div>
+              <div style="font-size:10px;color:var(--muted);">✓ İndirildi · ${esc(h.sizeText || "")}</div>
             </div>
-            ${h.exists ? `<a class="btn primary sm" href="/api/media/file?id=${encodeURIComponent(h.id)}" download style="text-decoration:none;">⬇ Telefona Al</a>` : ""}
+            ${h.exists ? `<a class="btn sm" href="/api/media/file?id=${encodeURIComponent(h.id)}" download style="text-decoration:none;padding:5px 8px;" title="Tekrar İndir">⬇</a>` : ""}
           </div>`).join("");
         box.innerHTML = html || "Henüz indirme yok. Yukarıya link yapıştırıp başlat!";
-        if (active.some(j => j.status === "downloading") && !mobDlTimer) {
-          mobDlTimer = setInterval(loadMobMediaStatus, 1400);
-        } else if (!active.some(j => j.status === "downloading") && mobDlTimer) {
+        if ((active.some(j => j.status === "downloading") || mobPendingDlIds.size > 0) && !mobDlTimer) {
+          mobDlTimer = setInterval(loadMobMediaStatus, 1200);
+        } else if (!active.some(j => j.status === "downloading") && mobPendingDlIds.size === 0 && mobDlTimer) {
           clearInterval(mobDlTimer); mobDlTimer = null;
         }
       } catch {}
@@ -4345,10 +4446,12 @@
       if (!pcConnected) { say("İndirme motoru için önce 🔗 Bağlan sekmesinden PC'ye bağlan!"); return; }
       const u = ($("mobDlUrl")?.value || "").trim();
       if (!u) { say("Önce bir link yapıştır!"); return; }
-      say("⬇️ İndirme başlatılıyor...");
+      say("⬇️ İndiriliyor — bitince otomatik telefona/galeriye inecek...");
       const r = await post("/api/media/download", { url: u, format: fmt });
-      if (r.ok) { loadMobMediaStatus(); say("İndirme başladı — bitince ⬇ Telefona Al tuşuna bas!"); }
-      else say(r.error || "İndirilemedi.");
+      if (r.ok) {
+        if (r.job?.id) mobPendingDlIds.add(r.job.id);
+        loadMobMediaStatus();
+      } else say(r.error || "İndirilemedi.");
     }
 
     // 0A & 0B) OFFLINE-FIRST DEFTER (#9) & EKSİKLER LİSTESİ (#16) WITH AUTOMATIC TWO-WAY PC SYNC!
@@ -4526,13 +4629,44 @@
       }
     }
 
+    window.onAndroidPcStatus = function(ok, msg) {
+      if (msg) say(msg);
+    };
+
+    function scanMobPcWifi() {
+      if (window.M11Android && window.M11Android.scanLanForPc) {
+        say("🔍 Wi-Fi ağında Meleven PC aranıyor...");
+        window.M11Android.scanLanForPc();
+      } else {
+        openMobServerPicker();
+      }
+    }
+
     function toggleManualPcConnection() {
       if (pcConnected) {
         mobManualWantConnect = false;
         setPcConnectedState(false);
+        if (window.M11Android && window.M11Android.disconnectToOffline) {
+          window.M11Android.disconnectToOffline();
+          return;
+        }
         say("PC bağlantısı kesildi — Bağımsız Mobil Mod aktif.");
       } else {
         mobManualWantConnect = true;
+        const ip = ($("mobPcIpInp")?.value || "").trim();
+        if (window.M11Android && window.M11Android.connectToPc) {
+          if (ip) {
+            say(`🔗 Bağlanılıyor: ${ip}...`);
+            window.M11Android.connectToPc(ip);
+          } else {
+            scanMobPcWifi();
+          }
+          return;
+        }
+        if (isOfflineAssetMode) {
+          say("Önce yukarıya PC IP adresini yaz veya 🔍 Wi-Fi Bul'a bas!");
+          return;
+        }
         say("PC aranıyor...");
         poll();
       }
@@ -4541,16 +4675,19 @@
     function setMobAutoConnect(on) {
       mobAutoConnect = !!on;
       localStorage.setItem("m11_mob_autoconn", mobAutoConnect ? "1" : "0");
-      if (mobAutoConnect) { mobManualWantConnect = true; poll(); }
+      if (window.M11Android && window.M11Android.setAutoConnect) {
+        try { window.M11Android.setAutoConnect(mobAutoConnect); } catch {}
+      }
+      if (mobAutoConnect && !isOfflineAssetMode) { mobManualWantConnect = true; poll(); }
       if (pcConnected) post("/api/settings", { phoneAutoConnect: mobAutoConnect }).catch(() => {});
       say(mobAutoConnect ? "⚡ Otomatik PC bağlantısı AÇIK" : "Manuel bağlantı modu seçildi");
     }
 
     function openMobServerPicker() {
-      if (window.M11Android && window.M11Android.openServerSettings) {
-        window.M11Android.openServerSettings();
+      if (window.M11Android && window.M11Android.scanLanForPc) {
+        scanMobPcWifi();
       } else {
-        const cur = location.host;
+        const cur = isOfflineAssetMode ? "" : location.host;
         const ip = prompt("PC'nin yerel IP adresini gir (örn: 192.168.1.35:47110):", cur);
         if (ip && ip.trim() && ip.trim() !== cur) location.href = `http://${ip.trim()}/mobile`;
       }
@@ -4837,6 +4974,9 @@
     buildWheelDrum("wLockMin", 59, "lockMin", 15);
     buildWheelDrum("wLockSec", 59, "lockSec", 0);
     if ($("chkMobAutoConn")) $("chkMobAutoConn").checked = mobAutoConnect;
+    if ($("mobPcIpInp") && window.M11Android && window.M11Android.getSavedHost) {
+      try { $("mobPcIpInp").value = window.M11Android.getSavedHost() || ""; } catch {}
+    }
     const savedMobAcc = localStorage.getItem("m11_mob_custom_accent");
     if (savedMobAcc) applyMobThemeColor(savedMobAcc, false);
     const savedMobBg = localStorage.getItem("m11_mob_custom_bg");

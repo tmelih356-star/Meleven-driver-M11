@@ -65,17 +65,27 @@ class CustomDriversManager:
         notes = str(data.get("notes") or "").strip()[:300]
 
         with self._lock:
-            self._items.insert(0, {
+            entry = {
                 "id": f"drv_{secrets.token_hex(4)}",
                 "name": name,
                 "category": cat,
                 "brand": brand,
                 "driverPath": target,
                 "notes": notes,
+                "settings": {
+                    "dpi": 1600,
+                    "pollingHz": 1000,
+                    "rgbColor": "#00e664",
+                    "rgbBrightness": 80,
+                    "rgbMode": "Statik",
+                    "volume": 100,
+                    "profile": "Oyun",
+                },
                 "addedAt": time.strftime("%d.%m.%Y"),
-            })
+            }
+            self._items.insert(0, entry)
             self._save_unlocked()
-        return {"ok": True, "message": f"🔌 '{name}' manuel driver olarak eklendi!", **self.get_snapshot()}
+        return {"ok": True, "added": dict(entry), "message": f"🔌 '{name}' manuel driver olarak eklendi!", **self.get_snapshot()}
 
     def launch_driver(self, drv_id: str) -> dict[str, Any]:
         with self._lock:
@@ -97,6 +107,23 @@ class CustomDriversManager:
             return {"ok": True, "message": f"▶ '{it['name']}' komutu çalıştırıldı!"}
         except Exception as e:
             return {"ok": False, "error": f"Başlatılamadı: {e}"}
+
+    def update_settings(self, drv_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            it = next((x for x in self._items if x.get("id") == drv_id), None)
+            if not it:
+                return {"ok": False, "error": "Driver kaydı bulunamadı."}
+            st = dict(it.get("settings") or {})
+            for k in ("dpi", "pollingHz", "rgbColor", "rgbBrightness", "rgbMode", "volume", "profile"):
+                if k in patch:
+                    st[k] = patch[k]
+            if "notes" in patch:
+                it["notes"] = str(patch["notes"] or "")[:300]
+            if "driverPath" in patch:
+                it["driverPath"] = str(patch["driverPath"] or "").strip().strip('"')[:300]
+            it["settings"] = st
+            self._save_unlocked()
+        return {"ok": True, "message": f"✓ {it['name']} ayarları kaydedildi!", **self.get_snapshot()}
 
     def delete_driver(self, drv_id: str) -> dict[str, Any]:
         with self._lock:
