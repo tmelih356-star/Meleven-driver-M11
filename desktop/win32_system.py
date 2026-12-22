@@ -190,15 +190,67 @@ DEFAULT_PHONE_MODULES: dict[str, bool] = {
     "lockTimer": True,
 }
 
-DEFAULT_PHONE_TABS_ORDER: list[str] = ["system", "devices", "monster", "apps", "series", "mail"]
+DEFAULT_PHONE_TABS_ORDER: list[str] = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"]
 DEFAULT_PHONE_TABS_ENABLED: dict[str, bool] = {
+    "phone": True,
     "system": True,
+    "games": True,
     "devices": True,
     "monster": True,
     "apps": True,
     "series": True,
     "mail": True,
+    "connect": True,
 }
+
+
+DEFAULT_PC_NAV_ORDER: list[str] = [
+    "devices", "system", "monster", "usage", "series", "study", "deals", "notes", "tools", "creator"
+]
+DEFAULT_PC_NAV_ENABLED: dict[str, bool] = {k: True for k in DEFAULT_PC_NAV_ORDER}
+
+_CACHED_HOST_PROFILE: dict[str, Any] | None = None
+
+
+def detect_host_profile() -> dict[str, Any]:
+    """Auto-detect PC manufacturer, model, CPU, and Monster/Generic capability (#12)."""
+    global _CACHED_HOST_PROFILE
+    if _CACHED_HOST_PROFILE is not None:
+        return dict(_CACHED_HOST_PROFILE)
+    mfg, prod, cpu = "", "", ""
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as k:
+            try:
+                mfg = str(winreg.QueryValueEx(k, "SystemManufacturer")[0]).strip()
+            except Exception:
+                pass
+            try:
+                prod = str(winreg.QueryValueEx(k, "SystemProductName")[0]).strip()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            cpu = str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+    except Exception:
+        pass
+
+    low = f"{mfg} {prod}".lower()
+    is_monster = any(w in low for w in ("monster", "abra", "tulpar", "semruk", "huma", "tongfang", "uniwill"))
+    if prod and prod.lower() not in ("system product name", "to be filled by o.e.m.", "default string"):
+        title = prod if (mfg and mfg.lower() in prod.lower()) else f"{mfg} {prod}".strip()
+    else:
+        title = mfg or "Windows PC"
+    _CACHED_HOST_PROFILE = {
+        "manufacturer": mfg or "Windows",
+        "model": prod or "PC",
+        "cpuName": cpu or "CPU",
+        "isMonster": is_monster,
+        "displayTitle": title[:48],
+        "perfTabLabel": "Monster" if is_monster else "Performans",
+    }
+    return dict(_CACHED_HOST_PROFILE)
 
 
 def load_app_settings() -> dict[str, Any]:
@@ -206,11 +258,17 @@ def load_app_settings() -> dict[str, Any]:
         "lockPassword": LOCK_TIMER_CANCEL_PASSWORD,
         "browser": "opera",
         "accent": "#00e664",
+        "bgImage": "",
+        "bgOpacity": 78,
+        "bgBlur": 4,
+        "phoneAutoConnect": True,
         "showSpotify": True,
         "autostart": get_windows_autostart(),
         "phoneModules": dict(DEFAULT_PHONE_MODULES),
         "phoneTabsOrder": list(DEFAULT_PHONE_TABS_ORDER),
         "phoneTabsEnabled": dict(DEFAULT_PHONE_TABS_ENABLED),
+        "pcNavOrder": list(DEFAULT_PC_NAV_ORDER),
+        "pcNavEnabled": dict(DEFAULT_PC_NAV_ENABLED),
     }
     try:
         p = _settings_path()
@@ -241,9 +299,26 @@ def load_app_settings() -> dict[str, Any]:
                         if k in saved_tabs:
                             merged_tabs[k] = bool(saved_tabs[k])
                 defaults["phoneTabsEnabled"] = merged_tabs
+                saved_pc_ord = raw.get("pcNavOrder")
+                if isinstance(saved_pc_ord, list):
+                    clean_pc = [t for t in saved_pc_ord if t in DEFAULT_PC_NAV_ORDER]
+                    for t in DEFAULT_PC_NAV_ORDER:
+                        if t not in clean_pc:
+                            clean_pc.append(t)
+                    defaults["pcNavOrder"] = clean_pc
+                else:
+                    defaults["pcNavOrder"] = list(DEFAULT_PC_NAV_ORDER)
+                merged_pc_en = dict(DEFAULT_PC_NAV_ENABLED)
+                saved_pc_en = raw.get("pcNavEnabled")
+                if isinstance(saved_pc_en, dict):
+                    for k in merged_pc_en:
+                        if k in saved_pc_en:
+                            merged_pc_en[k] = bool(saved_pc_en[k])
+                defaults["pcNavEnabled"] = merged_pc_en
     except Exception:
         pass
     defaults["autostart"] = get_windows_autostart()
+    defaults["hostProfile"] = detect_host_profile()
     return defaults
 
 
@@ -253,6 +328,22 @@ def save_app_settings(patch: dict[str, Any]) -> dict[str, Any]:
         cur["browser"] = patch["browser"]
     if "accent" in patch and str(patch["accent"]).startswith("#"):
         cur["accent"] = str(patch["accent"])
+    if "bgImage" in patch and isinstance(patch["bgImage"], str):
+        bg = patch["bgImage"]
+        if bg == "" or (bg.startswith("data:image/") and len(bg) <= 650_000):
+            cur["bgImage"] = bg
+    if "bgOpacity" in patch:
+        try:
+            cur["bgOpacity"] = max(20, min(96, int(patch["bgOpacity"])))
+        except Exception:
+            pass
+    if "bgBlur" in patch:
+        try:
+            cur["bgBlur"] = max(0, min(20, int(patch["bgBlur"])))
+        except Exception:
+            pass
+    if "phoneAutoConnect" in patch:
+        cur["phoneAutoConnect"] = bool(patch["phoneAutoConnect"])
     if "showSpotify" in patch:
         cur["showSpotify"] = bool(patch["showSpotify"])
     if "phoneModules" in patch and isinstance(patch["phoneModules"], dict):
@@ -273,6 +364,18 @@ def save_app_settings(patch: dict[str, Any]) -> dict[str, Any]:
             if k in patch["phoneTabsEnabled"]:
                 tabs[k] = bool(patch["phoneTabsEnabled"][k])
         cur["phoneTabsEnabled"] = tabs
+    if "pcNavOrder" in patch and isinstance(patch["pcNavOrder"], list):
+        clean_pc = [t for t in patch["pcNavOrder"] if t in DEFAULT_PC_NAV_ORDER]
+        for t in DEFAULT_PC_NAV_ORDER:
+            if t not in clean_pc:
+                clean_pc.append(t)
+        cur["pcNavOrder"] = clean_pc
+    if "pcNavEnabled" in patch and isinstance(patch["pcNavEnabled"], dict):
+        pen = dict(cur.get("pcNavEnabled") or DEFAULT_PC_NAV_ENABLED)
+        for k in DEFAULT_PC_NAV_ENABLED:
+            if k in patch["pcNavEnabled"]:
+                pen[k] = bool(patch["pcNavEnabled"][k])
+        cur["pcNavEnabled"] = pen
     if "autostart" in patch:
         set_windows_autostart(bool(patch["autostart"]))
         cur["autostart"] = get_windows_autostart()
@@ -325,7 +428,7 @@ def set_windows_autostart(enabled: bool) -> bool:
         return False
 
 
-def create_desktop_shortcut(admin_mode: bool = True) -> dict[str, Any]:
+def create_desktop_shortcut(admin_mode: bool = False) -> dict[str, Any]:
     """Create a real Desktop shortcut (Meleven driver (M11).lnk) pointing to the live silent launcher."""
     target_vbs = str((Path(__file__).parent.parent / ("MelevenDriver-Admin.vbs" if admin_mode else "MelevenDriver.vbs")).resolve())
     icon_ico = Path(__file__).parent.parent / "meleven.ico"
@@ -357,16 +460,19 @@ class LockTimerManager:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._active = False
+        self._action = "lock"  # "lock" | "shutdown"
         self._total_sec = 0
         self._end_ts = 0.0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="M11LockTimer", daemon=True)
         self._thread.start()
 
-    def start(self, seconds: int) -> dict[str, Any]:
+    def start(self, seconds: int, action: str = "lock") -> dict[str, Any]:
         sec = max(5, min(86400, int(seconds)))
+        act = "shutdown" if str(action or "lock").lower() == "shutdown" else "lock"
         with self._lock:
             self._active = True
+            self._action = act
             self._total_sec = sec
             self._end_ts = time.monotonic() + sec
         return self.get_status()
@@ -375,8 +481,9 @@ class LockTimerManager:
         with self._lock:
             if not self._active:
                 return {"ok": True, "message": "Aktif zamanlayıcı yok.", **self._status_unlocked()}
+            was_shutdown = self._action == "shutdown"
             expected = load_app_settings().get("lockPassword") or LOCK_TIMER_CANCEL_PASSWORD
-            if not bypass_verified and password.strip() != expected:
+            if not was_shutdown and not bypass_verified and password.strip() != expected:
                 return {
                     "ok": False,
                     "error": "Hatalı şifre! Zamanlayıcı çalışmaya devam ediyor.",
@@ -385,17 +492,28 @@ class LockTimerManager:
             self._active = False
             self._total_sec = 0
             self._end_ts = 0.0
-            return {"ok": True, "message": "Şifre doğrulandı — zamanlayıcı iptal edildi.", **self._status_unlocked()}
+            msg = "PC kapatma zamanlayıcısı iptal edildi." if was_shutdown else "Şifre doğrulandı — ekran kilidi zamanlayıcısı iptal edildi."
+            return {"ok": True, "message": msg, **self._status_unlocked()}
 
     def _status_unlocked(self) -> dict[str, Any]:
+        act_lbl = "PC Kapatma" if self._action == "shutdown" else "Ekran Kilidi"
         if not self._active:
-            return {"active": False, "remainingSeconds": 0, "totalSeconds": 0, "formatted": "00:00"}
+            return {
+                "active": False,
+                "action": self._action,
+                "actionLabel": act_lbl,
+                "remainingSeconds": 0,
+                "totalSeconds": 0,
+                "formatted": "00:00",
+            }
         rem = max(0, int(round(self._end_ts - time.monotonic())))
         hrs, r = divmod(rem, 3600)
         mins, secs = divmod(r, 60)
         fmt = f"{hrs:02d}:{mins:02d}:{secs:02d}" if hrs > 0 else f"{mins:02d}:{secs:02d}"
         return {
             "active": True,
+            "action": self._action,
+            "actionLabel": act_lbl,
             "remainingSeconds": rem,
             "totalSeconds": self._total_sec,
             "formatted": fmt,
@@ -407,14 +525,19 @@ class LockTimerManager:
 
     def _loop(self) -> None:
         while not self._stop.is_set():
-            trigger = False
+            trigger_action = ""
             with self._lock:
                 if self._active and time.monotonic() >= self._end_ts:
                     self._active = False
                     self._total_sec = 0
                     self._end_ts = 0.0
-                    trigger = True
-            if trigger:
+                    trigger_action = self._action
+            if trigger_action == "shutdown":
+                try:
+                    subprocess.Popen(["shutdown", "/s", "/t", "0", "/f"], creationflags=NO_WINDOW)
+                except Exception:
+                    pass
+            elif trigger_action == "lock":
                 try:
                     user32.LockWorkStation()
                 except Exception:
@@ -949,6 +1072,47 @@ def run_quick_action(action: str, mode: str = "settings") -> dict[str, Any]:
             os.startfile(target)  # type: ignore[attr-defined]
             return {"ok": True, "message": "İşlem başlatıldı."}
         return {"ok": False, "message": "Bilinmeyen işlem."}
+    except Exception as exc:
+        return {"ok": False, "message": str(exc)}
+
+
+def run_power_action(action: str, delay_sec: int = 3) -> dict[str, Any]:
+    """Execute Windows power commands (shutdown, restart, sleep, lock, abort) cleanly."""
+    act = (action or "").strip().lower()
+    sec = max(0, min(86400, int(delay_sec or 0)))
+    try:
+        if act == "shutdown":
+            t = max(2, sec) if sec <= 5 else sec
+            subprocess.Popen(["shutdown", "/s", "/t", str(t)], creationflags=NO_WINDOW)
+            msg = f"PC {t} saniye içinde kapatılıyor..." if t < 60 else f"PC {t // 60} dakika sonra kapanacak şekilde ayarlandı!"
+            return {"ok": True, "action": act, "delaySec": t, "message": msg}
+
+        if act == "restart":
+            t = max(2, sec) if sec <= 5 else sec
+            subprocess.Popen(["shutdown", "/r", "/t", str(t)], creationflags=NO_WINDOW)
+            return {"ok": True, "action": act, "delaySec": t, "message": f"PC {t} saniye içinde yeniden başlatılıyor..."}
+
+        if act == "sleep":
+            def _do_sleep() -> None:
+                time.sleep(0.9)
+                try:
+                    ctypes.windll.powrprof.SetSuspendState(False, False, False)
+                except Exception:
+                    subprocess.Popen(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"], creationflags=NO_WINDOW)
+            threading.Thread(target=_do_sleep, daemon=True).start()
+            return {"ok": True, "action": act, "message": "PC uyku moduna alınıyor..."}
+
+        if act == "lock":
+            ctypes.windll.user32.LockWorkStation()
+            return {"ok": True, "action": act, "message": "PC ekranı kilitlendi."}
+
+        if act == "abort":
+            r = subprocess.run(["shutdown", "/a"], capture_output=True, creationflags=NO_WINDOW)
+            if r.returncode == 0:
+                return {"ok": True, "action": act, "message": "Zamanlanmış PC kapatma iptal edildi ✓"}
+            return {"ok": True, "action": act, "message": "Aktif bir kapatma sayacı bulunamadı."}
+
+        return {"ok": False, "message": "Bilinmeyen güç komutu."}
     except Exception as exc:
         return {"ok": False, "message": str(exc)}
 

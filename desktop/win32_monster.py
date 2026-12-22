@@ -409,37 +409,50 @@ def _powercfg_set(subgroup: str, setting: str, ac_val: int, dc_val: int | None =
         pass
 
 
+def _sync_monster_main_option(op_mode: int, fan_boost: int) -> None:
+    """Keep Monster Control Center's MainOption.json in sync if writable."""
+    try:
+        if MONSTER_MAIN_OPT.exists():
+            raw = json.loads(MONSTER_MAIN_OPT.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(raw, dict):
+                raw["OperatingMode"] = int(op_mode)
+                raw["FanBoostEnable"] = int(fan_boost)
+                MONSTER_MAIN_OPT.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def apply_fan_mode(mode: str) -> dict[str, Any]:
-    """Apply Fan / Cooling Mode ('quiet' | 'auto' | 'gaming' | 'turbo'):
-    - Updates Windows Active/Passive Cooling Policy (SYSCOOLPOL) + CPU Boost & Thermal policy
-    - When running as Admin, writes verified Monster Abra A5 V20.4 EC 0x0751 (bit4/bit6/bit7) directly!
+    """Apply Fan & Power-Button LED Mode ('office' | 'gaming' | 'turbo'):
+    - Updates Windows Active/Passive Cooling Policy (SYSCOOLPOL) + CPU Boost & Power Plan
+    - When running as Admin, writes TongFang/Uniwill EC registers in ONE atomic batch:
+        * 0x0751: Fan curve / Fan Boost (Ofis=clear, Oyun=bit4, Turbo=bit6+bit7)
+        * 0x0752 & 0x0741: Operating Mode & Power-Button Mode LED (0=Ofis, 1=Oyun, 2=Turbo)
     """
     global _current_fan_mode, _current_cpu_max_pct
-    mode = mode.lower()
+    mode = (mode or "office").lower()
+    if mode in ("quiet", "auto", "silent"):
+        mode = "office"
     _current_fan_mode = mode
     ec_applied = False
     is_adm = is_running_as_admin()
 
-    if mode == "quiet":
+    if mode == "office":
         _powercfg_set("SUB_PROCESSOR", "SYSCOOLPOL", 0, 0)
         _powercfg_set("SUB_PROCESSOR", "PROCTHROTTLEMAX", 85, 75)
         _current_cpu_max_pct = 85
+        apply_monster_power_preset("office")
         if is_adm:
             cur = _read_ec_byte(0x0751)
-            if cur is not None:
-                # Clear FanBoost (bit6/7) & HighFan (bit4)
-                ec_applied = _write_ec_byte(0x0751, cur & 0x2F)
-        msg = "Sessiz Fan Modu uygulandı (Edilgen soğutma · %85 CPU)."
-
-    elif mode == "auto":
-        _powercfg_set("SUB_PROCESSOR", "SYSCOOLPOL", 1, 0)
-        _powercfg_set("SUB_PROCESSOR", "PROCTHROTTLEMAX", 100, 90)
-        _current_cpu_max_pct = 100
-        if is_adm:
-            cur = _read_ec_byte(0x0751)
-            if cur is not None:
-                ec_applied = _write_ec_byte(0x0751, cur & 0x2F)
-        msg = "Otomatik Fan Modu aktif (Dengeli soğutma)."
+            base_51 = (cur & 0x2C) if cur is not None else 0x00
+            # Mode 0 = Ofis: FanBoost off, Mode LED = 0 (Ofis)
+            ec_applied = _write_ec_batch([
+                (0x0752, 0x00),
+                (0x0741, 0x00),
+                (0x0751, base_51),
+            ])
+            _sync_monster_main_option(0, 0)
+        msg = "🌿 Ofis Modu aktif! (Sessiz fan + Güç LED: Ofis)" if ec_applied else "🌿 Ofis Güç Profili uygulandı (Fiziksel fan & güç tuşu LED'i için 'Yönetici Yetkisi' aç)."
 
     elif mode == "gaming":
         _powercfg_set("SUB_PROCESSOR", "SYSCOOLPOL", 1, 1)
@@ -448,10 +461,15 @@ def apply_fan_mode(mode: str) -> dict[str, Any]:
         apply_monster_power_preset("gaming")
         if is_adm:
             cur = _read_ec_byte(0x0751)
-            if cur is not None:
-                # Set bit4 (Gaming/High fan), clear max boost bit6/7
-                ec_applied = _write_ec_byte(0x0751, (cur & 0x3F) | 0x10)
-        msg = "Oyun Fan Modu aktif!" if ec_applied else "Oyun Güç & Aktif Soğutma uygulandı (Donanım fan devri için Yönetici UAC aç)."
+            base_51 = (cur & 0x2C) if cur is not None else 0x00
+            # Mode 1 = Oyun: High Fan (bit4) + Mode LED = 1 (Oyun)
+            ec_applied = _write_ec_batch([
+                (0x0752, 0x01),
+                (0x0741, 0x01),
+                (0x0751, base_51 | 0x11),
+            ])
+            _sync_monster_main_option(1, 0)
+        msg = "🎮 Oyun Modu aktif! (Yüksek fan + Güç LED: Oyun)" if ec_applied else "🎮 Oyun Güç Profili uygulandı (Fiziksel fan & güç tuşu LED'i için 'Yönetici Yetkisi' aç)."
 
     elif mode == "turbo":
         _powercfg_set("SUB_PROCESSOR", "SYSCOOLPOL", 1, 1)
@@ -460,12 +478,17 @@ def apply_fan_mode(mode: str) -> dict[str, Any]:
         apply_monster_power_preset("turbo")
         if is_adm:
             cur = _read_ec_byte(0x0751)
-            if cur is not None:
-                # Verified Monster Abra A5 V20.4 EC 0x0751: enable bit6 + bit7 (Turbo Fan Boost 100%)
-                ec_applied = _write_ec_byte(0x0751, (cur & 0x2F) | 0xC0)
-            msg = "TURBO FAN (%100 MAKS. DEVİR) DONANIMDA AÇILDI!" if ec_applied else "Turbo Performans aktif (EC yazılamadı)."
+            base_51 = (cur & 0x2C) if cur is not None else 0x00
+            # Mode 2 = Turbo: Max Fan Boost (bit6+bit7=0xC0) + Mode LED = 2 (Turbo)
+            ec_applied = _write_ec_batch([
+                (0x0752, 0x02),
+                (0x0741, 0x02),
+                (0x0751, base_51 | 0xC2),
+            ])
+            _sync_monster_main_option(2, 1)
+            msg = "🚀 TURBO MOD & MAKS. FAN AKTİF! (Güç LED: Turbo)" if ec_applied else "Turbo Performans aktif (EC yazılamadı)."
         else:
-            msg = "Turbo Güç aktif! Fiziksel fanları %100 açmak için 'Fan Yetkisini Aç (Yönetici)' butonuna bas."
+            msg = "🚀 Turbo Güç aktif! Fiziksel fan + güç tuşu ışığı için 'Yönetici Yetkisi' butonuna bas."
     else:
         msg = "Fan modu güncellendi."
 

@@ -341,12 +341,25 @@ def _discover_lcu_from_process() -> tuple[int, str] | None:
     return None
 
 
-def _lcu_request(port: int, token: str, method: str, endpoint: str, timeout: float = 1.5) -> tuple[int, Any]:
+def _lcu_request(
+    port: int,
+    token: str,
+    method: str,
+    endpoint: str,
+    payload: Any = None,
+    timeout: float = 1.5,
+) -> tuple[int, Any]:
     url = f"https://127.0.0.1:{port}{endpoint}"
     auth = base64.b64encode(f"riot:{token}".encode("utf-8")).decode("ascii")
+    if payload is not None:
+        raw_data: bytes | None = json.dumps(payload).encode("utf-8")
+    elif method in ("POST", "PUT", "PATCH"):
+        raw_data = b""
+    else:
+        raw_data = None
     req = urllib.request.Request(
         url,
-        data=b"" if method == "POST" else None,
+        data=raw_data,
         method=method,
         headers={
             "Authorization": f"Basic {auth}",
@@ -363,9 +376,60 @@ def _lcu_request(port: int, token: str, method: str, endpoint: str, timeout: flo
                 parsed = body
             return (resp.status, parsed)
     except urllib.error.HTTPError as e:
-        return (e.code, None)
+        try:
+            err_body = e.read().decode("utf-8", errors="ignore").strip()
+            parsed_err = json.loads(err_body) if err_body else None
+        except Exception:
+            parsed_err = None
+        return (e.code, parsed_err)
     except Exception:
         return (0, None)
+
+
+def _lcu_request_bytes(port: int, token: str, endpoint: str, timeout: float = 2.0) -> tuple[int, bytes]:
+    url = f"https://127.0.0.1:{port}{endpoint}"
+    auth = base64.b64encode(f"riot:{token}".encode("utf-8")).decode("ascii")
+    req = urllib.request.Request(
+        url,
+        method="GET",
+        headers={"Authorization": f"Basic {auth}"},
+    )
+    try:
+        with urllib.request.urlopen(req, context=_SSL_CTX, timeout=timeout) as resp:
+            return (resp.status, resp.read())
+    except Exception:
+        return (0, b"")
+
+
+_POSITION_LABELS_TR = {
+    "top": "🛡️ Üst",
+    "jungle": "🌲 Orman",
+    "middle": "🔮 Orta",
+    "bottom": "🏹 Alt (ADC)",
+    "utility": "💚 Destek",
+}
+
+_SUMMONER_SPELLS = [
+    {"id": 4, "name": "Sıçra", "icon": "⚡"},
+    {"id": 14, "name": "Tutuştur", "icon": "🔥"},
+    {"id": 12, "name": "Işınlan", "icon": "🌀"},
+    {"id": 11, "name": "Çarp", "icon": "❄️"},
+    {"id": 7, "name": "Şifa", "icon": "💚"},
+    {"id": 21, "name": "Bariyer", "icon": "🛡️"},
+    {"id": 6, "name": "Hayalet", "icon": "💨"},
+    {"id": 3, "name": "Bitkinlik", "icon": "✨"},
+    {"id": 1, "name": "Arındır", "icon": "💧"},
+    {"id": 32, "name": "Kartopu", "icon": "⛄"},
+]
+
+_TR_NORM_TABLE = str.maketrans({
+    "ç": "c", "Ç": "c", "ğ": "g", "Ğ": "g", "ı": "i", "İ": "i",
+    "ö": "o", "Ö": "o", "ş": "s", "Ş": "s", "ü": "u", "Ü": "u",
+})
+
+
+def _norm_champ_search(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (text or "").translate(_TR_NORM_TABLE).lower())
 
 
 class GameAutoAcceptService:
@@ -375,6 +439,7 @@ class GameAutoAcceptService:
         self._enabled: bool = False
         self._lol_enabled: bool = True
         self._cs2_enabled: bool = True
+        self._aram_auto_snipe: bool = False
         self._delay_sec: float = 1.0
 
         # LoL state
@@ -384,6 +449,7 @@ class GameAutoAcceptService:
         self._lol_accepted: int = 0
         self._last_proc_probe: float = 0.0
         self._last_lol_accept_ts: float = 0.0
+        self._last_aram_snipe_ts: float = 0.0
 
         # CS2 state
         self._cs2_active: bool = False
@@ -395,6 +461,18 @@ class GameAutoAcceptService:
         self._last_accepted_at: str = ""
         self._last_accepted_game: str = ""
         self._on_accepted: Callable[[str, str], None] | None = None
+
+        # LoL Champion Select catalog, favorites & caches
+        self._fav_champs_path = self._path.parent / "lol_champ_favs.json"
+        self._champ_favs: list[int] = self._load_champ_favs()
+        self._champ_map: dict[int, dict[str, Any]] = {}
+        self._champ_list: list[dict[str, Any]] = []
+        self._champ_source: str = ""
+        self._ddragon_ver: str = ""
+        self._icon_cache: dict[int, bytes] = {}
+        self._pickable_cache: tuple[float, list[int]] = (0.0, [])
+        self._bannable_cache: tuple[float, list[int]] = (0.0, [])
+
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="M11GameAutoAccept", daemon=True)
         self._load_cfg()
@@ -410,6 +488,7 @@ class GameAutoAcceptService:
             self._enabled = bool(d.get("enabled", False))
             self._lol_enabled = bool(d.get("lolEnabled", True))
             self._cs2_enabled = bool(d.get("cs2Enabled", True))
+            self._aram_auto_snipe = bool(d.get("aramAutoSnipe", False))
             self._delay_sec = max(0.0, min(5.0, float(d.get("delaySec", 1.0))))
         except Exception:
             pass
@@ -421,6 +500,7 @@ class GameAutoAcceptService:
                     "enabled": self._enabled,
                     "lolEnabled": self._lol_enabled,
                     "cs2Enabled": self._cs2_enabled,
+                    "aramAutoSnipe": self._aram_auto_snipe,
                     "delaySec": self._delay_sec,
                 },
                 indent=2,
@@ -444,6 +524,7 @@ class GameAutoAcceptService:
         delay_sec: float | None = None,
         lol_enabled: bool | None = None,
         cs2_enabled: bool | None = None,
+        aram_auto_snipe: bool | None = None,
     ) -> dict[str, Any]:
         with self._lock:
             if enabled is not None:
@@ -452,6 +533,8 @@ class GameAutoAcceptService:
                 self._lol_enabled = bool(lol_enabled)
             if cs2_enabled is not None:
                 self._cs2_enabled = bool(cs2_enabled)
+            if aram_auto_snipe is not None:
+                self._aram_auto_snipe = bool(aram_auto_snipe)
             if delay_sec is not None:
                 self._delay_sec = max(0.0, min(5.0, round(float(delay_sec), 1)))
         self._save_cfg()
@@ -472,12 +555,14 @@ class GameAutoAcceptService:
                 "enabled": self._enabled,
                 "lolEnabled": self._lol_enabled,
                 "cs2Enabled": self._cs2_enabled,
+                "aramAutoSnipe": self._aram_auto_snipe,
                 "delaySec": self._delay_sec,
                 "clientRunning": any_running,
                 "lolRunning": self._lol_running,
                 "cs2Active": self._cs2_active,
                 "phase": lol_phase,
                 "phaseLabel": combined_label,
+                "inChampSelect": self._lol_running and lol_phase == "ChampSelect",
                 "acceptedCount": total_acc,
                 "lolAccepted": self._lol_accepted,
                 "cs2Accepted": self._cs2_accepted,
@@ -548,7 +633,665 @@ class GameAutoAcceptService:
                                 self._lol_accepted += 1
                                 self._last_accepted_at = now_s
                                 self._last_accepted_game = "LoL"
-        return phase in ("Matchmaking", "ReadyCheck")
+
+        # Optional ARAM Auto-Snipe: if a ★ Favorite champion lands on the ARAM bench, grab it automatically!
+        with self._lock:
+            snipe_on = self._aram_auto_snipe
+            fav_ids = list(self._champ_favs)
+        if phase == "ChampSelect" and snipe_on and fav_ids and (time.monotonic() - self._last_aram_snipe_ts) > 2.5:
+            sc_s, sess = _lcu_request(port, token, "GET", "/lol-champ-select/v1/session", timeout=1.0)
+            if sc_s == 200 and isinstance(sess, dict) and sess.get("benchEnabled"):
+                local_cell = int(sess.get("localPlayerCellId", -1))
+                my_cid = 0
+                for m in (sess.get("myTeam") or []):
+                    if isinstance(m, dict) and int(m.get("cellId", -1)) == local_cell:
+                        my_cid = int(m.get("championId") or 0)
+                        break
+                # Only snipe if we don't already hold a higher-priority favorite
+                my_rank = fav_ids.index(my_cid) if my_cid in fav_ids else 999999
+                bench_ids = []
+                for b in (sess.get("benchChampions") or []):
+                    try:
+                        bcid = int(b.get("championId") if isinstance(b, dict) else b)
+                        if bcid > 0:
+                            bench_ids.append(bcid)
+                    except Exception:
+                        pass
+                best_target = 0
+                best_rank = my_rank
+                for bcid in bench_ids:
+                    if bcid in fav_ids:
+                        rk = fav_ids.index(bcid)
+                        if rk < best_rank:
+                            best_rank = rk
+                            best_target = bcid
+                if best_target > 0:
+                    sw_code, _ = _lcu_request(port, token, "POST", f"/lol-champ-select/v1/session/bench/swap/{best_target}", timeout=1.2)
+                    if 200 <= sw_code < 300:
+                        self._last_aram_snipe_ts = time.monotonic()
+
+        return phase in ("Matchmaking", "ReadyCheck", "ChampSelect")
+
+    # ==================== LOL CHAMPION SELECT REMOTE ====================
+    def _load_champ_favs(self) -> list[int]:
+        try:
+            if self._fav_champs_path.is_file():
+                raw = json.loads(self._fav_champs_path.read_text(encoding="utf-8"))
+                if isinstance(raw, list):
+                    return [int(x) for x in raw if str(x).isdigit() and int(x) > 0]
+        except Exception:
+            pass
+        return []
+
+    def _save_champ_favs(self) -> None:
+        with self._lock:
+            payload = json.dumps(self._champ_favs, indent=2)
+        try:
+            self._fav_champs_path.write_text(payload, encoding="utf-8")
+        except Exception:
+            pass
+
+    def _get_live_creds(self) -> tuple[int, str] | None:
+        with self._lock:
+            creds = self._lol_creds
+        if creds:
+            return creds
+        creds = self._resolve_lol_creds()
+        if creds:
+            with self._lock:
+                self._lol_creds = creds
+        return creds
+
+    def _ensure_champions_loaded(self, force_lcu: bool = False) -> list[dict[str, Any]]:
+        with self._lock:
+            if self._champ_list and (self._champ_source == "lcu" or not force_lcu):
+                return list(self._champ_list)
+
+        # 1) Prefer live LCU local game data (works 100% offline + instant!)
+        creds = self._get_live_creds()
+        if creds:
+            port, token = creds
+            code, data = _lcu_request(port, token, "GET", "/lol-game-data/assets/v1/champion-summary.json", timeout=2.2)
+            if code == 200 and isinstance(data, list) and len(data) > 20:
+                cmap: dict[int, dict[str, Any]] = {}
+                clist: list[dict[str, Any]] = []
+                for item in data:
+                    try:
+                        cid = int(item.get("id", -1))
+                    except Exception:
+                        continue
+                    if cid <= 0:
+                        continue
+                    name = str(item.get("name") or "").strip()
+                    alias = str(item.get("alias") or name).strip()
+                    if not name:
+                        continue
+                    entry = {
+                        "id": cid,
+                        "name": name,
+                        "alias": alias,
+                        "searchKey": _norm_champ_search(f"{name} {alias}"),
+                    }
+                    cmap[cid] = entry
+                    clist.append(entry)
+                if clist:
+                    clist.sort(key=lambda x: x["name"].lower())
+                    with self._lock:
+                        self._champ_map = cmap
+                        self._champ_list = clist
+                        self._champ_source = "lcu"
+                    return list(clist)
+
+        # 2) Fallback: Riot Data Dragon public JSON (so user can browse/star mains even when LoL is closed!)
+        with self._lock:
+            if self._champ_list:
+                return list(self._champ_list)
+        try:
+            ver_req = urllib.request.Request(
+                "https://ddragon.leagueoflegends.com/api/versions.json",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(ver_req, timeout=3.5) as resp:
+                vers = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            dd_ver = str(vers[0]) if isinstance(vers, list) and vers else "15.1.1"
+            c_req = urllib.request.Request(
+                f"https://ddragon.leagueoflegends.com/cdn/{dd_ver}/data/tr_TR/champion.json",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(c_req, timeout=4.5) as resp:
+                cdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            raw_map = cdata.get("data") if isinstance(cdata, dict) else {}
+            if isinstance(raw_map, dict) and raw_map:
+                cmap = {}
+                clist = []
+                for alias, info in raw_map.items():
+                    try:
+                        cid = int(info.get("key", 0))
+                    except Exception:
+                        continue
+                    if cid <= 0:
+                        continue
+                    name = str(info.get("name") or alias).strip()
+                    entry = {
+                        "id": cid,
+                        "name": name,
+                        "alias": str(info.get("id") or alias).strip(),
+                        "searchKey": _norm_champ_search(f"{name} {alias}"),
+                    }
+                    cmap[cid] = entry
+                    clist.append(entry)
+                if clist:
+                    clist.sort(key=lambda x: x["name"].lower())
+                    with self._lock:
+                        self._champ_map = cmap
+                        self._champ_list = clist
+                        self._champ_source = "ddragon"
+                        self._ddragon_ver = dd_ver
+                    return list(clist)
+        except Exception:
+            pass
+        with self._lock:
+            return list(self._champ_list)
+
+    def _champ_name(self, cid: int) -> str:
+        if not cid or cid <= 0:
+            return ""
+        with self._lock:
+            info = self._champ_map.get(cid)
+        if info:
+            return str(info.get("name", ""))
+        return f"#{cid}"
+
+    def get_champions(self) -> dict[str, Any]:
+        clist = self._ensure_champions_loaded()
+        with self._lock:
+            favs = list(self._champ_favs)
+            src = self._champ_source
+        return {
+            "ok": True,
+            "champions": clist,
+            "favoriteIds": favs,
+            "spells": _SUMMONER_SPELLS,
+            "source": src,
+        }
+
+    def get_champion_icon(self, champ_id: int) -> bytes | None:
+        if champ_id <= 0:
+            return None
+        with self._lock:
+            cached = self._icon_cache.get(champ_id)
+        if cached:
+            return cached
+
+        # 1) Try LCU local asset (instant, works offline)
+        creds = self._get_live_creds()
+        if creds:
+            port, token = creds
+            code, blob = _lcu_request_bytes(port, token, f"/lol-game-data/assets/v1/champion-icons/{champ_id}.png", timeout=2.0)
+            if code == 200 and len(blob) > 100:
+                with self._lock:
+                    self._icon_cache[champ_id] = blob
+                return blob
+
+        # 2) Fallback: Data Dragon square icon
+        self._ensure_champions_loaded()
+        with self._lock:
+            info = self._champ_map.get(champ_id)
+            dd_ver = self._ddragon_ver or "15.1.1"
+        alias = str((info or {}).get("alias") or "").strip()
+        if alias:
+            try:
+                req = urllib.request.Request(
+                    f"https://ddragon.leagueoflegends.com/cdn/{dd_ver}/img/champion/{alias}.png",
+                    headers={"User-Agent": "Mozilla/5.0"},
+                )
+                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                    blob = resp.read()
+                if len(blob) > 100:
+                    with self._lock:
+                        self._icon_cache[champ_id] = blob
+                    return blob
+            except Exception:
+                pass
+        return None
+
+    def toggle_favorite_champion(self, champ_id: int) -> dict[str, Any]:
+        cid = int(champ_id or 0)
+        if cid <= 0:
+            return {"ok": False, "error": "Geçersiz şampiyon."}
+        with self._lock:
+            if cid in self._champ_favs:
+                self._champ_favs.remove(cid)
+                added = False
+            else:
+                self._champ_favs.insert(0, cid)
+                added = True
+            favs = list(self._champ_favs)
+        self._save_champ_favs()
+        cname = self._champ_name(cid)
+        return {
+            "ok": True,
+            "favorite": added,
+            "favoriteIds": favs,
+            "message": f"{cname} favorilere {'eklendi ★' if added else 'çıkarıldı'}.",
+        }
+
+    def _parse_champ_select_session(
+        self,
+        session: dict[str, Any],
+        pickable_ids: list[int],
+        bannable_ids: list[int],
+    ) -> dict[str, Any]:
+        local_cell = int(session.get("localPlayerCellId", -1))
+        timer = session.get("timer") if isinstance(session.get("timer"), dict) else {}
+        timer_phase = str(timer.get("phase") or "")
+        time_left_ms = int(timer.get("adjustedTimeLeftInPhase") or timer.get("timeLeftInPhase") or 0)
+        time_left_sec = max(0, int(round(time_left_ms / 1000.0)))
+
+        raw_actions = session.get("actions") if isinstance(session.get("actions"), list) else []
+        flat_actions: list[dict[str, Any]] = []
+        for grp in raw_actions:
+            if isinstance(grp, list):
+                for act in grp:
+                    if isinstance(act, dict):
+                        flat_actions.append(act)
+
+        banned_ids: list[int] = []
+        picked_ids: list[int] = []
+        bans_obj = session.get("bans") if isinstance(session.get("bans"), dict) else {}
+        for bk in ("myTeamBans", "theirTeamBans"):
+            for cid in (bans_obj.get(bk) or []):
+                try:
+                    c = int(cid)
+                    if c > 0 and c not in banned_ids:
+                        banned_ids.append(c)
+                except Exception:
+                    pass
+
+        active_action: dict[str, Any] | None = None
+        upcoming_pick: dict[str, Any] | None = None
+        upcoming_ban: dict[str, Any] | None = None
+        my_pick_completed = False
+        my_locked_cid = 0
+
+        for act in flat_actions:
+            atype = str(act.get("type") or "")
+            actor = int(act.get("actorCellId", -999))
+            cid = int(act.get("championId") or 0)
+            completed = bool(act.get("completed"))
+            in_prog = bool(act.get("isInProgress"))
+
+            if completed and cid > 0:
+                if atype == "ban" and cid not in banned_ids:
+                    banned_ids.append(cid)
+                elif atype == "pick" and cid not in picked_ids:
+                    picked_ids.append(cid)
+
+            if actor == local_cell:
+                if not completed and in_prog and atype in ("pick", "ban"):
+                    active_action = act
+                if atype == "pick":
+                    if completed:
+                        my_pick_completed = True
+                        if cid > 0:
+                            my_locked_cid = cid
+                    elif upcoming_pick is None:
+                        upcoming_pick = act
+                elif atype == "ban" and not completed and upcoming_ban is None:
+                    upcoming_ban = act
+
+        assigned_pos = ""
+        my_spell1 = 4
+        my_spell2 = 14
+        my_hover_cid = 0
+        my_intent_cid = 0
+
+        def _fmt_team(raw_list: Any) -> list[dict[str, Any]]:
+            nonlocal assigned_pos, my_spell1, my_spell2, my_hover_cid, my_intent_cid
+            out: list[dict[str, Any]] = []
+            if not isinstance(raw_list, list):
+                return out
+            for m in raw_list:
+                if not isinstance(m, dict):
+                    continue
+                cell = int(m.get("cellId", -1))
+                cid = int(m.get("championId") or 0)
+                intent = int(m.get("championPickIntent") or 0)
+                pos = str(m.get("assignedPosition") or "").lower()
+                is_local = cell == local_cell
+                if cid > 0 and cid not in picked_ids:
+                    picked_ids.append(cid)
+                if is_local:
+                    assigned_pos = pos
+                    my_spell1 = int(m.get("spell1Id") or 4)
+                    my_spell2 = int(m.get("spell2Id") or 14)
+                    if cid > 0:
+                        my_hover_cid = cid
+                    if intent > 0:
+                        my_intent_cid = intent
+                out.append({
+                    "cellId": cell,
+                    "isLocal": is_local,
+                    "championId": cid,
+                    "championName": self._champ_name(cid),
+                    "intentId": intent,
+                    "intentName": self._champ_name(intent),
+                    "position": pos,
+                    "positionLabel": _POSITION_LABELS_TR.get(pos, ""),
+                    "spell1Id": int(m.get("spell1Id") or 0),
+                    "spell2Id": int(m.get("spell2Id") or 0),
+                })
+            return out
+
+        my_team = _fmt_team(session.get("myTeam"))
+        their_team = _fmt_team(session.get("theirTeam"))
+
+        # Parse Champion Trades (ARAM & Draft teammate swaps!)
+        trades_by_cell: dict[int, dict[str, Any]] = {}
+        incoming_trade: dict[str, Any] | None = None
+        for tr in (session.get("trades") or []):
+            if not isinstance(tr, dict):
+                continue
+            tid = int(tr.get("id", -1))
+            tcell = int(tr.get("cellId", -1))
+            tstate = str(tr.get("state") or "")
+            if tcell >= 0 and tid >= 0:
+                trades_by_cell[tcell] = {"id": tid, "state": tstate}
+        for m in my_team:
+            tr = trades_by_cell.get(m["cellId"])
+            m["tradeId"] = tr["id"] if tr else None
+            m["tradeState"] = tr["state"] if tr else ""
+            if tr and tr["state"] == "RECEIVED":
+                incoming_trade = {
+                    "id": tr["id"],
+                    "cellId": m["cellId"],
+                    "championId": m["championId"],
+                    "championName": m["championName"],
+                }
+
+        if active_action:
+            act_type = str(active_action.get("type") or "pick")
+            act_cid = int(active_action.get("championId") or 0)
+            turn_mode = act_type  # "ban" or "pick"
+            is_my_turn = True
+            turn_label = "🚫 BANLAMA SIRASI SENDE!" if act_type == "ban" else "⚔️ ŞAMPİYON SEÇİM SIRASI SENDE!"
+            cur_cid = act_cid or (my_hover_cid if act_type == "pick" else 0)
+        elif my_pick_completed or timer_phase in ("FINALIZATION", "GAME_STARTING"):
+            turn_mode = "locked"
+            is_my_turn = False
+            turn_label = "✅ Şampiyonun Kilitli · Oyun Başlıyor"
+            cur_cid = my_locked_cid or my_hover_cid
+        elif upcoming_pick is not None:
+            turn_mode = "intent"
+            is_my_turn = False
+            if timer_phase == "PLANNING":
+                turn_label = "👀 Ön Seçim (Takımına Şampiyonunu Göster)"
+            else:
+                turn_label = "⏳ Sıranı Bekliyorsun (Ön Seçim Yapabilirsin)"
+            cur_cid = int(upcoming_pick.get("championId") or 0) or my_intent_cid or my_hover_cid
+        else:
+            turn_mode = "waiting"
+            is_my_turn = False
+            turn_label = "⏳ Seçim Ekranı Devam Ediyor"
+            cur_cid = my_hover_cid or my_intent_cid
+
+        # ARAM bench support
+        bench_enabled = bool(session.get("benchEnabled"))
+        rerolls_rem = int(session.get("rerollsRemaining") or 0)
+        is_aram = bench_enabled or rerolls_rem > 0 or (not flat_actions and my_hover_cid > 0)
+        bench_champs: list[dict[str, Any]] = []
+        if bench_enabled:
+            for b in (session.get("benchChampions") or []):
+                try:
+                    bcid = int(b.get("championId") if isinstance(b, dict) else b)
+                    if bcid > 0:
+                        bench_champs.append({"id": bcid, "name": self._champ_name(bcid)})
+                except Exception:
+                    pass
+
+        if is_aram:
+            turn_mode = "aram"
+            is_my_turn = False
+            turn_label = "❄️ ARAM Şampiyon Değiştirme & Takas"
+
+        with self._lock:
+            favs = list(self._champ_favs)
+            total_champs = len(self._champ_list)
+            aram_snipe = self._aram_auto_snipe
+
+        return {
+            "ok": True,
+            "lolRunning": True,
+            "phase": "ChampSelect",
+            "phaseLabel": "LoL: ARAM Seçimi" if is_aram else "LoL: Şampiyon Seçimi",
+            "inChampSelect": True,
+            "isAram": is_aram,
+            "aramAutoSnipe": aram_snipe,
+            "timerPhase": timer_phase,
+            "timeLeftSec": time_left_sec,
+            "assignedPosition": assigned_pos,
+            "assignedPositionLabel": "❄️ ARAM" if is_aram else _POSITION_LABELS_TR.get(assigned_pos, "⚔️ Esnek"),
+            "isMyTurn": is_my_turn,
+            "turnMode": turn_mode,
+            "turnLabel": turn_label,
+            "myAction": {
+                "id": int(active_action.get("id", -1)),
+                "type": str(active_action.get("type", "")),
+                "championId": int(active_action.get("championId") or 0),
+                "isInProgress": True,
+                "completed": False,
+            } if active_action else None,
+            "canIntent": upcoming_pick is not None and not is_my_turn and not my_pick_completed,
+            "myHoveredChampionId": cur_cid,
+            "myHoveredChampionName": self._champ_name(cur_cid),
+            "mySpell1Id": my_spell1,
+            "mySpell2Id": my_spell2,
+            "myTeam": my_team,
+            "theirTeam": their_team,
+            "incomingTrade": incoming_trade,
+            "bannedIds": banned_ids,
+            "bans": [{"id": c, "name": self._champ_name(c)} for c in banned_ids],
+            "pickedIds": picked_ids,
+            "pickableIds": pickable_ids,
+            "bannableIds": bannable_ids,
+            "benchEnabled": bench_enabled,
+            "benchChampions": bench_champs,
+            "rerollsRemaining": rerolls_rem,
+            "favoriteIds": favs,
+            "championsCount": total_champs,
+        }
+
+    def get_champ_select_state(self) -> dict[str, Any]:
+        creds = self._get_live_creds()
+        with self._lock:
+            favs = list(self._champ_favs)
+            phase = self._lol_phase if self._lol_running else "Offline"
+        if not creds:
+            return {
+                "ok": True,
+                "lolRunning": False,
+                "phase": "Offline",
+                "phaseLabel": "LoL Kapalı",
+                "inChampSelect": False,
+                "favoriteIds": favs,
+            }
+
+        port, token = creds
+        code, session = _lcu_request(port, token, "GET", "/lol-champ-select/v1/session", timeout=1.3)
+        if code != 200 or not isinstance(session, dict):
+            return {
+                "ok": True,
+                "lolRunning": True,
+                "phase": phase,
+                "phaseLabel": _PHASE_LABELS_TR.get(phase, f"LoL: {phase}"),
+                "inChampSelect": False,
+                "favoriteIds": favs,
+            }
+
+        self._ensure_champions_loaded(force_lcu=True)
+        now = time.monotonic()
+        if now - self._pickable_cache[0] > 4.5 or not self._pickable_cache[1]:
+            pc, pdata = _lcu_request(port, token, "GET", "/lol-champ-select/v1/pickable-champion-ids", timeout=1.2)
+            if pc == 200 and isinstance(pdata, list):
+                self._pickable_cache = (now, [int(x) for x in pdata if str(x).isdigit()])
+        if now - self._bannable_cache[0] > 8.0 or not self._bannable_cache[1]:
+            bc, bdata = _lcu_request(port, token, "GET", "/lol-champ-select/v1/bannable-champion-ids", timeout=1.2)
+            if bc == 200 and isinstance(bdata, list):
+                self._bannable_cache = (now, [int(x) for x in bdata if str(x).isdigit()])
+
+        return self._parse_champ_select_session(session, self._pickable_cache[1], self._bannable_cache[1])
+
+    def champ_select_action(self, champion_id: int, mode: str = "hover") -> dict[str, Any]:
+        cid = int(champion_id or 0)
+        if cid <= 0:
+            return {"ok": False, "error": "Önce bir şampiyon seç."}
+        creds = self._get_live_creds()
+        if not creds:
+            return {"ok": False, "error": "LoL istemcisi açık değil."}
+
+        port, token = creds
+        code, session = _lcu_request(port, token, "GET", "/lol-champ-select/v1/session", timeout=1.3)
+        if code != 200 or not isinstance(session, dict):
+            return {"ok": False, "error": "Şu an şampiyon seçim ekranında değilsin."}
+
+        local_cell = int(session.get("localPlayerCellId", -1))
+        raw_actions = session.get("actions") if isinstance(session.get("actions"), list) else []
+        active_act: dict[str, Any] | None = None
+        upcoming_pick: dict[str, Any] | None = None
+
+        for grp in raw_actions:
+            if not isinstance(grp, list):
+                continue
+            for act in grp:
+                if not isinstance(act, dict):
+                    continue
+                if int(act.get("actorCellId", -999)) != local_cell:
+                    continue
+                if bool(act.get("completed")):
+                    continue
+                atype = str(act.get("type") or "")
+                if bool(act.get("isInProgress")) and atype in ("pick", "ban"):
+                    active_act = act
+                if atype == "pick" and upcoming_pick is None:
+                    upcoming_pick = act
+
+        cname = self._champ_name(cid)
+        m = (mode or "hover").lower()
+
+        if m == "lock":
+            if not active_act:
+                return {"ok": False, "error": "Şu an kilitleme/banlama sırası sende değil!"}
+            aid = int(active_act.get("id", -1))
+            atype = str(active_act.get("type") or "pick")
+            sc, err = _lcu_request(
+                port,
+                token,
+                "PATCH",
+                f"/lol-champ-select/v1/session/actions/{aid}",
+                payload={"championId": cid, "completed": True},
+                timeout=1.6,
+            )
+            if not (200 <= sc < 300):
+                # Fallback two-step: select champion first, then complete action
+                sc1, _ = _lcu_request(
+                    port,
+                    token,
+                    "PATCH",
+                    f"/lol-champ-select/v1/session/actions/{aid}",
+                    payload={"championId": cid},
+                    timeout=1.4,
+                )
+                sc2, err = _lcu_request(
+                    port,
+                    token,
+                    "POST",
+                    f"/lol-champ-select/v1/session/actions/{aid}/complete",
+                    timeout=1.4,
+                )
+                sc = sc2 if (200 <= sc1 < 300) else sc1
+            if 200 <= sc < 300:
+                verb = "banlandı 🚫" if atype == "ban" else "kilitlendi 🔒"
+                return {"ok": True, "message": f"{cname} {verb}", "state": self.get_champ_select_state()}
+            err_msg = (err.get("message") if isinstance(err, dict) else "") or "Seçilemedi (banlı veya alınmış olabilir)."
+            return {"ok": False, "error": f"{cname}: {err_msg}", "state": self.get_champ_select_state()}
+
+        # Hover or Intent
+        target_act = active_act if (active_act and m != "intent") else upcoming_pick
+        if not target_act:
+            return {"ok": False, "error": "Şu an ön seçim veya hover yapılamıyor."}
+        aid = int(target_act.get("id", -1))
+        sc, err = _lcu_request(
+            port,
+            token,
+            "PATCH",
+            f"/lol-champ-select/v1/session/actions/{aid}",
+            payload={"championId": cid, "completed": False},
+            timeout=1.4,
+        )
+        if 200 <= sc < 300:
+            lbl = "gösterildi 👁️" if active_act else "ön seçim yapıldı 👁️"
+            return {"ok": True, "message": f"{cname} {lbl}", "state": self.get_champ_select_state()}
+        err_msg = (err.get("message") if isinstance(err, dict) else "") or "Seçilemedi."
+        return {"ok": False, "error": f"{cname}: {err_msg}", "state": self.get_champ_select_state()}
+
+    def set_summoner_spells(self, spell1_id: int | None = None, spell2_id: int | None = None) -> dict[str, Any]:
+        creds = self._get_live_creds()
+        if not creds:
+            return {"ok": False, "error": "LoL istemcisi açık değil."}
+        body: dict[str, int] = {}
+        if spell1_id is not None and int(spell1_id) > 0:
+            body["spell1Id"] = int(spell1_id)
+        if spell2_id is not None and int(spell2_id) > 0:
+            body["spell2Id"] = int(spell2_id)
+        if not body:
+            return {"ok": False, "error": "Büyü seçilmedi."}
+        sc, _ = _lcu_request(creds[0], creds[1], "PATCH", "/lol-champ-select/v1/session/my-selection", payload=body, timeout=1.4)
+        if 200 <= sc < 300:
+            return {"ok": True, "message": "Sihirdar büyüleri güncellendi ✨", "state": self.get_champ_select_state()}
+        return {"ok": False, "error": "Büyüler değiştirilemedi (seçim ekranında olmalısın)."}
+
+    def aram_bench_action(self, champion_id: int | None = None, reroll: bool = False) -> dict[str, Any]:
+        creds = self._get_live_creds()
+        if not creds:
+            return {"ok": False, "error": "LoL istemcisi açık değil."}
+        port, token = creds
+        if reroll:
+            sc, _ = _lcu_request(port, token, "POST", "/lol-champ-select/v1/session/reroll", timeout=1.5)
+            if 200 <= sc < 300:
+                return {"ok": True, "message": "🎲 Zar atıldı!", "state": self.get_champ_select_state()}
+            return {"ok": False, "error": "Zar atılamadı."}
+        cid = int(champion_id or 0)
+        if cid <= 0:
+            return {"ok": False, "error": "Geçersiz şampiyon."}
+        sc, _ = _lcu_request(port, token, "POST", f"/lol-champ-select/v1/session/bench/swap/{cid}", timeout=1.5)
+        if 200 <= sc < 300:
+            return {"ok": True, "message": f"🔄 {self._champ_name(cid)} alındı!", "state": self.get_champ_select_state()}
+        return {"ok": False, "error": "Yedekten alınamadı."}
+
+    def trade_action(self, trade_id: int, action: str = "request") -> dict[str, Any]:
+        tid = int(trade_id or -1)
+        act = str(action or "request").lower()
+        if tid < 0 or act not in ("request", "accept", "decline", "cancel"):
+            return {"ok": False, "error": "Geçersiz takas isteği."}
+        creds = self._get_live_creds()
+        if not creds:
+            return {"ok": False, "error": "LoL istemcisi açık değil."}
+        sc, _ = _lcu_request(
+            creds[0],
+            creds[1],
+            "POST",
+            f"/lol-champ-select/v1/session/trades/{tid}/{act}",
+            timeout=1.5,
+        )
+        labels = {
+            "request": "🔄 Takas isteği gönderildi!",
+            "accept": "✅ Takas kabul edildi!",
+            "decline": "✕ Takas reddedildi.",
+            "cancel": "Takas isteği iptal edildi.",
+        }
+        if 200 <= sc < 300:
+            return {"ok": True, "message": labels[act], "state": self.get_champ_select_state()}
+        return {"ok": False, "error": "Takas işlemi uygulanamadı.", "state": self.get_champ_select_state()}
 
     def _tick_cs2(self, enabled: bool, delay_sec: float) -> bool:
         """Returns True if CS2 is in foreground menu (needs snappy polling for ACCEPT banner)."""

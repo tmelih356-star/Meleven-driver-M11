@@ -154,6 +154,14 @@ function updateBrandSubtitle() {
     el.textContent = en
       ? "App Manager · Close Running Windows & Daily Screen Time"
       : "Uygulama Yönetimi · Açık Pencereleri Kapat & Günlük Kullanım Süreleri";
+  } else if (state.activeView === "deals") {
+    el.textContent = en
+      ? "Game Deals · Live Steam & Epic Games Discounts (★ Favorites & 🔥 80%+ Alerts)"
+      : "Oyun İndirimleri · Canlı Steam & Epic Games Fırsatları (★ Favoriler & 🔥 %80+ Bildirimli)";
+  } else if (state.activeView === "study") {
+    el.textContent = en
+      ? "PDF Summary & Study Guide · Key Concepts & Step-by-Step Approach"
+      : "PDF Özet & Ders Rehberi · Kısa Özet, Kavramlar & Sorularda İlerleme Stratejisi";
   } else if (state.activeView === "series") {
     el.textContent = en
       ? "Social Media Hub · Fresh TV Fragmans & Followed YouTube Channels"
@@ -469,7 +477,7 @@ function renderRichHardwareInspector(containerId, d, extraMeta = []) {
 
 // --- VIEW NAVIGATION & SYSTEM / USAGE / SERIES / SETTINGS / PHONE WORKSPACES ---
 const ALL_WORKSPACES = [
-  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
+  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
   "mouseWorkspace", "touchpadWorkspace", "keyboardWorkspace",
   "audioWorkspace", "cameraWorkspace", "otherWorkspace",
 ];
@@ -485,6 +493,11 @@ function clearSidebarNavSelection() {
   $("btnSidebarMonster").classList.remove("selected");
   $("btnSidebarUsage").classList.remove("selected");
   $("btnSidebarSeries").classList.remove("selected");
+  if ($("btnSidebarStudy")) $("btnSidebarStudy").classList.remove("selected");
+  if ($("btnSidebarDeals")) $("btnSidebarDeals").classList.remove("selected");
+  if ($("btnSidebarNotes")) $("btnSidebarNotes").classList.remove("selected");
+  if ($("btnSidebarTools")) $("btnSidebarTools").classList.remove("selected");
+  if ($("btnSidebarCreator")) $("btnSidebarCreator").classList.remove("selected");
   $("btnOpenSystemTray").classList.remove("active");
   if ($("btnOpenSettings")) $("btnOpenSettings").classList.remove("active");
   if ($("btnOpenPhoneModal")) $("btnOpenPhoneModal").classList.remove("active");
@@ -502,6 +515,46 @@ function openMailWorkspace() {
   $("mailWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadMailSnapshot();
+}
+
+function openNotesWorkspace() {
+  stopCameraStream();
+  state.activeView = "notes";
+  clearSidebarNavSelection();
+  if ($("btnSidebarNotes")) $("btnSidebarNotes").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("notesWorkspace").classList.remove("hidden");
+  updateBrandSubtitle();
+  loadPcNotesFromServer();
+}
+
+function openToolsWorkspace() {
+  stopCameraStream();
+  state.activeView = "tools";
+  clearSidebarNavSelection();
+  if ($("btnSidebarTools")) $("btnSidebarTools").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("toolsWorkspace").classList.remove("hidden");
+  updateBrandSubtitle();
+  loadMediaStatus();
+  loadGoodbyeDpiStatus();
+  loadPcPlanner();
+  loadSubscriptionsUI();
+  loadPcTransitCards();
+}
+
+function openCreatorWorkspace() {
+  stopCameraStream();
+  state.activeView = "creator";
+  clearSidebarNavSelection();
+  if ($("btnSidebarCreator")) $("btnSidebarCreator").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("creatorWorkspace").classList.remove("hidden");
+  updateBrandSubtitle();
+  loadCreatorStudio();
 }
 
 function openDevicesWorkspace() {
@@ -695,6 +748,30 @@ function openUsageWorkspace() {
   loadLaunchableApps($("inpAppLaunchSearch")?.value || "");
   loadRunningApps();
   loadUsageSnapshot();
+}
+
+function openDealsWorkspace() {
+  stopCameraStream();
+  state.activeView = "deals";
+  clearSidebarNavSelection();
+  if ($("btnSidebarDeals")) $("btnSidebarDeals").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("dealsWorkspace").classList.remove("hidden");
+  updateBrandSubtitle();
+  loadDealsSnapshot();
+}
+
+function openStudyWorkspace() {
+  stopCameraStream();
+  state.activeView = "study";
+  clearSidebarNavSelection();
+  if ($("btnSidebarStudy")) $("btnSidebarStudy").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("studyWorkspace").classList.remove("hidden");
+  updateBrandSubtitle();
+  loadStudySnapshot();
 }
 
 function openSeriesWorkspace() {
@@ -1014,6 +1091,436 @@ function renderYtChannelsUI(data) {
   vBox.querySelectorAll(".opera-link-btn").forEach((el) => el.addEventListener("click", () => openInOpera(el.dataset.url)));
 }
 
+// --- LIVE STEAM & EPIC GAMES DEALS (FAVORITES ON TOP + 80%+ MEGA ALERTS!) ---
+state.dealsFilter = "all";
+state.dealsQuery = "";
+state.dealsData = null;
+
+function renderDealsUI(data) {
+  if (data) state.dealsData = data;
+  const d = state.dealsData;
+  if (!d) return;
+
+  if ($("dealsLastUpd")) {
+    const rateTxt = d.usdTryRate ? ` · 1$ = ${Number(d.usdTryRate).toFixed(2).replace(".", ",")} ₺` : "";
+    $("dealsLastUpd").textContent = d.refreshing ? "Taranıyor..." : `${d.lastUpdated || "--"}${rateTxt}`;
+  }
+  if ($("dealsCountBadge")) {
+    const hidTxt = d.hiddenOwnedCount ? ` · ✓ ${d.hiddenOwnedCount} sende var (gizli)` : "";
+    $("dealsCountBadge").textContent = `${d.totalCount || 0} İndirim (Steam: ${d.steamCount || 0} · Epic: ${d.epicCount || 0} · 🔥 %80+: ${d.megaCount || 0}${hidTxt})`;
+  }
+  if ($("chkDealsHideOwned")) $("chkDealsHideOwned").checked = d.hideOwned !== false;
+  if ($("btnToggleSteamLibBox")) {
+    $("btnToggleSteamLibBox").textContent = d.steamConnected
+      ? `✓ Steam Bağlı (${d.ownedLibraryCount || 0} Oyun)`
+      : `🎮 Kütüphanem (${d.ownedLibraryCount || 0} Oyun · Steam Bağla)`;
+  }
+  if ($("dealsLibStatusText")) {
+    const det = d.detectedSteamId ? ` · Algılanan SteamID: ${d.detectedSteamId}` : "";
+    $("dealsLibStatusText").textContent = d.steamConnected
+      ? `✓ Steam profilin bağlı (${d.steamProfile}) · Toplam ${d.ownedLibraryCount || 0} sahip olduğun oyun indirimlerden gizleniyor!`
+      : `PC'nde otomatik ${d.ownedLibraryCount || 0} Steam/Epic oyunu algılandı${det}. Tüm kurulu olmayan Steam oyunların için profilini bağlayabilir veya kartlardaki ✓ butonuna basabilirsin.`;
+  }
+  if ($("inpSteamProfileLink") && !document.activeElement?.isSameNode($("inpSteamProfileLink"))) {
+    if (d.steamProfile) $("inpSteamProfileLink").value = d.steamProfile;
+    else if (d.detectedSteamId && !$("inpSteamProfileLink").value) $("inpSteamProfileLink").placeholder = `Boş bırak → Otomatik SteamID (${d.detectedSteamId}) bağlanır, veya profil linkini yaz...`;
+  }
+  if ($("btnDisconnectSteamLib")) $("btnDisconnectSteamLib").classList.toggle("hidden", !d.steamConnected);
+  if ($("dealsManualOwnedRow")) {
+    const mo = d.manualOwned || [];
+    $("dealsManualOwnedRow").innerHTML = mo.length
+      ? `<span class="text-muted" style="font-size:10.5px;">Elle Gizlenenler:</span>` + mo.map((m) => `
+          <div class="yt-ch-chip">
+            <span class="yt-ch-name">✓ ${escapeHtml(m.title)}</span>
+            <button type="button" class="deal-unhide-btn" data-oid="${escapeHtml(m.id)}" data-otitle="${escapeHtml(m.title)}" style="background:none;border:none;color:#ff6b85;font-weight:900;cursor:pointer;padding:0 2px;" title="Tekrar Göster">✕</button>
+          </div>`).join("")
+      : "";
+    $("dealsManualOwnedRow").querySelectorAll(".deal-unhide-btn").forEach((b) => b.addEventListener("click", async () => {
+      renderDealsUI(await apiPost("/api/deals/owned/toggle", { id: b.dataset.oid, title: b.dataset.otitle }));
+      setStatus("Oyun tekrar listede gösteriliyor.");
+    }));
+  }
+
+  // Saved Favorites Strip
+  const favStrip = $("dealsFavStrip");
+  const favs = d.favorites || [];
+  if (favStrip) {
+    if (!favs.length) {
+      favStrip.innerHTML = `<span class="text-muted" style="font-size:11px;">★ Favori oyun eklemek için oyun kartındaki yıldıza bas veya yukarıdan oyun adı aratıp "Steam'de Bul & Favla" de.</span>`;
+    } else {
+      favStrip.innerHTML = favs.map((f) => `
+        <div class="yt-ch-chip fav-chip" title="${escapeHtml(f.title)} (${f.onSaleNow ? "Şu an indirimde!" : "İndirim bekleniyor"})">
+          <span class="yt-ch-ava">★</span>
+          <span class="yt-ch-name">${escapeHtml(f.title)}${f.onSaleNow ? " 🔥" : ""}</span>
+          <button type="button" class="deal-rm-fav" data-fid="${escapeHtml(f.id)}" data-ftitle="${escapeHtml(f.title)}" style="background:none;border:none;color:#ff6b85;font-weight:900;cursor:pointer;padding:0 2px;font-size:11px;" title="Favoriden Çıkar">✕</button>
+        </div>`).join("");
+      favStrip.querySelectorAll(".deal-rm-fav").forEach((b) => b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const res = await apiPost("/api/deals/favorite", { id: b.dataset.fid, title: b.dataset.ftitle });
+        renderDealsUI(res);
+        if (res.message) setStatus(res.message);
+      }));
+    }
+  }
+
+  // Filter pills active state
+  document.querySelectorAll(".deals-flt").forEach((b) => {
+    const on = b.dataset.flt === state.dealsFilter;
+    b.classList.toggle("btn-primary", on);
+    b.classList.toggle("btn-ghost", !on);
+  });
+
+  const grid = $("dealsCardsGrid");
+  if (!grid) return;
+  const q = _normTr(state.dealsQuery || "").trim();
+  let list = (d.deals || []).slice();
+  if (state.dealsFilter === "fav") list = list.filter((x) => x.favorite);
+  else if (state.dealsFilter === "mega") list = list.filter((x) => x.discount >= 80);
+  else if (state.dealsFilter === "free") list = list.filter((x) => x.isFree || x.discount >= 100);
+  else if (state.dealsFilter === "steam") list = list.filter((x) => (x.stores || [x.store]).includes("steam"));
+  else if (state.dealsFilter === "epic") list = list.filter((x) => (x.stores || [x.store]).includes("epic"));
+  if (q) list = list.filter((x) => _normTr(x.title || "").includes(q));
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;padding:24px;">Bu filtrede indirim bulunamadı — başka filtre dene veya yukarıdan <strong>Steam'de Bul &amp; Favla</strong> ile istediğin oyunu favoriye ekle!</div>`;
+    return;
+  }
+
+  const buildDealCardHtml = (g, idx, prefix) => {
+    const offers = (g.offers && g.offers.length) ? g.offers : [g];
+    const isDual = offers.length > 1;
+    const badgeCls = g.isFree ? "free" : (g.discount >= 80 ? "mega" : "");
+    const badgeTxt = g.isFree ? "ÜCRETSİZ" : `-%${g.discount}`;
+    const cardCls = g.favorite ? "fav-deal" : (g.discount >= 80 ? "mega-deal" : "");
+    const storeTagCls = isDual ? "dual" : (g.store === "epic" ? "epic" : "steam");
+    const storeTagTxt = isDual ? "🎮 Steam + ⚡ Epic" : (g.store === "epic" ? "⚡ Epic Games" : "🎮 Steam");
+    const priceSection = isDual
+      ? `<div class="deal-offers-stack">
+          ${offers.map((o, oi) => `
+            <div class="deal-offer-row ${oi === 0 ? "best-offer" : ""}" data-${prefix}-open="${idx}" data-offer-idx="${oi}" title="${escapeHtml(o.storeLabel)} uygulamasında aç">
+              <span class="deal-offer-store">${o.store === "epic" ? "⚡ Epic" : "🎮 Steam"}${oi === 0 ? `<span style="font-size:9px;color:var(--green);"> · En Ucuz</span>` : ""}</span>
+              <span class="deal-offer-prices">
+                <span class="deal-offer-disc">${o.isFree ? "BEDAVA" : `-%${o.discount}`}</span>
+                <span class="deal-new-price" style="font-size:12.5px;">${escapeHtml(o.salePriceText || "")}</span>
+              </span>
+            </div>`).join("")}
+        </div>`
+      : `<div class="deal-price-row">
+          <span class="deal-old-price">${g.normalPrice > 0 ? escapeHtml(g.normalPriceText || "") : ""}</span>
+          <span class="deal-new-price">${escapeHtml(g.salePriceText || "")}</span>
+        </div>`;
+
+    return `
+      <div class="deal-card ${cardCls}" data-${prefix}-card="${idx}">
+        <div class="deal-thumb-wrap" data-${prefix}-open="${idx}" data-offer-idx="0">
+          ${g.thumbnail ? `<img class="deal-thumb" src="${escapeHtml(g.thumbnail)}" alt="${escapeHtml(g.title)}" loading="lazy" />` : ""}
+          <span class="deal-store-tag ${storeTagCls}">${storeTagTxt}</span>
+          <button type="button" class="deal-fav-star ${prefix}-fav-btn ${g.favorite ? "is-fav" : ""}" data-${prefix}-idx="${idx}" title="${g.favorite ? "Favoriden Çıkar" : "Favoriye Ekle (Üstte çıkar + bildirim verir)"}">${g.favorite ? "★" : "☆"}</button>
+          <button type="button" class="deal-fav-star ${prefix}-own-btn" data-${prefix}-idx="${idx}" style="right:40px;font-size:12px;" title="Bende Var — Bu oyunu gizle">✓</button>
+          <span class="deal-disc-badge ${badgeCls}">${badgeTxt}</span>
+        </div>
+        <div class="deal-body" ${isDual ? "" : `data-${prefix}-open="${idx}" data-offer-idx="0"`}>
+          <div class="deal-title" data-${prefix}-open="${idx}" data-offer-idx="0">${g.favorite ? `<span style="color:#facc15;">★ </span>` : ""}${escapeHtml(g.title)}</div>
+          ${priceSection}
+        </div>
+      </div>`;
+  };
+
+  const wireDealCards = (container, arr, prefix) => {
+    container.querySelectorAll(`[data-${prefix}-open]`).forEach((el) => el.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const g = arr[Number(el.dataset[`${prefix}Open`])];
+      if (!g) return;
+      const offers = (g.offers && g.offers.length) ? g.offers : [g];
+      const o = offers[Number(el.dataset.offerIdx || 0)] || offers[0];
+      const res = await apiPost("/api/deals/open", {
+        store: o.store,
+        url: o.url,
+        steamAppId: o.steamAppId || g.steamAppId || "",
+        title: g.title,
+      });
+      if (res?.message) setStatus(res.message);
+    }));
+    container.querySelectorAll(`.${prefix}-fav-btn`).forEach((b) => b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const g = arr[Number(b.dataset[`${prefix}Idx`])]; if (!g) return;
+      const res = await apiPost("/api/deals/favorite", g);
+      renderDealsUI(res);
+      if (res.message) setStatus(res.message);
+    }));
+    container.querySelectorAll(`.${prefix}-own-btn`).forEach((b) => b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const g = arr[Number(b.dataset[`${prefix}Idx`])]; if (!g) return;
+      const res = await apiPost("/api/deals/owned/toggle", g);
+      renderDealsUI(res);
+      if (res.message) setStatus(res.message);
+    }));
+  };
+
+  grid.innerHTML = list.slice(0, 220).map((g, idx) => buildDealCardHtml(g, idx, "dl")).join("");
+  wireDealCards(grid, list, "dl");
+
+  // Render Special & Seasonal Sales Sub-Tab (Yaz / Kış / Bahar / Sonbahar / Epic Mega!)
+  const evPill = $("dealsActiveEvPill");
+  if (evPill) {
+    const ac = Number(d.activeEventCount || 0);
+    evPill.textContent = ac > 0 ? `${ac} Canlı!` : "";
+    evPill.classList.toggle("hidden", ac <= 0);
+  }
+  const evGrid = $("dealsSpecialEventsGrid");
+  if (evGrid) {
+    const evs = d.specialEvents || [];
+    evGrid.innerHTML = evs.map((ev, i) => `
+      <div class="special-ev-card ${ev.active ? "is-live" : ""}" data-sev-idx="${i}">
+        <div class="special-ev-top">
+          <span class="badge-cat">${escapeHtml(ev.storeLabel)} · ${escapeHtml(ev.dateRange || "")}</span>
+          <span class="special-ev-status">${escapeHtml(ev.statusText)}</span>
+        </div>
+        <div class="special-ev-title">${escapeHtml(ev.title)}</div>
+        <div class="special-ev-desc">${escapeHtml(ev.desc)}</div>
+      </div>`).join("");
+    evGrid.querySelectorAll(".special-ev-card").forEach((card) => card.addEventListener("click", async () => {
+      const ev = evs[Number(card.dataset.sevIdx)];
+      if (!ev) return;
+      const res = await apiPost("/api/deals/open", { store: ev.store, url: ev.url, title: ev.title });
+      if (res?.message) setStatus(res.message);
+    }));
+  }
+  const spGrid = $("dealsSpecialCardsGrid");
+  if (spGrid) {
+    const spList = d.specialDeals || [];
+    if (!spList.length) {
+      spGrid.innerHTML = `<div class="text-muted" style="grid-column:1/-1;padding:12px;">Öne çıkan özel fırsat bulunamadı.</div>`;
+    } else {
+      spGrid.innerHTML = spList.slice(0, 90).map((g, idx) => buildDealCardHtml(g, idx, "sp")).join("");
+      wireDealCards(spGrid, spList, "sp");
+    }
+  }
+}
+
+let _dealsRetryTimer = null;
+async function loadDealsSnapshot() {
+  try {
+    const data = await apiGet("/api/deals");
+    renderDealsUI(data);
+    clearTimeout(_dealsRetryTimer);
+    if (data && (data.refreshing || (!data.deals?.length && state.activeView === "deals"))) {
+      _dealsRetryTimer = setTimeout(() => { if (state.activeView === "deals") loadDealsSnapshot(); }, 2500);
+    }
+  } catch {}
+}
+
+// --- PDF SUMMARY & STUDY GUIDE (UP TO 10 PDF VERTICAL REORDER QUEUE + SORT PROMPT!) ---
+let _pendingStudyFiles = []; // [{ name, pdfBase64?, rawText? }]
+let _dragStudyIdx = -1;
+
+function _naturalClientSortKey(name) {
+  const s = String(name || "").toLowerCase();
+  const mCue = s.match(/(?:b[öo]l[üu]m|[üu]nite|hafta|ders|konu|k[ıi]s[ıi]m|chapter|unit|week|part)\s*[-_.:#]?\s*(\d{1,3})/);
+  if (mCue) return [0, Number(mCue[1]), s];
+  const mLead = s.match(/^\s*(\d{1,3})[\s._\-)]/);
+  if (mLead) return [1, Number(mLead[1]), s];
+  const mAny = s.match(/(\d{1,3})/);
+  if (mAny) return [2, Number(mAny[1]), s];
+  return [9, 9999, s];
+}
+
+function autoSortPendingStudyFiles() {
+  _pendingStudyFiles.sort((a, b) => {
+    const ka = _naturalClientSortKey(a.name);
+    const kb = _naturalClientSortKey(b.name);
+    return (ka[0] - kb[0]) || (ka[1] - kb[1]) || ka[2].localeCompare(kb[2], "tr");
+  });
+  renderStudyQueue();
+}
+
+function renderStudyQueue() {
+  const box = $("studyQueuedFiles");
+  const lbl = $("studySelectedFileLabel");
+  const clr = $("btnClearStudyQueue");
+  const autoBtn = $("btnAutoSortStudyQueue");
+  const ttl = $("studyDropTitle");
+  if (lbl) lbl.textContent = `${_pendingStudyFiles.length} / 20 dosya seçili`;
+  if (clr) clr.classList.toggle("hidden", !_pendingStudyFiles.length);
+  if (autoBtn) autoBtn.classList.toggle("hidden", _pendingStudyFiles.length < 2);
+  if ($("studySortPrompt") && _pendingStudyFiles.length < 2) $("studySortPrompt").classList.add("hidden");
+  if (ttl) {
+    ttl.textContent = _pendingStudyFiles.length
+      ? `✓ ${_pendingStudyFiles.length} dosya eklendi (en fazla 20 PDF — daha fazla eklemek için tıkla/sürükle)`
+      : "1–20 adet PDF dosyasını buraya sürükle veya tıkla seç";
+  }
+  if (!box) return;
+  if (!_pendingStudyFiles.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = _pendingStudyFiles.map((f, idx) => `
+    <div class="study-q-row" draggable="true" data-qidx="${idx}">
+      <div class="study-q-left" title="Sürükleyerek veya ▲/▼ ile sırasını değiştir">
+        <span class="study-q-num">${idx + 1}</span>
+        <span class="study-q-name">📄 ${escapeHtml(f.name)}</span>
+      </div>
+      <div class="study-q-acts">
+        <button type="button" class="study-q-btn" data-up-sidx="${idx}" ${idx === 0 ? "disabled" : ""} title="Yukarı Taşı">▲</button>
+        <button type="button" class="study-q-btn" data-dn-sidx="${idx}" ${idx === _pendingStudyFiles.length - 1 ? "disabled" : ""} title="Aşağı Taşı">▼</button>
+        <button type="button" class="study-q-btn del" data-rm-sidx="${idx}" title="Listeden Sil">✕</button>
+      </div>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-up-sidx]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const i = Number(b.dataset.upSidx);
+    if (i > 0) {
+      [_pendingStudyFiles[i - 1], _pendingStudyFiles[i]] = [_pendingStudyFiles[i], _pendingStudyFiles[i - 1]];
+      renderStudyQueue();
+    }
+  }));
+  box.querySelectorAll("[data-dn-sidx]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const i = Number(b.dataset.dnSidx);
+    if (i < _pendingStudyFiles.length - 1) {
+      [_pendingStudyFiles[i], _pendingStudyFiles[i + 1]] = [_pendingStudyFiles[i + 1], _pendingStudyFiles[i]];
+      renderStudyQueue();
+    }
+  }));
+  box.querySelectorAll("[data-rm-sidx]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    _pendingStudyFiles.splice(Number(b.dataset.rmSidx), 1);
+    renderStudyQueue();
+  }));
+  box.querySelectorAll(".study-q-row").forEach((row) => {
+    row.addEventListener("dragstart", () => { _dragStudyIdx = Number(row.dataset.qidx); row.classList.add("dragging"); });
+    row.addEventListener("dragend", () => { row.classList.remove("dragging"); box.querySelectorAll(".drag-target").forEach((x) => x.classList.remove("drag-target")); });
+    row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("drag-target"); });
+    row.addEventListener("dragleave", () => row.classList.remove("drag-target"));
+    row.addEventListener("drop", (e) => {
+      e.preventDefault(); row.classList.remove("drag-target");
+      const toIdx = Number(row.dataset.qidx);
+      if (_dragStudyIdx >= 0 && _dragStudyIdx !== toIdx) {
+        const [moved] = _pendingStudyFiles.splice(_dragStudyIdx, 1);
+        _pendingStudyFiles.splice(toIdx, 0, moved);
+        renderStudyQueue();
+      }
+      _dragStudyIdx = -1;
+    });
+  });
+}
+
+function renderStudyEntry(entry) {
+  const panel = $("studyResultPanel");
+  if (!panel) return;
+  if (!entry) {
+    panel.innerHTML = `<div class="text-muted" style="font-size:12.5px;padding:18px 4px;text-align:center;">Sol taraftan <strong>1–20 adet PDF yükle</strong> veya ders metni yapıştır.<br/>Hepsini birleştirip <strong>kısa özet</strong>, <strong>anahtar kavramlar</strong>, <strong>🎯 sorularda nasıl ilerlemen gerektiği</strong> ve <strong>kendini test kartları</strong> çıkarır!</div>`;
+    return;
+  }
+  const pts = (entry.summaryPoints || []).map((p) => `<div class="study-bullet">${escapeHtml(p)}</div>`).join("");
+  const secCardsHtml = (entry.sectionSummaries && entry.sectionSummaries.length)
+    ? entry.sectionSummaries.map((sec, i) => `
+        <div class="study-sec-card">
+          <div class="study-sec-head">
+            <span class="study-sec-num">Bölüm ${sec.order || (i + 1)}</span>
+            <span>${escapeHtml(sec.heading)}</span>
+          </div>
+          <div class="study-bullets">
+            ${(sec.bullets || []).map((b) => `<div class="study-bullet">${escapeHtml(b)}</div>`).join("")}
+          </div>
+        </div>`).join("")
+    : `<div class="study-bullets">${pts}</div>`;
+  const terms = (entry.keyTerms || []).map((t) => `<span class="study-term-pill">${escapeHtml(t)}</span>`).join("");
+  const srcList = (entry.sourceFiles && entry.sourceFiles.length > 1)
+    ? `<div class="control-desc" style="margin-top:4px;">Bölüm Sırası (${entry.sourceFiles.length} PDF): ${entry.sourceFiles.map((n, i) => `${i + 1}. ${escapeHtml(n)}`).join(" → ")}</div>`
+    : "";
+  const mergedDlBtn = entry.hasMergedPdf
+    ? `<a href="/api/study/download-merged?id=${encodeURIComponent(entry.id)}" download="Meleven-Birlestirilmis.pdf" class="btn btn-primary btn-xs" style="text-decoration:none;">⬇ Birleşik PDF İndir</a>`
+    : "";
+  const secs = (!entry.sectionSummaries?.length && (entry.sections || []).length)
+    ? `<div class="study-block"><div class="card-kicker" style="margin:0;">📑 KONU BAŞLIKLARI</div><div class="study-terms">${entry.sections.map((s) => `<span class="badge-cat">${escapeHtml(s)}</span>`).join("")}</div></div>`
+    : "";
+  const roadmap = (entry.studyRoadmap || []).map((st) => `
+    <div class="study-roadmap-step">
+      <div class="study-roadmap-title">${escapeHtml(st.step)}</div>
+      <div class="study-roadmap-desc">${escapeHtml(st.detail)}</div>
+    </div>`).join("");
+  const cards = (entry.reviewCards || []).length
+    ? `<div class="study-block">
+        <div class="card-kicker" style="margin:0;">🧠 KENDİNİ TEST ET (İPUCUNU GÖRMEK İÇİN KARTA TIKLA)</div>
+        ${entry.reviewCards.map((c) => `
+          <div class="study-card-q" onclick="this.querySelector('.study-card-hint').classList.toggle('hidden')">
+            <div style="font-size:12px;font-weight:700;color:var(--text);">❓ ${escapeHtml(c.question)}</div>
+            <div class="study-card-hint hidden">💡 ${escapeHtml(c.hint)}</div>
+          </div>`).join("")}
+      </div>`
+    : "";
+
+  panel.innerHTML = `
+    <div class="chart-head" style="margin-bottom:6px;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:15px;font-weight:900;color:var(--text);">📄 ${escapeHtml(entry.title)}</div>
+        <div class="control-desc" style="margin-top:2px;">${entry.pageCount || 1} sayfa · ${entry.wordCount || 0} kelime · ${escapeHtml(entry.createdAt || "")}</div>
+        ${srcList}
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        ${mergedDlBtn}
+        <span class="badge-ready">${entry.engine === "gemini" ? "✨ Gemini AI" : "⚡ Yerel Motor"}</span>
+      </div>
+    </div>
+    <div class="study-block" style="margin-top:8px;">
+      <div class="card-kicker" style="margin:0;">${entry.sectionSummaries?.length ? "📑 BÖLÜM SIRASINA GÖRE ÖZET" : "📌 KISA & NET ÖZET"}</div>
+      ${secCardsHtml}
+    </div>
+    ${terms ? `<div class="study-block"><div class="card-kicker" style="margin:0;">🏷 ANAHTAR KAVRAMLAR</div><div class="study-terms">${terms}</div></div>` : ""}
+    ${secs}
+    <div class="study-block">
+      <div class="card-kicker" style="margin:0;">🎯 SORULARDA NASIL İLERLEMELİSİN?</div>
+      ${roadmap}
+    </div>
+    ${cards}`;
+}
+
+function renderStudySnapshot(data) {
+  if (!data) return;
+  state.studyItems = data.items || [];
+  if ($("studyEngineBadge")) {
+    $("studyEngineBadge").textContent = data.hasAiKey ? "✨ Gemini AI Aktif" : "⚡ Çevrimdışı Motor Hazır";
+  }
+  if ($("studyHistoryCount")) $("studyHistoryCount").textContent = `${state.studyItems.length} özet`;
+  const box = $("studyHistoryList");
+  if (!box) return;
+  if (!state.studyItems.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz özetlenmiş PDF yok.</div>`;
+    renderStudyEntry(null);
+    return;
+  }
+  if (!state.selectedStudyId || !state.studyItems.some((x) => x.id === state.selectedStudyId)) {
+    state.selectedStudyId = state.studyItems[0].id;
+  }
+  box.innerHTML = state.studyItems.map((it) => `
+    <div class="study-hist-row ${it.id === state.selectedStudyId ? "active" : ""}" data-sid="${escapeHtml(it.id)}">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 ${escapeHtml(it.title)}</div>
+        <div style="font-size:10.5px;color:var(--text-sec);">${it.pageCount || 1} syf · ${it.wordCount || 0} kelime · ${escapeHtml(it.createdAt || "")}</div>
+      </div>
+      <button type="button" class="btn btn-danger btn-xs study-del-btn" data-del-sid="${escapeHtml(it.id)}">Sil</button>
+    </div>`).join("");
+  box.querySelectorAll(".study-hist-row").forEach((row) => row.addEventListener("click", () => {
+    state.selectedStudyId = row.dataset.sid;
+    renderStudySnapshot({ hasAiKey: data.hasAiKey, items: state.studyItems });
+  }));
+  box.querySelectorAll(".study-del-btn").forEach((b) => b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const res = await apiPost("/api/study/delete", { id: b.dataset.delSid });
+    renderStudySnapshot(res);
+    setStatus("Özet silindi.");
+  }));
+  renderStudyEntry(state.studyItems.find((x) => x.id === state.selectedStudyId) || state.studyItems[0]);
+}
+
+async function loadStudySnapshot() {
+  try { renderStudySnapshot(await apiGet("/api/study")); } catch {}
+}
+
 async function loadLolAutoAccept() {
   try {
     const d = await apiGet("/api/lol/auto-accept");
@@ -1159,8 +1666,32 @@ function applyThemeAccent(hex) {
   root.setProperty("--green-dim", `rgba(${r}, ${g}, ${b}, 0.16)`);
   root.setProperty("--green-glow", `rgba(${r}, ${g}, ${b}, 0.24)`);
   document.querySelectorAll(".theme-swatch").forEach((s) => s.classList.toggle("active", (s.dataset.accent || "").toLowerCase() === c.toLowerCase()));
+  if ($("inpAccentColorPicker")) $("inpAccentColorPicker").value = c;
+  if ($("accentHexLbl")) $("accentHexLbl").textContent = c.toUpperCase();
   paintAllSliders();
   updateBrandSubtitle();
+}
+
+function applyBackgroundSettings(bgImage, bgOpacity, bgBlur) {
+  const layer = $("appBgLayer"), dim = $("appBgDim");
+  if (!layer || !dim) return;
+  const img = String(bgImage || "");
+  const op = Math.max(20, Math.min(96, Number(bgOpacity ?? 78)));
+  const bl = Math.max(0, Math.min(20, Number(bgBlur ?? 4)));
+  if (img) {
+    layer.style.backgroundImage = `url("${img}")`;
+    layer.classList.remove("hidden");
+    dim.style.background = `rgba(5, 8, 6, ${(op / 100).toFixed(2)})`;
+    dim.style.backdropFilter = `blur(${bl}px)`;
+    dim.style.webkitBackdropFilter = `blur(${bl}px)`;
+  } else {
+    layer.style.backgroundImage = "";
+    layer.classList.add("hidden");
+  }
+  if ($("slBgOpacity")) $("slBgOpacity").value = String(op);
+  if ($("bgOpLbl")) $("bgOpLbl").textContent = `%${op}`;
+  if ($("slBgBlur")) $("slBgBlur").value = String(bl);
+  if ($("bgBlurLbl")) $("bgBlurLbl").textContent = `${bl} px`;
 }
 
 async function loadAppSettings() {
@@ -1168,6 +1699,13 @@ async function loadAppSettings() {
     const s = await apiGet("/api/settings");
     state.appSettings = s;
     applyThemeAccent(s.accent || "#00e664");
+    applyBackgroundSettings(s.bgImage || "", s.bgOpacity ?? 78, s.bgBlur ?? 4);
+    if ($("chkPhoneAutoConnect")) $("chkPhoneAutoConnect").checked = s.phoneAutoConnect !== false;
+    if (s.hostProfile) applyHostAutoAdapt(s.hostProfile);
+    if (Array.isArray(s.pcNavOrder)) state.pcNavOrder = s.pcNavOrder;
+    if (s.pcNavEnabled) state.pcNavEnabled = s.pcNavEnabled;
+    applyPcNavLayout();
+    renderPcNavEditor();
     const showSp = s.showSpotify !== false;
     if ($("chkSetShowSpotify")) $("chkSetShowSpotify").checked = showSp;
     if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.toggle("hidden", !showSp);
@@ -1211,18 +1749,49 @@ function switchTimerMode(mode) {
   $("timerPaneCd").classList.toggle("hidden", mode !== "cd");
 }
 
+function setPcLockTimerAction(act) {
+  state.lockTimerAction = act === "shutdown" ? "shutdown" : "lock";
+  const isShut = state.lockTimerAction === "shutdown";
+  if ($("btnLockActLock")) $("btnLockActLock").classList.toggle("active", !isShut);
+  if ($("btnLockActShutdown")) $("btnLockActShutdown").classList.toggle("active", isShut);
+  if ($("lockTimerDesc")) {
+    $("lockTimerDesc").textContent = isShut
+      ? "Süre bitince bilgisayar doğrudan kapatılır (⏻ Shutdown) · Tek tıkla iptal edilebilir"
+      : "Süre bitince ekran kilitlenir (🔒 Lock) · İptal şifre korumalıdır";
+  }
+  if ($("btnStartLockTimer")) {
+    $("btnStartLockTimer").textContent = isShut ? "⏻ PC Kapat Başlat" : "▶ Kilit Başlat";
+  }
+  if (!state.lockTimerActive && $("lockRingSub")) {
+    $("lockRingSub").textContent = isShut ? "PC KAPATMA" : "EKRAN KİLİDİ";
+  }
+}
+
 function renderLockTimerUI(lt) {
   if (!lt) return;
   state.lockTimerActive = !!lt.active;
+  const act = lt.action === "shutdown" ? "shutdown" : "lock";
+  state.activeLockTimerAction = act;
+  const isShut = act === "shutdown";
   $("lockTimerDisplay").textContent = lt.formatted || "00:00";
-  $("lockTimerStateBadge").textContent = lt.active ? "Kilit Geri Sayımı Aktif" : "Hazır";
+  $("lockTimerStateBadge").textContent = lt.active
+    ? (isShut ? "⏻ PC Kapatma Aktif" : "🔒 Kilit Geri Sayımı Aktif")
+    : "Hazır";
   $("lockTimerStateBadge").className = lt.active ? "badge-ready" : "badge-cat";
   $("lockTimerTopBadge").classList.toggle("hidden", !lt.active);
+  $("lockTimerTopBadge").classList.toggle("danger", lt.active && isShut);
+  $("lockTimerTopBadge").classList.toggle("green", !(lt.active && isShut));
+  if ($("lockTimerTopLabel")) $("lockTimerTopLabel").textContent = isShut ? "⏻ Kapat" : "Kilit";
   $("lockTimerTopText").textContent = lt.formatted || "00:00";
-  if ($("lockRingSub")) $("lockRingSub").textContent = lt.active ? "KİLİT AKTİF" : "EKRAN KİLİDİ";
+  if ($("lockRingSub")) {
+    $("lockRingSub").textContent = lt.active
+      ? (isShut ? "PC KAPANIYOR" : "KİLİT AKTİF")
+      : (state.lockTimerAction === "shutdown" ? "PC KAPATMA" : "EKRAN KİLİDİ");
+  }
   if ($("lockRingProg")) {
     const frac = lt.active && lt.totalSeconds > 0 ? Math.max(0, Math.min(1, lt.remainingSeconds / lt.totalSeconds)) : 1;
     $("lockRingProg").style.strokeDashoffset = String(RING_CIRC * (1 - frac));
+    $("lockRingProg").style.stroke = (lt.active && isShut) ? "#ff4d6d" : "";
   }
 }
 
@@ -1385,17 +1954,20 @@ function closeLockCancelModal() {
 
 const PHONE_TAB_META = {
   system:  { icon: "📊", label: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
-  devices: { icon: "🎮", label: "Donanım (Blic T60 RGB, Laptop RGB & Fare Makro)" },
+  phone:   { icon: "📱", label: "Cep (Notlar, Pomodoro, Su/Alışkanlık, Harcama & Araçlar)" },
+  games:   { icon: "🎮", label: "Oyun (LoL & CS2 Oto Kabul, Şampiyon Seçimi & ARAM)" },
+  devices: { icon: "🔌", label: "Donanım (Blic T60 RGB, Laptop RGB & Fare Makro)" },
   monster: { icon: "👁️", label: "Monster (Fan Modları, Güç Profili & 144Hz)" },
   apps:    { icon: "🪟", label: "Uygulama (Ara/Aç, Kapat & Kullanım Süreleri)" },
   series:  { icon: "🎬", label: "Sosyal Medya (Diziler & YouTube Kanalları)" },
   mail:    { icon: "📧", label: "Maillerim Özel Kutusu" },
+  connect: { icon: "🔗", label: "PC Bağlantısı & Mobil Tema" },
 };
 
 function renderPhoneTabsEditor() {
   const box = $("phoneTabsConfigList");
   if (!box) return;
-  const order = state.phoneTabsOrder || ["system", "devices", "monster", "apps", "series"];
+  const order = state.phoneTabsOrder || ["system", "phone", "games", "devices", "monster", "apps", "series", "mail"];
   const enabled = state.phoneTabsEnabled || {};
   box.innerHTML = order.map((key, idx) => {
     const meta = PHONE_TAB_META[key] || { icon: "•", label: key };
@@ -1812,11 +2384,6 @@ function renderSeriesUI(data) {
           <div class="control-desc" style="margin-top:6px;">${escapeHtml(s.summary || "")}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div class="ep-stepper">
-            <button type="button" class="ep-dec" data-id="${escapeHtml(s.id)}" data-ep="${s.watchedEpisode}">−</button>
-            <span>${s.watchedEpisode}. Bölüm</span>
-            <button type="button" class="ep-inc" data-id="${escapeHtml(s.id)}" data-ep="${s.watchedEpisode}">+</button>
-          </div>
           ${s.officialUrl ? `<button type="button" class="btn btn-ghost btn-xs opera-link-btn" data-url="${escapeHtml(s.officialUrl)}">Kanal (Opera) ↗</button>` : ""}
           <button type="button" class="btn btn-danger btn-xs series-del" data-id="${escapeHtml(s.id)}">Sil</button>
         </div>
@@ -2592,6 +3159,195 @@ function bindEvents() {
   $("btnSidebarMonster").addEventListener("click", openMonsterWorkspace);
   $("btnSidebarUsage").addEventListener("click", openUsageWorkspace);
   $("btnSidebarSeries").addEventListener("click", openSeriesWorkspace);
+  if ($("btnSidebarStudy")) $("btnSidebarStudy").addEventListener("click", openStudyWorkspace);
+  if ($("btnSidebarDeals")) $("btnSidebarDeals").addEventListener("click", openDealsWorkspace);
+  if ($("btnSidebarNotes")) $("btnSidebarNotes").addEventListener("click", openNotesWorkspace);
+  if ($("btnSidebarTools")) $("btnSidebarTools").addEventListener("click", openToolsWorkspace);
+  if ($("btnSidebarCreator")) $("btnSidebarCreator").addEventListener("click", openCreatorWorkspace);
+
+  // Steam & Epic Games Deals Events
+  document.querySelectorAll(".deals-flt").forEach((b) => b.addEventListener("click", () => {
+    state.dealsFilter = b.dataset.flt || "all";
+    renderDealsUI(null);
+  }));
+  if ($("inpDealsSearch")) $("inpDealsSearch").addEventListener("input", (e) => {
+    state.dealsQuery = e.target.value;
+    if (!state.dealsQuery.trim()) $("dealsStoreSearchRes")?.classList.add("hidden");
+    renderDealsUI(null);
+  });
+  const doDealsStoreSearch = async () => {
+    const q = ($("inpDealsSearch")?.value || "").trim();
+    if (q.length < 2) { setStatus("En az 2 harf yazıp ara!"); return; }
+    const box = $("dealsStoreSearchRes");
+    if (!box) return;
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;padding:6px;">Steam mağazasında "${escapeHtml(q)}" aranıyor...</div>`;
+    try {
+      const r = await apiGet(`/api/deals/search?q=${encodeURIComponent(q)}`);
+      const items = r.results || [];
+      if (!items.length) {
+        box.innerHTML = `<div class="text-muted" style="font-size:11.5px;padding:6px;">"${escapeHtml(q)}" bulunamadı.</div>`;
+        return;
+      }
+      box.innerHTML = items.map((it, idx) => `
+        <div class="yt-search-row">
+          <div class="yt-search-left deal-sr-open" data-sr-idx="${idx}">
+            ${it.thumbnail ? `<img src="${escapeHtml(it.thumbnail)}" style="width:52px;height:28px;border-radius:6px;object-fit:cover;flex-shrink:0;" />` : ""}
+            <div style="min-width:0;">
+              <div class="yt-search-name">${escapeHtml(it.title)}</div>
+              <div class="yt-search-sub">Steam · ${it.discount > 0 ? `-%${it.discount} · ` : ""}${escapeHtml(it.salePriceText || "")}</div>
+            </div>
+          </div>
+          <div class="yt-search-actions">
+            <button type="button" class="yt-fav-btn deal-sr-fav" data-sr-idx="${idx}">★ Favoriye Ekle</button>
+          </div>
+        </div>`).join("");
+      box.querySelectorAll(".deal-sr-open").forEach((el) => el.addEventListener("click", async () => {
+        const it = items[Number(el.dataset.srIdx)];
+        if (!it) return;
+        const r2 = await apiPost("/api/deals/open", { store: "steam", url: it.url, steamAppId: it.steamAppId || "", title: it.title });
+        if (r2?.message) setStatus(r2.message);
+      }));
+      box.querySelectorAll(".deal-sr-fav").forEach((b) => b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const item = items[Number(b.dataset.srIdx)];
+        if (!item) return;
+        const res = await apiPost("/api/deals/favorite", item);
+        renderDealsUI(res);
+        if (res.message) setStatus(res.message);
+      }));
+    } catch {
+      box.innerHTML = `<div class="text-muted" style="font-size:11.5px;padding:6px;">Arama başarısız — internet bağlantını kontrol et.</div>`;
+    }
+  };
+  if ($("btnDealsStoreSearch")) $("btnDealsStoreSearch").addEventListener("click", doDealsStoreSearch);
+  if ($("inpDealsSearch")) $("inpDealsSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") doDealsStoreSearch(); });
+  if ($("btnRefreshDeals")) $("btnRefreshDeals").addEventListener("click", async () => {
+    setStatus("Steam & Epic Games indirimleri taranıyor...");
+    renderDealsUI(await apiPost("/api/deals/refresh"));
+    setStatus("Oyun indirimleri güncellendi!");
+  });
+  if ($("btnToggleSteamLibBox")) $("btnToggleSteamLibBox").addEventListener("click", () => $("dealsLibraryBox")?.classList.toggle("hidden"));
+  if ($("chkDealsHideOwned")) $("chkDealsHideOwned").addEventListener("change", async (e) => {
+    renderDealsUI(await apiPost("/api/deals/owned/hide", { hide: e.target.checked }));
+    setStatus(e.target.checked ? "Sahip olduğun oyunlar indirimlerden gizlendi ✓" : "Tüm oyunlar (sende olanlar dahil) gösteriliyor.");
+  });
+  if ($("btnScanLocalLib")) $("btnScanLocalLib").addEventListener("click", async () => {
+    const r = await apiPost("/api/deals/library/scan");
+    renderDealsUI(r);
+    setStatus(`PC kütüphanesi tarandı — ${r.ownedLibraryCount || 0} oyun tespit edildi!`);
+  });
+  if ($("btnConnectSteamLib")) $("btnConnectSteamLib").addEventListener("click", async () => {
+    setStatus("Steam kütüphanesi çekiliyor...");
+    const r = await apiPost("/api/deals/steam/connect", { profile: $("inpSteamProfileLink")?.value || "" });
+    renderDealsUI(r);
+    setStatus(r.ok ? (r.message || "Steam hesabı bağlandı!") : (r.error || "Bağlanamadı."));
+  });
+  if ($("btnDisconnectSteamLib")) $("btnDisconnectSteamLib").addEventListener("click", async () => {
+    const r = await apiPost("/api/deals/steam/disconnect");
+    renderDealsUI(r);
+    setStatus(r.message || "Steam bağlantısı kesildi.");
+  });
+
+  // PDF Study & Summarizer Events (Supports up to 10 PDFs merged together!)
+  const addStudyFiles = (fileList) => {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+    for (const file of incoming) {
+      if (_pendingStudyFiles.length >= 20) {
+        setStatus("En fazla 20 PDF aynı anda birleştirilebilir!");
+        break;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        setStatus(`${file.name} 25 MB'dan büyük olduğu için atlandı.`);
+        continue;
+      }
+      const reader = new FileReader();
+      const isText = /\.(txt|md)$/i.test(file.name);
+      reader.onload = () => {
+        if (_pendingStudyFiles.length >= 20) return;
+        _pendingStudyFiles.push(
+          isText
+            ? { name: file.name, rawText: String(reader.result || "") }
+            : { name: file.name, pdfBase64: String(reader.result || "") }
+        );
+        renderStudyQueue();
+        setStatus(`${_pendingStudyFiles.length} dosya hazır — "Birleştir & Özetle"ye bas!`);
+      };
+      if (isText) reader.readAsText(file, "utf-8");
+      else reader.readAsDataURL(file);
+    }
+  };
+  if ($("btnAutoSortStudyQueue")) $("btnAutoSortStudyQueue").addEventListener("click", () => {
+    autoSortPendingStudyFiles();
+    setStatus("PDF listesi bölüm numarasına göre sıralandı!");
+  });
+  if ($("btnClearStudyQueue")) $("btnClearStudyQueue").addEventListener("click", () => {
+    _pendingStudyFiles = [];
+    if ($("inpStudyPdfFile")) $("inpStudyPdfFile").value = "";
+    $("studySortPrompt")?.classList.add("hidden");
+    renderStudyQueue();
+  });
+  if ($("studyDropZone") && $("inpStudyPdfFile")) {
+    $("studyDropZone").addEventListener("click", () => $("inpStudyPdfFile").click());
+    $("inpStudyPdfFile").addEventListener("change", (e) => { addStudyFiles(e.target.files); e.target.value = ""; });
+    $("studyDropZone").addEventListener("dragover", (e) => { e.preventDefault(); $("studyDropZone").classList.add("dragover"); });
+    $("studyDropZone").addEventListener("dragleave", () => $("studyDropZone").classList.remove("dragover"));
+    $("studyDropZone").addEventListener("drop", (e) => {
+      e.preventDefault(); $("studyDropZone").classList.remove("dragover");
+      addStudyFiles(e.dataTransfer?.files);
+    });
+  }
+  const executeStudySummarize = async (sortMode = "manual") => {
+    $("studySortPrompt")?.classList.add("hidden");
+    const pasted = ($("inpStudyText")?.value || "").trim();
+    if (!_pendingStudyFiles.length && !pasted) { setStatus("Önce en az 1 PDF seç veya metin yapıştır!"); return; }
+    const btn = $("btnRunStudySummarize");
+    btn.disabled = true; btn.textContent = _pendingStudyFiles.length > 1 ? `⏳ ${_pendingStudyFiles.length} PDF birleştiriliyor...` : "⏳ Analiz ediliyor...";
+    try {
+      const payload = _pendingStudyFiles.length
+        ? {
+            files: _pendingStudyFiles.map((f) => ({ filename: f.name, pdfBase64: f.pdfBase64 || "", rawText: f.rawText || "" })),
+            rawText: pasted,
+            sortMode,
+          }
+        : { filename: "Ders Notu", rawText: pasted, sortMode };
+      const res = await apiPost("/api/study/summarize", payload);
+      if (res.ok) {
+        state.selectedStudyId = res.entry?.id || null;
+        _pendingStudyFiles = [];
+        renderStudyQueue();
+        renderStudySnapshot(res);
+        setStatus(res.entry?.fileCount > 1 ? `${res.entry.fileCount} PDF birleştirildi ve özetlendi! ✨` : "PDF özetlendi ve soru çözüm yol haritası oluşturuldu! ✨");
+      } else {
+        setStatus(res.error || "PDF özetlenemedi.");
+      }
+    } finally {
+      btn.disabled = false; btn.textContent = "✨ Birleştir & Özetle";
+    }
+  };
+  if ($("btnRunStudySummarize")) $("btnRunStudySummarize").addEventListener("click", () => {
+    const pasted = ($("inpStudyText")?.value || "").trim();
+    if (!_pendingStudyFiles.length && !pasted) { setStatus("Önce en az 1 PDF seç veya metin yapıştır!"); return; }
+    // When 2+ PDFs are queued, ask the user whether to Auto-Sort by Chapter # or keep their exact manual order!
+    if (_pendingStudyFiles.length >= 2) {
+      $("studySortPrompt")?.classList.remove("hidden");
+      return;
+    }
+    executeStudySummarize("manual");
+  });
+  if ($("btnStudyGoAuto")) $("btnStudyGoAuto").addEventListener("click", () => executeStudySummarize("auto"));
+  if ($("btnStudyGoManual")) $("btnStudyGoManual").addEventListener("click", () => executeStudySummarize("manual"));
+  if ($("btnStudyCancelPrompt")) $("btnStudyCancelPrompt").addEventListener("click", () => $("studySortPrompt")?.classList.add("hidden"));
+  if ($("btnToggleStudyAiBox")) $("btnToggleStudyAiBox").addEventListener("click", () => $("studyAiKeyBox")?.classList.toggle("hidden"));
+  if ($("btnSaveStudyAiKey")) $("btnSaveStudyAiKey").addEventListener("click", async () => {
+    const res = await apiPost("/api/study/ai-key", { apiKey: $("inpStudyGeminiKey")?.value || "" });
+    if (res.ok) {
+      $("studyAiKeyBox")?.classList.add("hidden");
+      loadStudySnapshot();
+      setStatus(res.hasAiKey ? "✨ Gemini AI özetleyici aktif edildi!" : "Yerel çevrimdışı özetleyiciye dönüldü.");
+    }
+  });
   if ($("btnOpenSettings")) $("btnOpenSettings").addEventListener("click", openSettingsWorkspace);
   if ($("btnOpenMail")) $("btnOpenMail").addEventListener("click", openMailWorkspace);
   if ($("selMailProvider")) $("selMailProvider").addEventListener("change", (e) => {
@@ -2691,6 +3447,52 @@ function bindEvents() {
     await apiPost("/api/settings", { accent: acc });
     setStatus(`Tema rengi güncellendi: ${btn.title}`);
   }));
+  if ($("inpAccentColorPicker")) {
+    $("inpAccentColorPicker").addEventListener("input", (e) => applyThemeAccent(e.target.value));
+    $("inpAccentColorPicker").addEventListener("change", async (e) => {
+      const acc = e.target.value;
+      applyThemeAccent(acc);
+      await apiPost("/api/settings", { accent: acc });
+      setStatus(`Özel tema rengi kaydedildi: ${acc.toUpperCase()}`);
+    });
+  }
+  if ($("inpBgImageFile")) $("inpBgImageFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressPcCtImage(file, 1440, 900);
+      const op = Number($("slBgOpacity")?.value || 78);
+      const bl = Number($("slBgBlur")?.value || 4);
+      applyBackgroundSettings(dataUrl, op, bl);
+      await apiPost("/api/settings", { bgImage: dataUrl, bgOpacity: op, bgBlur: bl });
+      setStatus("🖼️ Arka plan resmi güncellendi (PC & Mobil senkron)!");
+    } catch { setStatus("Arka plan resmi yüklenemedi."); }
+    e.target.value = "";
+  });
+  if ($("btnClearBgImage")) $("btnClearBgImage").addEventListener("click", async () => {
+    applyBackgroundSettings("", 78, 4);
+    await apiPost("/api/settings", { bgImage: "" });
+    setStatus("Arka plan siyaha sıfırlandı.");
+  });
+  if ($("slBgOpacity")) $("slBgOpacity").addEventListener("input", async (e) => {
+    const op = Number(e.target.value);
+    const bl = Number($("slBgBlur")?.value || 4);
+    applyBackgroundSettings(state.appSettings?.bgImage || "", op, bl);
+    if (state.appSettings) state.appSettings.bgOpacity = op;
+    await apiPost("/api/settings", { bgOpacity: op });
+  });
+  if ($("slBgBlur")) $("slBgBlur").addEventListener("input", async (e) => {
+    const bl = Number(e.target.value);
+    const op = Number($("slBgOpacity")?.value || 78);
+    applyBackgroundSettings(state.appSettings?.bgImage || "", op, bl);
+    if (state.appSettings) state.appSettings.bgBlur = bl;
+    await apiPost("/api/settings", { bgBlur: bl });
+  });
+  if ($("chkPhoneAutoConnect")) $("chkPhoneAutoConnect").addEventListener("change", async (e) => {
+    const on = e.target.checked;
+    await apiPost("/api/settings", { phoneAutoConnect: on });
+    setStatus(on ? "📱 Telefon otomatik bağlantı AÇIK." : "📱 Telefon manuel bağlantı moduna alındı.");
+  });
   if ($("chkSetShowSpotify")) $("chkSetShowSpotify").addEventListener("change", async (e) => {
     const show = e.target.checked;
     $("spotifyCornerWidget").classList.toggle("hidden", !show);
@@ -2714,8 +3516,8 @@ function bindEvents() {
     setStatus(`Dış link tarayıcısı: ${e.target.selectedOptions[0]?.textContent || e.target.value}`);
   });
   if ($("btnCreateShortcut")) $("btnCreateShortcut").addEventListener("click", async () => {
-    const res = await apiPost("/api/settings/shortcut", { adminMode: true });
-    setStatus(res.ok ? "✓ Masaüstüne 'Meleven driver (M11)' yönetici kısayolu oluşturuldu!" : (res.error || "Kısayol oluşturulamadı."));
+    const res = await apiPost("/api/settings/shortcut", { adminMode: false });
+    setStatus(res.ok ? "✓ Masaüstüne izinsiz hızlı açılış kısayolu güncellendi!" : (res.error || "Kısayol oluşturulamadı."));
   });
   if ($("btnSaveLockPwd")) $("btnSaveLockPwd").addEventListener("click", async () => {
     const oldPassword = ($("inpSetOldLockPwd").value || "").trim();
@@ -2977,15 +3779,18 @@ function bindEvents() {
     renderNotificationsUI(await apiPost("/api/notifications/test-battery"));
   });
 
-  // Lock Screen Timer (up to 10 hours!)
+  // Lock / Shutdown Timer (up to 10 hours!)
+  if ($("btnLockActLock")) $("btnLockActLock").addEventListener("click", () => setPcLockTimerAction("lock"));
+  if ($("btnLockActShutdown")) $("btnLockActShutdown").addEventListener("click", () => setPcLockTimerAction("shutdown"));
   document.querySelectorAll(".lock-preset").forEach((btn) => btn.addEventListener("click", async () => {
     const totalMin = Number(btn.dataset.min);
     const hrs = Math.floor(totalMin / 60), mins = totalMin % 60;
     if ($("inpLockHr")) $("inpLockHr").value = hrs;
     $("inpLockMin").value = mins; $("inpLockSec").value = 0;
-    const st = await apiPost("/api/system/lock-timer/start", { seconds: totalMin * 60 });
+    const act = state.lockTimerAction || "lock";
+    const st = await apiPost("/api/system/lock-timer/start", { seconds: totalMin * 60, action: act });
     renderLockTimerUI(st);
-    setStatus(`Ekran kilitleme zamanlayıcısı başladı (${st.formatted}).`);
+    setStatus(`${act === "shutdown" ? "PC kapatma" : "Ekran kilitleme"} zamanlayıcısı başladı (${st.formatted}).`);
   }));
   $("btnStartLockTimer").addEventListener("click", async () => {
     const hrs = Math.max(0, Math.min(10, Number($("inpLockHr")?.value) || 0));
@@ -2994,19 +3799,29 @@ function bindEvents() {
     const total = hrs * 3600 + mins * 60 + secs;
     if (total < 5) { setStatus("En az 5 saniye süre girmelisin."); return; }
     if (total > 36000) { setStatus("En fazla 10 saat seçebilirsin."); return; }
-    const st = await apiPost("/api/system/lock-timer/start", { seconds: total });
+    const act = state.lockTimerAction || "lock";
+    const st = await apiPost("/api/system/lock-timer/start", { seconds: total, action: act });
     renderLockTimerUI(st);
-    setStatus(`Ekran kilitleme zamanlayıcısı başladı (${st.formatted}).`);
+    setStatus(`${act === "shutdown" ? "PC kapatma" : "Ekran kilitleme"} zamanlayıcısı başladı (${st.formatted}).`);
   });
-  $("btnCancelLockTimer").addEventListener("click", openLockCancelModal);
+  $("btnCancelLockTimer").addEventListener("click", async () => {
+    if (state.lockTimerActive && state.activeLockTimerAction === "shutdown") {
+      const res = await apiPost("/api/system/lock-timer/cancel", { password: "" });
+      renderLockTimerUI(res);
+      setStatus(res.message || "PC kapatma zamanlayıcısı iptal edildi.");
+      return;
+    }
+    openLockCancelModal();
+  });
   $("btnTimerModeLock").addEventListener("click", () => switchTimerMode("lock"));
   $("btnTimerModeSw").addEventListener("click", () => { switchTimerMode("sw"); renderStopwatchUI(); });
-  $("btnTimerModeCd").addEventListener("click", () => { switchTimerMode("cd"); renderCountdownUI(); });
+  $("btnTimerModeCd").addEventListener("click", () => { switchTimerMode("cd"); loadPcCustomTimers(); });
   $("btnSwStartPause").addEventListener("click", toggleStopwatch);
   $("btnSwLap").addEventListener("click", recordStopwatchLap);
   $("btnSwReset").addEventListener("click", resetStopwatch);
-  $("btnCdStartPause").addEventListener("click", toggleCountdown);
-  $("btnCdReset").addEventListener("click", resetCountdown);
+  if ($("btnCdStartPause")) $("btnCdStartPause").addEventListener("click", toggleCountdown);
+  if ($("btnCdReset")) $("btnCdReset").addEventListener("click", resetCountdown);
+  bindPcCustomTimers();
   document.querySelectorAll(".cd-preset").forEach((btn) => btn.addEventListener("click", () => {
     const totalMin = Number(btn.dataset.min);
     if ($("inpCdHr")) $("inpCdHr").value = Math.floor(totalMin / 60);
@@ -3043,6 +3858,39 @@ function bindEvents() {
     const res = await apiPost("/api/game/auto-accept", { delaySec: Number(e.target.value) });
     renderLolAutoAcceptUI(res);
     setStatus(`Oto kabul gecikmesi: ${res.delaySec} sn`);
+  });
+
+  // PC Power Controls (2-click safe confirmation to avoid accidental shutdown!)
+  let _armedPowerBtn = null;
+  let _armedPowerTimer = null;
+  const resetPowerArm = () => {
+    if (_armedPowerBtn) {
+      _armedPowerBtn.textContent = _armedPowerBtn.dataset.label || _armedPowerBtn.textContent;
+      _armedPowerBtn.classList.remove("btn-danger");
+      if (_armedPowerBtn.id === "btnPcShutdown") _armedPowerBtn.classList.add("btn-danger");
+      _armedPowerBtn = null;
+    }
+    clearTimeout(_armedPowerTimer);
+  };
+  document.querySelectorAll("[data-power]").forEach((btn) => btn.addEventListener("click", async () => {
+    if (_armedPowerBtn !== btn) {
+      resetPowerArm();
+      _armedPowerBtn = btn;
+      btn.textContent = "⚠ Emin misin? Tekrar Tıkla!";
+      btn.classList.add("btn-danger");
+      _armedPowerTimer = setTimeout(resetPowerArm, 4500);
+      return;
+    }
+    const act = btn.dataset.power;
+    const delaySec = Number(btn.dataset.delay || 3);
+    resetPowerArm();
+    const res = await apiPost("/api/system/power-action", { action: act, delaySec });
+    setStatus(res.message || "Güç komutu gönderildi.");
+  }));
+  if ($("btnPcShutAbort")) $("btnPcShutAbort").addEventListener("click", async () => {
+    resetPowerArm();
+    const res = await apiPost("/api/system/power-action", { action: "abort" });
+    setStatus(res.message || "Kapatma iptal edildi.");
   });
 
   // System controls
@@ -3336,6 +4184,1198 @@ function bindEvents() {
   window.addEventListener("keyup", (e) => handleKeyTesterEvent(e, false));
   $("btnResetKeyTester").addEventListener("click", () => { state.pressedKeys.clear(); state.maxNkro = 0; $("kpiLastKey").textContent = "—"; $("kpiActiveKeys").textContent = "0"; $("kpiMaxNkro").textContent = "0"; document.querySelectorAll(".vk-key").forEach((k) => k.classList.remove("active", "tested")); });
   window.addEventListener("resize", () => { drawPollingChart(); });
+  bindGlobalServiceSearch();
+  bindPcWheelTimerInputs();
+  bindPcNotesWorkspace();
+  bindFaz2Tools();
+  bindFaz3Modules();
+  bindFaz4Modules();
+}
+
+// ==================== FAZ 4: LAYOUT CUSTOMIZER (#14), SMARTWATCH (#8), MANUAL DRIVERS (#11), AUTO-ADAPT (#12) ====================
+const PC_NAV_META = {
+  devices: { btnId: "btnSidebarDevices", label: "🔌 Donanım" },
+  system:  { btnId: "btnSidebarSystem",  label: "📊 Sistem" },
+  monster: { btnId: "btnSidebarMonster", label: "⚡ Monster / Performans" },
+  usage:   { btnId: "btnSidebarUsage",   label: "🪟 Uygulama" },
+  series:  { btnId: "btnSidebarSeries",  label: "🎬 Sosyal Medya" },
+  study:   { btnId: "btnSidebarStudy",   label: "📚 PDF Özet" },
+  deals:   { btnId: "btnSidebarDeals",   label: "🏷️ İndirimler" },
+  notes:   { btnId: "btnSidebarNotes",   label: "📓 Defter" },
+  tools:   { btnId: "btnSidebarTools",   label: "⬇️ Araçlar" },
+  creator: { btnId: "btnSidebarCreator", label: "📈 Üretici" },
+};
+
+function applyHostAutoAdapt(hp) {
+  if (!hp) return;
+  const monSpan = document.querySelector("#btnSidebarMonster span");
+  if (monSpan && !hp.isMonster) monSpan.textContent = hp.perfTabLabel || "Performans";
+  const box = $("pcHostProfileBox");
+  if (box) {
+    box.innerHTML = `
+      <div><strong>Algılanan Sistem:</strong> ${escapeHtml(hp.displayTitle || "Windows PC")}</div>
+      <div><strong>İşlemci:</strong> ${escapeHtml(hp.cpuName || "-")}</div>
+      <div><strong>Profil Modu:</strong> <span class="text-green">${hp.isMonster ? "Monster Notebook Özel Modu (EC + 144Hz)" : "Evrensel Windows Performans Modu (Oto Uyum)"}</span></div>`;
+  }
+}
+
+function applyPcNavLayout() {
+  const rail = document.querySelector(".nav-rail");
+  if (!rail) return;
+  const order = state.pcNavOrder || Object.keys(PC_NAV_META);
+  const enabled = state.pcNavEnabled || {};
+  order.forEach((key) => {
+    const meta = PC_NAV_META[key];
+    if (!meta) return;
+    const btn = $(meta.btnId);
+    if (!btn) return;
+    btn.classList.toggle("hidden", enabled[key] === false);
+    rail.appendChild(btn);
+  });
+}
+
+function renderPcNavEditor() {
+  const box = $("pcNavOrderEditor");
+  if (!box) return;
+  const order = state.pcNavOrder || Object.keys(PC_NAV_META);
+  const enabled = state.pcNavEnabled || {};
+  box.innerHTML = order.map((key, idx) => {
+    const meta = PC_NAV_META[key] || { label: key };
+    const on = enabled[key] !== false;
+    return `
+      <div class="phone-tab-row" style="padding:5px 8px;">
+        <span style="font-size:12px;font-weight:700;">${escapeHtml(meta.label)}</span>
+        <div class="phone-tab-order-btns">
+          <button type="button" class="tab-ord-btn pc-nav-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>▲</button>
+          <button type="button" class="tab-ord-btn pc-nav-dn" data-idx="${idx}" ${idx === order.length - 1 ? "disabled" : ""}>▼</button>
+          <label class="switch" style="margin-left:4px;"><input type="checkbox" class="chk-pc-nav" data-key="${key}" ${on ? "checked" : ""} /><span class="switch-track"></span></label>
+        </div>
+      </div>`;
+  }).join("");
+
+  const saveNav = async () => {
+    applyPcNavLayout();
+    renderPcNavEditor();
+    await apiPost("/api/settings", { pcNavOrder: state.pcNavOrder, pcNavEnabled: state.pcNavEnabled });
+  };
+  box.querySelectorAll(".pc-nav-up").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.idx);
+    if (i > 0) { const a = [...order]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; state.pcNavOrder = a; saveNav(); }
+  }));
+  box.querySelectorAll(".pc-nav-dn").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.idx);
+    if (i < order.length - 1) { const a = [...order]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; state.pcNavOrder = a; saveNav(); }
+  }));
+  box.querySelectorAll(".chk-pc-nav").forEach((c) => c.addEventListener("change", () => {
+    state.pcNavEnabled = { ...(state.pcNavEnabled || {}), [c.dataset.key]: c.checked };
+    saveNav();
+  }));
+}
+
+async function loadPcSmartwatches(scan = false) {
+  try { renderPcSmartwatches(await apiGet(`/api/smartwatch?scan=${scan ? "1" : "0"}`)); } catch {}
+}
+
+function renderPcSmartwatches(d) {
+  const box = $("pcWatchList");
+  if (!box || !d) return;
+  const list = d.watches || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz saat eklenmedi. Yukarıdan marka ve model ekleyebilirsin.</div>`;
+    return;
+  }
+  box.innerHTML = list.map((w) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(6,13,9,0.86);border:1px solid ${w.connected ? "rgba(0,230,100,0.55)" : "rgba(255,255,255,0.08)"};">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12.5px;font-weight:800;">⌚ ${escapeHtml(w.brand)} ${escapeHtml(w.model)}</div>
+        <div style="font-size:10.5px;color:${w.connected ? "var(--accent,#00e664)" : "var(--text-sec)"};margin-top:2px;">
+          ${w.connected ? `🟢 Bluetooth Bağlı${w.battery != null ? ` · 🔋 %${w.battery}` : ""}` : `⚪ Bluetooth Bekliyor · Mobil Uygulama: ${escapeHtml(w.appName || "Galaxy Wearable")}`}
+        </div>
+      </div>
+      <button type="button" class="btn btn-danger btn-xs" data-sw-del="${escapeHtml(w.id)}">✕</button>
+    </div>`).join("");
+  box.querySelectorAll("[data-sw-del]").forEach((b) => b.addEventListener("click", async () => {
+    renderPcSmartwatches(await apiPost("/api/smartwatch/delete", { id: b.dataset.swDel }));
+  }));
+}
+
+async function loadPcCustomDrivers() {
+  try { renderPcCustomDrivers(await apiGet("/api/custom-drivers")); } catch {}
+}
+
+function renderPcCustomDrivers(d) {
+  const box = $("pcCustomDriversList");
+  if (!box || !d) return;
+  const list = d.drivers || [];
+  if ($("customDrvCount")) $("customDrvCount").textContent = `${list.length} kayıt`;
+  if (!list.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz manuel eklenen driver yok.</div>`;
+    return;
+  }
+  box.innerHTML = list.map((dr) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(6,12,9,0.85);border:1px solid rgba(255,255,255,0.08);">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12.5px;font-weight:800;">🔌 ${escapeHtml(dr.name)} <span style="font-size:10px;color:var(--text-sec);">(${escapeHtml(dr.category)})</span></div>
+        <div style="font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(dr.driverPath || "Özel cihaz kaydı")}</div>
+      </div>
+      ${dr.driverPath ? `<button type="button" class="btn btn-primary btn-xs" data-drv-run="${escapeHtml(dr.id)}">▶ Aç</button>` : ""}
+      <button type="button" class="btn btn-danger btn-xs" data-drv-del="${escapeHtml(dr.id)}">✕</button>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-drv-run]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await apiPost("/api/custom-drivers/launch", { id: b.dataset.drvRun });
+    setStatus(r.ok ? (r.message || "Başlatıldı!") : (r.error || "Açılamadı."));
+  }));
+  box.querySelectorAll("[data-drv-del]").forEach((b) => b.addEventListener("click", async () => {
+    renderPcCustomDrivers(await apiPost("/api/custom-drivers/delete", { id: b.dataset.drvDel }));
+  }));
+}
+
+function bindFaz4Modules() {
+  if ($("btnDockAddDriver")) $("btnDockAddDriver").addEventListener("click", () => {
+    openSettingsWorkspace();
+    setTimeout(() => $("manualDriverCard")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+  });
+  if ($("btnResetPcNav")) $("btnResetPcNav").addEventListener("click", async () => {
+    state.pcNavOrder = Object.keys(PC_NAV_META);
+    state.pcNavEnabled = Object.fromEntries(Object.keys(PC_NAV_META).map((k) => [k, true]));
+    applyPcNavLayout();
+    renderPcNavEditor();
+    await apiPost("/api/settings", { pcNavOrder: state.pcNavOrder, pcNavEnabled: state.pcNavEnabled });
+    setStatus("Sol menü varsayılan sıraya döndürüldü.");
+  });
+  if ($("btnSwScanBt")) $("btnSwScanBt").addEventListener("click", async () => { setStatus("Bluetooth saatler taranıyor..."); await loadPcSmartwatches(true); setStatus("Bluetooth taraması tamamlandı!"); });
+  if ($("btnSwOpenBt")) $("btnSwOpenBt").addEventListener("click", async () => { const r = await apiPost("/api/smartwatch/open-bt", {}); setStatus(r.message || "Bluetooth ayarları açıldı."); });
+  if ($("btnSwAdd")) $("btnSwAdd").addEventListener("click", async () => {
+    const r = await apiPost("/api/smartwatch/add", { brand: $("inpSwBrand")?.value || "", model: $("inpSwModel")?.value || "" });
+    if (r.ok) { $("inpSwModel").value = ""; renderPcSmartwatches(r); setStatus(r.message || "Saat eklendi!"); }
+    else setStatus(r.error || "Hata");
+  });
+  if ($("btnDrvAdd")) $("btnDrvAdd").addEventListener("click", async () => {
+    const r = await apiPost("/api/custom-drivers/add", { name: $("inpDrvName")?.value || "", category: $("selDrvCat")?.value || "Diğer", driverPath: $("inpDrvPath")?.value || "" });
+    if (r.ok) { $("inpDrvName").value = ""; $("inpDrvPath").value = ""; renderPcCustomDrivers(r); setStatus(r.message || "Driver eklendi!"); }
+    else setStatus(r.error || "Hata");
+  });
+}
+
+// ==================== FAZ 3: KICK, SUBSCRIPTIONS, CREATOR STUDIO & TRANSIT CARDS ====================
+async function loadKickTracker() {
+  try { renderKickTracker(await apiGet("/api/kick")); } catch {}
+}
+
+function renderKickTracker(d) {
+  if (!d) return;
+  if ($("kickLiveBadge")) {
+    $("kickLiveBadge").textContent = `${d.liveCount || 0} canlı · ${d.totalCount || 0} kanal`;
+    $("kickLiveBadge").className = (d.liveCount || 0) > 0 ? "badge-ready" : "badge-cat";
+  }
+  if ($("inpKickAccount") && document.activeElement !== $("inpKickAccount") && d.accountUsername) {
+    $("inpKickAccount").value = d.accountUsername;
+  }
+  if ($("chkKickOnlyFav")) $("chkKickOnlyFav").checked = d.onlyFavoritesNotify !== false;
+  const grid = $("kickChannelsGrid");
+  if (!grid) return;
+  const list = d.channels || [];
+  if (!list.length) {
+    grid.innerHTML = `<div class="text-muted" style="grid-column:1/-1;font-size:11.5px;padding:8px 2px;">Henüz Kick yayıncısı yok. Kick hesabını bağla veya yayıncı adı yazıp ekle!</div>`;
+    return;
+  }
+  grid.innerHTML = list.map((c) => `
+    <div style="padding:10px;border-radius:12px;background:rgba(6,13,9,0.9);border:1px solid ${c.isLive ? "rgba(83,252,24,0.65)" : (c.favorite ? "rgba(250,204,21,0.4)" : "rgba(255,255,255,0.08)")};display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.isLive ? "🔴 " : ""}${escapeHtml(c.name || c.slug)}</strong>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button type="button" class="btn btn-xs ${c.favorite ? "btn-primary" : "btn-ghost"}" data-kick-fav="${escapeHtml(c.slug)}" title="Favori">${c.favorite ? "★" : "☆"}</button>
+          <button type="button" class="btn btn-xs btn-danger" data-kick-del="${escapeHtml(c.slug)}" title="Kaldır">✕</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:${c.isLive ? "#53fc18" : "var(--text-sec)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+        ${c.isLive ? `${escapeHtml(c.streamTitle || "Canlı Yayında!")}` : `Çevrimdışı · ${(c.followers || 0).toLocaleString("tr-TR")} takipçi`}
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-sec);">
+        <span>${c.isLive ? `${escapeHtml(c.category || "Kick")} · ${(c.viewers || 0).toLocaleString("tr-TR")} izleyici` : "Bildirim hazır"}</span>
+        <button type="button" class="btn btn-xs btn-ghost opera-link-btn" data-url="${escapeHtml(c.url || `https://kick.com/${c.slug}`)}">Aç ↗</button>
+      </div>
+    </div>`).join("");
+
+  grid.querySelectorAll("[data-kick-fav]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await apiPost("/api/kick/favorite", { slug: b.dataset.kickFav });
+    renderKickTracker(r);
+    if (r.message) setStatus(r.message);
+  }));
+  grid.querySelectorAll("[data-kick-del]").forEach((b) => b.addEventListener("click", async () => {
+    renderKickTracker(await apiPost("/api/kick/remove", { slug: b.dataset.kickDel }));
+  }));
+  grid.querySelectorAll(".opera-link-btn").forEach((b) => b.addEventListener("click", () => openExternalLink(b.dataset.url)));
+}
+
+async function loadSubscriptionsUI() {
+  try { renderSubscriptionsUI(await apiGet("/api/subscriptions")); } catch {}
+}
+
+function renderSubscriptionsUI(d) {
+  if (!d) return;
+  const warnBox = $("subWarningsBanner"), warnList = $("subWarningsList");
+  const warns = d.warnings || [];
+  if (warnBox && warnList) {
+    warnBox.classList.toggle("hidden", !warns.length);
+    warnList.innerHTML = warns.map((w) => `<div>• <strong>${escapeHtml(w.serviceName)}</strong> (${escapeHtml(w.platform)}) — <strong style="color:#ff6b7a;">${escapeHtml(w.dueText)}</strong> · ${escapeHtml(w.priceText)}</div>`).join("");
+  }
+  if ($("subScanMeta")) {
+    $("subScanMeta").textContent = d.googleConnected
+      ? `Bağlı Google: ${d.googleEmail} · Son tarama: ${d.lastScanAt || "--"}`
+      : "Otomatik tarama için Ayarlar / Mail sekmesinden Google hesabını bağla.";
+  }
+  const box = $("subListBox");
+  if (!box) return;
+  const list = d.subscriptions || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:12px;">Henüz taranmış abonelik yok. Yukarıdan <strong>🔍 Google Hesabından Tara</strong> butonuna bas!</div>`;
+    return;
+  }
+  box.innerHTML = list.map((s) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(6,12,9,0.86);border:1px solid ${s.dueSoon ? "rgba(255,77,109,0.55)" : "rgba(255,255,255,0.08)"};">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12.5px;font-weight:800;">${s.icon || "💳"} ${escapeHtml(s.serviceName)} <span style="font-size:10px;color:var(--text-sec);">(${escapeHtml(s.platform)})</span></div>
+        <div style="font-size:10.5px;color:${s.dueSoon ? "#ff6b7a" : "var(--text-sec)"};margin-top:2px;">${escapeHtml(s.dueText)} · ${escapeHtml(s.cycle)} · Sonraki: ${escapeHtml(s.nextRenewalDate)}</div>
+      </div>
+      <strong style="font-size:12.5px;color:var(--accent,#00e664);flex-shrink:0;">${escapeHtml(s.priceText)}</strong>
+      <button type="button" class="btn btn-ghost btn-xs" data-sub-dis="${escapeHtml(s.id)}" title="Gizle">✕</button>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-sub-dis]").forEach((b) => b.addEventListener("click", async () => {
+    renderSubscriptionsUI(await apiPost("/api/subscriptions/dismiss", { id: b.dataset.subDis }));
+  }));
+}
+
+async function loadCreatorStudio() {
+  try { renderCreatorStudio(await apiGet("/api/creator")); } catch {}
+}
+
+function renderCreatorStudio(d) {
+  if (!d) return;
+  const an = d.analytics || {};
+  if ($("crTotFollowers")) $("crTotFollowers").textContent = Number(an.totalFollowers || 0).toLocaleString("tr-TR");
+  if ($("crTotViews")) $("crTotViews").textContent = Number(an.totalViews || 0).toLocaleString("tr-TR");
+  if ($("crTotLikes")) $("crTotLikes").textContent = Number(an.totalLikes || 0).toLocaleString("tr-TR");
+  if ($("crEngRate")) $("crEngRate").textContent = `%${an.engagementRate || 0}`;
+  if ($("crInsightsList")) {
+    $("crInsightsList").innerHTML = (an.insights || []).map((t) => `<div>• ${escapeHtml(t)}</div>`).join("");
+  }
+  const grid = $("crAccountsGrid");
+  if (!grid) return;
+  const accs = d.accounts || [];
+  if (!accs.length) {
+    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;font-size:12px;">Henüz ekli üretici kanalı yok. Sağ üstteki <strong>+ Kanal / Hesap Ekle</strong> butonuyla YouTube, TikTok, Instagram veya Kick kanalını ekle!</div>`;
+    return;
+  }
+  grid.innerHTML = accs.map((a) => `
+    <div class="card" style="border-left:3px solid ${a.platformColor || "#00e664"};">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <div>
+          <strong style="font-size:14px;">${a.platformIcon || "📈"} ${escapeHtml(a.name || a.handle)}</strong>
+          <div style="font-size:10.5px;color:var(--text-sec);">${escapeHtml(a.platformLabel)} · Güncelleme: ${escapeHtml(a.updatedAt || "--")}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="btn btn-ghost btn-xs" data-cr-ref="${escapeHtml(a.id)}" title="Canlı Çek">↻</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-cr-edit="${escapeHtml(a.id)}" title="Düzenle">✏️</button>
+          <button type="button" class="btn btn-danger btn-xs" data-cr-del="${escapeHtml(a.id)}" title="Sil">🗑</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
+        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;color:${a.platformColor};">${Number(a.followers || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Takipçi ${a.deltaFollowers > 0 ? `(+${a.deltaFollowers})` : ""}</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.views || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">İzlenme</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.likes || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Beğeni</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.comments || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Yorum</div></div>
+      </div>
+    </div>`).join("");
+
+  grid.querySelectorAll("[data-cr-ref]").forEach((b) => b.addEventListener("click", async () => {
+    setStatus("Kanal istatistikleri yenileniyor...");
+    const r = await apiPost("/api/creator/refresh", { id: b.dataset.crRef });
+    renderCreatorStudio(r);
+    setStatus(r.ok ? (r.message || "Güncellendi!") : (r.error || "Otomatik alınamadı."));
+  }));
+  grid.querySelectorAll("[data-cr-edit]").forEach((b) => b.addEventListener("click", () => {
+    const a = accs.find((x) => x.id === b.dataset.crEdit);
+    if (!a) return;
+    $("crFormBox")?.classList.remove("hidden");
+    $("crEditId").value = a.id;
+    $("crPlatform").value = a.platform || "youtube";
+    $("crHandle").value = a.handle || a.name || "";
+    $("crFollowers").value = a.followers || 0;
+    $("crViews").value = a.views || 0;
+    $("crLikes").value = a.likes || 0;
+    $("crComments").value = a.comments || 0;
+  }));
+  grid.querySelectorAll("[data-cr-del]").forEach((b) => b.addEventListener("click", async () => {
+    renderCreatorStudio(await apiPost("/api/creator/delete", { id: b.dataset.crDel }));
+  }));
+}
+
+async function loadPcTransitCards() {
+  try { renderPcTransitCards(await apiGet("/api/transit")); } catch {}
+}
+
+function renderPcTransitCards(d) {
+  const box = $("pcTransitList");
+  if (!box || !d) return;
+  const list = d.cards || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:12px;">Kart yok — '+ Kart Ekle' ile Tokart, İstanbulkart veya başka şehir kartı ekle!</div>`;
+    return;
+  }
+  box.innerHTML = list.map((c) => `
+    <div style="padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,${c.color || "#00e664"}20,rgba(7,14,10,0.95));border:1px solid ${c.lowBalance ? "rgba(250,204,21,0.7)" : `${c.color || "#00e664"}55`};">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+        <div>
+          <strong style="font-size:13px;">🚌 ${escapeHtml(c.name)}</strong>
+          <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(c.city)}${c.cardNo ? ` · No: ${escapeHtml(c.cardNo)}` : ""} · ~${c.ridesLeft} biniş kaldı${c.lowBalance ? " · ⚠️ Düşük Bakiye" : ""}</div>
+        </div>
+        <strong style="font-size:17px;color:${c.color || "#00e664"};">${Number(c.balance || 0).toFixed(2)} ₺</strong>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-xs btn-ghost" data-tc-adj="${escapeHtml(c.id)}" data-delta="-${Number(c.fare || 16)}">−1 Biniş (${c.fare}₺)</button>
+        <button type="button" class="btn btn-xs btn-primary" data-tc-adj="${escapeHtml(c.id)}" data-delta="50">+50 ₺</button>
+        <button type="button" class="btn btn-xs btn-primary" data-tc-adj="${escapeHtml(c.id)}" data-delta="100">+100 ₺</button>
+        ${c.topupUrl ? `<button type="button" class="btn btn-xs btn-ghost opera-link-btn" data-url="${escapeHtml(c.topupUrl)}">Yükleme ↗</button>` : ""}
+        <button type="button" class="btn btn-xs btn-danger" style="margin-left:auto;" data-tc-del="${escapeHtml(c.id)}">🗑</button>
+      </div>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-tc-adj]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await apiPost("/api/transit/adjust", { id: b.dataset.tcAdj, delta: Number(b.dataset.delta) });
+    renderPcTransitCards(r);
+    if (r.message) setStatus(r.message);
+  }));
+  box.querySelectorAll("[data-tc-del]").forEach((b) => b.addEventListener("click", async () => {
+    renderPcTransitCards(await apiPost("/api/transit/delete", { id: b.dataset.tcDel }));
+  }));
+  box.querySelectorAll(".opera-link-btn").forEach((b) => b.addEventListener("click", () => openExternalLink(b.dataset.url)));
+}
+
+function bindFaz3Modules() {
+  if ($("btnKickConnect")) $("btnKickConnect").addEventListener("click", async () => {
+    const u = ($("inpKickAccount")?.value || "").trim();
+    if (!u) { setStatus("Kick kullanıcı adını gir!"); return; }
+    setStatus("Kick hesabı bağlanıyor...");
+    const r = await apiPost("/api/kick/connect", { username: u });
+    renderKickTracker(r);
+    setStatus(r.message || r.error || "Tamamlandı");
+  });
+  if ($("btnKickAddChan")) $("btnKickAddChan").addEventListener("click", async () => {
+    const sl = ($("inpKickAddChan")?.value || "").trim();
+    if (!sl) return;
+    $("inpKickAddChan").value = "";
+    setStatus("Kick yayıncısı ekleniyor...");
+    const r = await apiPost("/api/kick/add", { slug: sl, favorite: true });
+    renderKickTracker(r);
+    setStatus(r.message || r.error || "Eklendi");
+  });
+  if ($("btnKickRefresh")) $("btnKickRefresh").addEventListener("click", async () => {
+    setStatus("Kick canlı yayınları yenileniyor...");
+    renderKickTracker(await apiPost("/api/kick/refresh", {}));
+    setStatus("Kick güncellendi!");
+  });
+  if ($("chkKickOnlyFav")) $("chkKickOnlyFav").addEventListener("change", async (e) => {
+    const r = await apiPost("/api/kick/prefs", { onlyFavoritesNotify: e.target.checked });
+    if (r.message) setStatus(r.message);
+  });
+
+  if ($("btnSubScanGoogle")) $("btnSubScanGoogle").addEventListener("click", async () => {
+    setStatus("Google hesabından abonelikler taranıyor...");
+    const r = await apiPost("/api/subscriptions/scan", {});
+    renderSubscriptionsUI(r);
+    setStatus(r.message || r.error || "Tarama tamamlandı");
+  });
+
+  if ($("btnCreatorToggleForm")) $("btnCreatorToggleForm").addEventListener("click", () => {
+    $("crEditId").value = "";
+    $("crHandle").value = ""; $("crFollowers").value = ""; $("crViews").value = ""; $("crLikes").value = ""; $("crComments").value = "";
+    $("crFormBox")?.classList.toggle("hidden");
+  });
+  if ($("btnCrCancel")) $("btnCrCancel").addEventListener("click", () => $("crFormBox")?.classList.add("hidden"));
+  if ($("btnCrSave")) $("btnCrSave").addEventListener("click", async () => {
+    setStatus("Kanal kaydediliyor ve istatistikler çekiliyor...");
+    const r = await apiPost("/api/creator/save", {
+      id: $("crEditId")?.value || "",
+      platform: $("crPlatform")?.value || "youtube",
+      handle: $("crHandle")?.value || "",
+      followers: Number($("crFollowers")?.value || 0),
+      views: Number($("crViews")?.value || 0),
+      likes: Number($("crLikes")?.value || 0),
+      comments: Number($("crComments")?.value || 0),
+    });
+    if (r.ok) {
+      $("crFormBox")?.classList.add("hidden");
+      renderCreatorStudio(r);
+      setStatus(r.message || "Kanal kaydedildi!");
+    } else setStatus(r.error || "Hata");
+  });
+
+  if ($("btnTransitToggleForm")) $("btnTransitToggleForm").addEventListener("click", () => $("pcTransitForm")?.classList.toggle("hidden"));
+  if ($("btnPcTransitSave")) $("btnPcTransitSave").addEventListener("click", async () => {
+    const r = await apiPost("/api/transit/save", {
+      templateKey: $("selPcTransitTpl")?.value || "tokart",
+      name: $("inpPcTransitName")?.value || "",
+      balance: Number($("inpPcTransitBal")?.value || 0),
+      fare: Number($("inpPcTransitFare")?.value || 16),
+      cardNo: $("inpPcTransitNo")?.value || "",
+      topupUrl: $("inpPcTransitUrl")?.value || "",
+    });
+    if (r.ok) {
+      $("pcTransitForm")?.classList.add("hidden");
+      $("inpPcTransitName").value = ""; $("inpPcTransitNo").value = ""; $("inpPcTransitUrl").value = "";
+      renderPcTransitCards(r);
+      setStatus(r.message || "Kart eklendi!");
+    }
+  });
+}
+
+// ==================== FAZ 2: MEDYA İNDİRİCİ, GOODBYEDPI, SPOTIFY DESKTOP WIDGET & PLANLAYICI ====================
+let mediaPollTmr = null;
+let desktopSpWidgetOpen = false;
+
+async function toggleDesktopSpotifyWidget(forceOpen = null) {
+  const want = forceOpen === null ? !desktopSpWidgetOpen : !!forceOpen;
+  const r = await apiPost("/api/spotify/desktop-widget", { open: want });
+  desktopSpWidgetOpen = !!r.open;
+  if ($("btnToggleDesktopSpotify")) {
+    $("btnToggleDesktopSpotify").textContent = desktopSpWidgetOpen ? "⏹ Masaüstü Widget'ı Kapat" : "↗ Masaüstünde Aç";
+    $("btnToggleDesktopSpotify").classList.toggle("btn-danger", desktopSpWidgetOpen);
+    $("btnToggleDesktopSpotify").classList.toggle("btn-primary", !desktopSpWidgetOpen);
+  }
+  if (r.message) setStatus(r.message);
+}
+
+async function loadMediaStatus() {
+  try {
+    const d = await apiGet("/api/media/status");
+    renderMediaJobsAndHistory(d);
+    const hasActive = (d.activeJobs || []).some((j) => j.status === "downloading");
+    if (hasActive && !mediaPollTmr) {
+      mediaPollTmr = setInterval(loadMediaStatus, 1200);
+    } else if (!hasActive && mediaPollTmr) {
+      clearInterval(mediaPollTmr);
+      mediaPollTmr = null;
+    }
+  } catch {}
+}
+
+function renderMediaJobsAndHistory(d) {
+  const jBox = $("mediaJobsList");
+  const hBox = $("mediaHistoryList");
+  if (jBox) {
+    const jobs = (d.activeJobs || []).filter((j) => j.status === "downloading" || j.status === "error").slice(-3);
+    jBox.innerHTML = jobs.map((j) => `
+      <div style="padding:7px 9px;border-radius:9px;background:rgba(0,230,100,0.08);border:1px solid ${j.status === "error" ? "rgba(255,79,98,0.5)" : "rgba(0,230,100,0.3)"};margin-bottom:5px;font-size:11.5px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(j.title || j.platform)}</span>
+          <span>${escapeHtml(j.message || "")}</span>
+        </div>
+        ${j.status === "downloading" ? `<div style="height:4px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:5px;overflow:hidden;"><div style="width:${j.progress || 10}%;height:100%;background:var(--accent,#00e664);"></div></div>` : ""}
+      </div>`).join("");
+  }
+  if (hBox) {
+    const hist = d.history || [];
+    if (!hist.length) {
+      hBox.innerHTML = `<div class="text-muted" style="font-size:11.5px;">Henüz indirilen dosya yok. Yukarıya link yapıştırıp MP4, Ses veya Resim indirebilirsin.</div>`;
+    } else {
+      hBox.innerHTML = hist.slice(0, 10).map((h) => `
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(6,12,9,0.82);border:1px solid rgba(255,255,255,0.07);">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(h.title || h.fileName)}</div>
+            <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(h.fileName)} · ${escapeHtml(h.sizeText || "")}</div>
+          </div>
+          ${h.exists ? `<a class="btn btn-ghost btn-xs" href="/api/media/file?id=${encodeURIComponent(h.id)}" download style="text-decoration:none;">⬇</a>` : ""}
+        </div>`).join("");
+    }
+  }
+}
+
+async function loadGoodbyeDpiStatus() {
+  try {
+    const d = await apiGet("/api/goodbyedpi");
+    if ($("gdpiBadge")) {
+      $("gdpiBadge").textContent = d.statusLabel || "Hazır";
+      $("gdpiBadge").className = d.running ? "badge-ready" : "badge-cat";
+    }
+    if ($("gdpiDesc")) {
+      const pInfo = d.exePath || d.cmdPath || (d.serviceExists ? "Windows Servisi (GoodbyeDPI)" : "Klasör yolu aşağıdan eklenebilir");
+      $("gdpiDesc").textContent = `Algılanan: ${pInfo}`;
+    }
+    if ($("inpGdpiPath") && document.activeElement !== $("inpGdpiPath") && d.customPath) {
+      $("inpGdpiPath").value = d.customPath;
+    }
+  } catch {}
+}
+
+async function loadPcPlanner() {
+  try {
+    const d = await apiGet("/api/planner");
+    renderPcPlanner(d.items || []);
+  } catch {}
+}
+
+function renderPcPlanner(items) {
+  const box = $("pcPlanList");
+  if (!box) return;
+  if ($("pcPlanCount")) $("pcPlanCount").textContent = `${items.length} plan`;
+  if (!items.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:10px;">Henüz günlük plan yok. Saat ve bildirim hedefini seçip ekleyebilirsin!</div>`;
+    return;
+  }
+  box.innerHTML = items.map((p) => `
+    <div class="mi-row ${p.doneToday ? "done" : ""}">
+      <button type="button" class="mi-chk ${p.doneToday ? "on" : ""}" data-pl-tog="${escapeHtml(p.id)}">${p.doneToday ? "✓" : ""}</button>
+      <strong style="font-size:12.5px;color:var(--accent,#00e664);font-variant-numeric:tabular-nums;flex-shrink:0;">${escapeHtml(p.time)}</strong>
+      <div style="flex:1;min-width:0;">
+        <div class="mi-txt" style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.title)}</div>
+        <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}</div>
+      </div>
+      <button type="button" class="btn btn-danger btn-xs" data-pl-del="${escapeHtml(p.id)}">✕</button>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-pl-tog]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await apiPost("/api/planner/toggle", { id: b.dataset.plTog });
+    renderPcPlanner(r.items || []);
+  }));
+  box.querySelectorAll("[data-pl-del]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await apiPost("/api/planner/delete", { id: b.dataset.plDel });
+    renderPcPlanner(r.items || []);
+  }));
+}
+
+function bindFaz2Tools() {
+  if ($("btnSpPopout")) $("btnSpPopout").addEventListener("click", () => toggleDesktopSpotifyWidget(true));
+  if ($("btnToggleDesktopSpotify")) $("btnToggleDesktopSpotify").addEventListener("click", () => toggleDesktopSpotifyWidget(null));
+  apiGet("/api/spotify/desktop-widget").then((r) => {
+    desktopSpWidgetOpen = !!r?.open;
+    if ($("btnToggleDesktopSpotify")) {
+      $("btnToggleDesktopSpotify").textContent = desktopSpWidgetOpen ? "⏹ Masaüstü Widget'ı Kapat" : "↗ Masaüstünde Aç";
+    }
+  }).catch(() => {});
+
+  if ($("btnMediaOpenFolder")) $("btnMediaOpenFolder").addEventListener("click", () => apiPost("/api/media/open-folder", {}));
+  if ($("btnMediaInspect")) $("btnMediaInspect").addEventListener("click", async () => {
+    const u = ($("inpMediaUrl")?.value || "").trim();
+    if (!u) { setStatus("Önce bir video veya resim linki yapıştır!"); return; }
+    setStatus("Link inceleniyor...");
+    const r = await apiPost("/api/media/inspect", { url: u });
+    if (!r.ok) { setStatus(r.error || "İncelenemedi."); return; }
+    $("mediaPreviewBox")?.classList.remove("hidden");
+    if ($("mediaPrevThumb")) { $("mediaPrevThumb").src = r.thumbnail || ""; $("mediaPrevThumb").style.display = r.thumbnail ? "block" : "none"; }
+    if ($("mediaPrevTitle")) $("mediaPrevTitle").textContent = r.title || "Medya";
+    if ($("mediaPrevMeta")) $("mediaPrevMeta").textContent = `${r.platform || ""}${r.durationText ? ` · ${r.durationText}` : ""}`;
+    setStatus("Medya hazır — indirme formatını seç!");
+  });
+  document.querySelectorAll(".media-dl-btn").forEach((btn) => btn.addEventListener("click", async () => {
+    const u = ($("inpMediaUrl")?.value || "").trim();
+    if (!u) { setStatus("Önce bir link yapıştır!"); return; }
+    const fmt = btn.dataset.fmt || "mp4_best";
+    setStatus("İndirme başlatılıyor...");
+    const r = await apiPost("/api/media/download", { url: u, format: fmt });
+    if (r.ok) {
+      renderMediaJobsAndHistory(r);
+      if (!mediaPollTmr) mediaPollTmr = setInterval(loadMediaStatus, 1200);
+      setStatus("⬇️ İndirme arka planda başladı!");
+    } else {
+      setStatus(r.error || "İndirilemedi.");
+    }
+  }));
+
+  if ($("btnGdpiStart")) $("btnGdpiStart").addEventListener("click", async () => {
+    setStatus("GoodbyeDPI başlatılıyor...");
+    const r = await apiPost("/api/goodbyedpi/toggle", { enabled: true });
+    setStatus(r.ok ? (r.message || "GoodbyeDPI açıldı!") : (r.error || "Başlatılamadı."));
+    loadGoodbyeDpiStatus();
+  });
+  if ($("btnGdpiStop")) $("btnGdpiStop").addEventListener("click", async () => {
+    setStatus("GoodbyeDPI kapatılıyor...");
+    const r = await apiPost("/api/goodbyedpi/toggle", { enabled: false });
+    setStatus(r.ok ? (r.message || "GoodbyeDPI kapatıldı.") : (r.error || "Kapatılamadı."));
+    loadGoodbyeDpiStatus();
+  });
+  if ($("btnGdpiSavePath")) $("btnGdpiSavePath").addEventListener("click", async () => {
+    const r = await apiPost("/api/goodbyedpi/path", { path: $("inpGdpiPath")?.value || "" });
+    setStatus(r.installed ? "✓ GoodbyeDPI yolu kaydedildi ve algılandı!" : "Yol kaydedildi (bu konumda goodbyedpi.exe/.cmd bulunamadı).");
+    loadGoodbyeDpiStatus();
+  });
+
+  if ($("btnPcAddPlan")) $("btnPcAddPlan").addEventListener("click", async () => {
+    const title = ($("inpPcPlanTitle")?.value || "").trim();
+    if (!title) { setStatus("Plan başlığı yaz!"); return; }
+    const time = $("inpPcPlanTime")?.value || "18:00";
+    const notifyTarget = $("selPcPlanTarget")?.value || "both";
+    const r = await apiPost("/api/planner/save", { title, time, notifyTarget });
+    if (r.ok) {
+      $("inpPcPlanTitle").value = "";
+      renderPcPlanner(r.items || []);
+      setStatus(r.message || "Plan eklendi!");
+    }
+  });
+}
+
+// ==================== MOBILE-STYLE SCROLL & DRAG WHEEL FOR PC TIMER INPUTS (#24) ====================
+function bindPcWheelTimerInputs() {
+  const specs = [
+    { id: "inpLockHr", min: 0, max: 24 },
+    { id: "inpLockMin", min: 0, max: 59 },
+    { id: "inpLockSec", min: 0, max: 59 },
+  ];
+  specs.forEach(({ id, min, max }) => {
+    const inp = $(id);
+    if (!inp) return;
+    inp.max = String(max);
+    const cell = inp.closest(".t-cap-cell") || inp;
+    const stepVal = (delta) => {
+      let v = parseInt(inp.value, 10);
+      if (isNaN(v)) v = 0;
+      const span = max - min + 1;
+      v = ((v - min + delta) % span + span) % span + min;
+      inp.value = String(v);
+    };
+    cell.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      stepVal(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    let dragY = null;
+    cell.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      dragY = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (dragY === null) return;
+      const dy = dragY - e.clientY;
+      if (Math.abs(dy) >= 14) {
+        stepVal(dy > 0 ? 1 : -1);
+        dragY = e.clientY;
+      }
+    });
+    window.addEventListener("pointerup", () => { dragY = null; });
+  });
+}
+
+// ==================== PC DEFTER & EKSİKLER LİSTESİ (#9, #16) ====================
+let pcNotebooks = [];
+let pcMissing = [];
+let pcActiveNbId = "";
+
+async function loadPcNotesFromServer() {
+  try {
+    const r = await apiGet("/api/notes");
+    if (r && r.ok) {
+      pcNotebooks = r.notebooks || [];
+      pcMissing = r.missingItems || [];
+      renderPcNotebooks();
+      renderPcMissing();
+    }
+  } catch {}
+}
+
+async function pushPcNotesDelta(nbDelta, miDelta) {
+  try {
+    const r = await apiPost("/api/notes/sync", {
+      notebooks: nbDelta || [],
+      missingItems: miDelta || [],
+    });
+    if (r && r.ok) {
+      pcNotebooks = r.notebooks || [];
+      pcMissing = r.missingItems || [];
+      renderPcNotebooks();
+      renderPcMissing();
+    }
+  } catch {}
+}
+
+function renderPcNotebooks() {
+  const listEl = $("pcNbPageList");
+  if (!listEl) return;
+  if (!pcNotebooks.length) {
+    listEl.innerHTML = `<div class="text-muted" style="font-size:11.5px;padding:8px 4px;">Henüz başlık yok. <strong>+ Yeni Başlık Aç</strong>'a bas.</div>`;
+    if (!pcActiveNbId) {
+      if ($("pcNbTitle")) $("pcNbTitle").value = "";
+      if ($("pcNbContent")) $("pcNbContent").value = "";
+    }
+    return;
+  }
+  if (!pcActiveNbId || !pcNotebooks.some((x) => x.id === pcActiveNbId)) {
+    pcActiveNbId = pcNotebooks[0].id;
+  }
+  listEl.innerHTML = pcNotebooks.map((n) => `
+    <button type="button" class="nb-page-item ${n.id === pcActiveNbId ? "active" : ""}" data-nb-id="${escapeHtml(n.id)}">
+      <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(n.title || "Başlıksız")}</div>
+      <div style="font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHtml((n.content || "").slice(0, 40) || "Boş sayfa")}</div>
+    </button>`).join("");
+
+  listEl.querySelectorAll("[data-nb-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pcActiveNbId = btn.dataset.nbId;
+      renderPcNotebooks();
+    });
+  });
+
+  const cur = pcNotebooks.find((x) => x.id === pcActiveNbId);
+  if (cur) {
+    if ($("pcNbTitle") && document.activeElement !== $("pcNbTitle")) $("pcNbTitle").value = cur.title || "";
+    if ($("pcNbContent") && document.activeElement !== $("pcNbContent")) $("pcNbContent").value = cur.content || "";
+  }
+}
+
+function renderPcMissing() {
+  const box = $("pcMiList");
+  if (!box) return;
+  const openCnt = pcMissing.filter((x) => !x.done).length;
+  if ($("pcMiCount")) $("pcMiCount").textContent = `${openCnt} eksik`;
+  if (!pcMissing.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:14px;">Eksikler listesi boş — PC'den veya telefondan (internetsiz bile!) ekleyebilirsin.</div>`;
+    return;
+  }
+  box.innerHTML = pcMissing.map((m) => `
+    <div class="mi-row ${m.done ? "done" : ""}">
+      <button type="button" class="mi-chk ${m.done ? "on" : ""}" data-mi-tog="${escapeHtml(m.id)}">${m.done ? "✓" : ""}</button>
+      <div style="flex:1;min-width:0;">
+        <div class="mi-txt" style="font-size:12.5px;font-weight:700;word-break:break-word;">${escapeHtml(m.text)}</div>
+        ${m.qty ? `<div style="font-size:10px;color:var(--text-sec);">${escapeHtml(m.qty)}</div>` : ""}
+      </div>
+      <button type="button" class="btn btn-danger btn-xs" data-mi-del="${escapeHtml(m.id)}">✕</button>
+    </div>`).join("");
+
+  box.querySelectorAll("[data-mi-tog]").forEach((b) => b.addEventListener("click", () => {
+    const it = pcMissing.find((x) => x.id === b.dataset.miTog);
+    if (!it) return;
+    pushPcNotesDelta([], [{ ...it, done: !it.done, updatedAt: Date.now() }]);
+  }));
+  box.querySelectorAll("[data-mi-del]").forEach((b) => b.addEventListener("click", () => {
+    const it = pcMissing.find((x) => x.id === b.dataset.miDel);
+    if (!it) return;
+    pushPcNotesDelta([], [{ ...it, deleted: true, updatedAt: Date.now() }]);
+  }));
+}
+
+function bindPcNotesWorkspace() {
+  const saveCurrentNb = async () => {
+    const title = ($("pcNbTitle")?.value || "").trim() || "Yeni Sayfa";
+    const content = $("pcNbContent")?.value || "";
+    const id = pcActiveNbId || `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    pcActiveNbId = id;
+    await pushPcNotesDelta([{ id, title, content, deleted: false, updatedAt: Date.now() }], []);
+    if ($("pcNbSavedHint")) $("pcNbSavedHint").textContent = `✓ Kaydedildi & telefonla eşlendi (${new Date().toLocaleTimeString("tr-TR")})`;
+  };
+  let nbDebounce = null;
+  const scheduleNbSave = () => {
+    clearTimeout(nbDebounce);
+    nbDebounce = setTimeout(saveCurrentNb, 700);
+  };
+  if ($("btnPcNewNotebook")) $("btnPcNewNotebook").addEventListener("click", async () => {
+    const id = `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    pcActiveNbId = id;
+    await pushPcNotesDelta([{ id, title: "Yeni Başlık", content: "", deleted: false, updatedAt: Date.now() }], []);
+    $("pcNbTitle")?.focus();
+    $("pcNbTitle")?.select();
+  });
+  if ($("btnPcSaveNb")) $("btnPcSaveNb").addEventListener("click", saveCurrentNb);
+  if ($("btnPcSyncNotes")) $("btnPcSyncNotes").addEventListener("click", async () => { await loadPcNotesFromServer(); setStatus("📓 Defter ve Eksikler senkronize edildi!"); });
+  if ($("btnPcDelNb")) $("btnPcDelNb").addEventListener("click", async () => {
+    if (!pcActiveNbId) return;
+    const cur = pcNotebooks.find((x) => x.id === pcActiveNbId);
+    if (!cur) return;
+    pcActiveNbId = "";
+    await pushPcNotesDelta([{ ...cur, deleted: true, updatedAt: Date.now() }], []);
+    setStatus(`'${cur.title}' sayfası silindi.`);
+  });
+  if ($("pcNbTitle")) $("pcNbTitle").addEventListener("input", scheduleNbSave);
+  if ($("pcNbContent")) $("pcNbContent").addEventListener("input", scheduleNbSave);
+
+  const addMissing = async () => {
+    const text = ($("pcMiText")?.value || "").trim();
+    if (!text) return;
+    const qty = ($("pcMiQty")?.value || "").trim();
+    const id = `mi_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    $("pcMiText").value = "";
+    if ($("pcMiQty")) $("pcMiQty").value = "";
+    await pushPcNotesDelta([], [{ id, text, qty, done: false, deleted: false, updatedAt: Date.now() }]);
+  };
+  if ($("btnPcAddMi")) $("btnPcAddMi").addEventListener("click", addMissing);
+  if ($("pcMiText")) $("pcMiText").addEventListener("keydown", (e) => { if (e.key === "Enter") addMissing(); });
+}
+
+// ==================== CUSTOM UNLIMITED PHOTO TIMERS (PC — SYNCED WITH PHONE!) ====================
+let pcCustomTimers = [];
+let pcCtMode = "duration";
+let pcCtColor = "#00e664";
+let pcCtImageData = null;
+
+function fmtPcCtDur(sec) {
+  const rem = Math.max(0, Math.floor(sec || 0));
+  const d = Math.floor(rem / 86400);
+  const h = Math.floor((rem % 86400) / 3600);
+  const m = Math.floor((rem % 3600) / 60);
+  const s = rem % 60;
+  if (d > 0) return `${d}g ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  if (h > 0) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function compressPcCtImage(file, maxW = 360, maxH = 220) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(img.width * scale));
+        cv.height = Math.max(1, Math.round(img.height * scale));
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        resolve(cv.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadPcCustomTimers() {
+  try {
+    const r = await apiGet("/api/custom-timers");
+    if (r && Array.isArray(r.timers)) {
+      pcCustomTimers = r.timers;
+      renderPcCustomTimers();
+    }
+  } catch {}
+}
+
+function setPcCtMode(m) {
+  pcCtMode = m === "target" ? "target" : "duration";
+  $("pcCtModeDur")?.classList.toggle("btn-primary", pcCtMode === "duration");
+  $("pcCtModeDur")?.classList.toggle("btn-ghost", pcCtMode !== "duration");
+  $("pcCtModeTgt")?.classList.toggle("btn-primary", pcCtMode === "target");
+  $("pcCtModeTgt")?.classList.toggle("btn-ghost", pcCtMode !== "target");
+  $("pcCtDurWrap")?.classList.toggle("hidden", pcCtMode !== "duration");
+  $("pcCtTgtWrap")?.classList.toggle("hidden", pcCtMode !== "target");
+}
+
+function pickPcCtColor(col) {
+  pcCtColor = col || "#00e664";
+  document.querySelectorAll("#pcCtColors .pc-ct-dot").forEach((d) => d.classList.toggle("sel", d.dataset.col === pcCtColor));
+}
+
+function resetPcCtForm() {
+  if ($("pcCtId")) $("pcCtId").value = "";
+  if ($("pcCtName")) $("pcCtName").value = "";
+  if ($("pcCtDays")) $("pcCtDays").value = "0";
+  if ($("pcCtHrs")) $("pcCtHrs").value = "0";
+  if ($("pcCtMins")) $("pcCtMins").value = "15";
+  if ($("pcCtSecs")) $("pcCtSecs").value = "0";
+  if ($("pcCtTargetIso")) $("pcCtTargetIso").value = "";
+  if ($("pcCtFinishAct")) $("pcCtFinishAct").value = "notify";
+  setPcCtMode("duration");
+  pickPcCtColor("#00e664");
+  pcCtImageData = "";
+  $("pcCtImgPrev")?.classList.add("hidden");
+  $("pcCtImgClr")?.classList.add("hidden");
+}
+
+function editPcCustomTimer(id) {
+  const t = pcCustomTimers.find((x) => x.id === id);
+  if (!t) return;
+  $("pcCtForm")?.classList.remove("hidden");
+  $("pcCtId").value = t.id;
+  $("pcCtName").value = t.name || "";
+  setPcCtMode(t.mode || "duration");
+  if (t.mode === "target") {
+    $("pcCtTargetIso").value = (t.targetIso || "").slice(0, 16);
+  } else {
+    const tot = t.totalSeconds || 60;
+    $("pcCtDays").value = Math.floor(tot / 86400);
+    $("pcCtHrs").value = Math.floor((tot % 86400) / 3600);
+    $("pcCtMins").value = Math.floor((tot % 3600) / 60);
+    $("pcCtSecs").value = tot % 60;
+  }
+  pickPcCtColor(t.color || "#00e664");
+  if ($("pcCtFinishAct")) $("pcCtFinishAct").value = t.finishAction || "notify";
+  pcCtImageData = null;
+  if (t.imageData) {
+    $("pcCtImgPrev").src = t.imageData;
+    $("pcCtImgPrev").classList.remove("hidden");
+    $("pcCtImgClr").classList.remove("hidden");
+  } else {
+    $("pcCtImgPrev").classList.add("hidden");
+    $("pcCtImgClr").classList.add("hidden");
+  }
+}
+
+function renderPcCustomTimers() {
+  const box = $("pcCtGrid");
+  if (!box) return;
+  if (!pcCustomTimers.length) {
+    box.innerHTML = `<div class="text-muted" style="grid-column:1/-1;font-size:11.5px;text-align:center;padding:16px 6px;">Henüz özel sayacın yok. Yukarıdan <strong>+ Yeni Sayaç Ekle</strong> diyerek isim, resim ve istediğin süreyle sayaç oluşturabilirsin!</div>`;
+    return;
+  }
+  box.innerHTML = pcCustomTimers.map((t) => {
+    const col = t.color || "#00e664";
+    const pct = t.totalSeconds > 0 ? Math.max(0, Math.min(100, Math.round((t.remainingSeconds / t.totalSeconds) * 100))) : 0;
+    const stTxt = t.finished ? "✅ BİTTİ!" : (t.running ? "● ÇALIŞIYOR" : "⏸ DURAKLATILDI");
+    return `
+      <div class="pc-ct-card" style="border-color:${col}55;">
+        ${t.imageData ? `<img class="pc-ct-banner" src="${t.imageData}" alt="${escapeHtml(t.name)}" />` : ""}
+        <div class="pc-ct-body">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</strong>
+            <span style="font-size:10px;font-weight:800;color:${col};flex-shrink:0;">${escapeHtml(t.finishActionLabel || "🔔 Bildir")}</span>
+          </div>
+          <div class="pc-ct-digits" style="color:${col};" data-pcct-dig="${escapeHtml(t.id)}">${fmtPcCtDur(t.remainingSeconds)}</div>
+          <div class="pc-ct-prog"><div style="width:${pct}%;background:${col};" data-pcct-bar="${escapeHtml(t.id)}"></div></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;">
+            <span style="font-size:10px;color:var(--text-sec);font-weight:700;">${stTxt}</span>
+            <div style="display:flex;gap:4px;">
+              ${t.mode !== "target" ? `<button type="button" class="btn btn-xs ${t.running ? "btn-ghost" : "btn-primary"}" data-ct-act="toggle" data-ct-id="${escapeHtml(t.id)}">${t.running ? "⏸" : "▶"}</button>` : ""}
+              ${t.mode !== "target" ? `<button type="button" class="btn btn-xs btn-ghost" data-ct-act="reset" data-ct-id="${escapeHtml(t.id)}" title="Sıfırla">↺</button>` : ""}
+              <button type="button" class="btn btn-xs btn-ghost" data-ct-act="edit" data-ct-id="${escapeHtml(t.id)}" title="Düzenle">✏️</button>
+              <button type="button" class="btn btn-xs btn-danger" data-ct-act="delete" data-ct-id="${escapeHtml(t.id)}" title="Sil">🗑</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+
+  box.querySelectorAll("[data-ct-act]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.ctId;
+      const act = btn.dataset.ctAct;
+      if (act === "edit") { editPcCustomTimer(id); return; }
+      const r = await apiPost("/api/custom-timers/control", { id, action: act });
+      if (r.ok) {
+        pcCustomTimers = r.timers || [];
+        renderPcCustomTimers();
+        if (r.message) setStatus(r.message);
+      }
+    });
+  });
+}
+
+function bindPcCustomTimers() {
+  if ($("btnPcCtToggleForm")) $("btnPcCtToggleForm").addEventListener("click", () => {
+    const f = $("pcCtForm");
+    if (!f) return;
+    const willShow = f.classList.contains("hidden");
+    f.classList.toggle("hidden", !willShow);
+    if (willShow) resetPcCtForm();
+  });
+  if ($("btnPcCtCancel")) $("btnPcCtCancel").addEventListener("click", () => { $("pcCtForm")?.classList.add("hidden"); resetPcCtForm(); });
+  if ($("pcCtModeDur")) $("pcCtModeDur").addEventListener("click", () => setPcCtMode("duration"));
+  if ($("pcCtModeTgt")) $("pcCtModeTgt").addEventListener("click", () => setPcCtMode("target"));
+  document.querySelectorAll("#pcCtColors .pc-ct-dot").forEach((d) => d.addEventListener("click", () => pickPcCtColor(d.dataset.col)));
+  if ($("pcCtImgInp")) $("pcCtImgInp").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressPcCtImage(file);
+      pcCtImageData = dataUrl;
+      $("pcCtImgPrev").src = dataUrl;
+      $("pcCtImgPrev").classList.remove("hidden");
+      $("pcCtImgClr").classList.remove("hidden");
+    } catch { setStatus("Resim yüklenemedi."); }
+    e.target.value = "";
+  });
+  if ($("pcCtImgClr")) $("pcCtImgClr").addEventListener("click", () => {
+    pcCtImageData = "";
+    $("pcCtImgPrev")?.classList.add("hidden");
+    $("pcCtImgClr")?.classList.add("hidden");
+  });
+  if ($("btnPcCtSave")) $("btnPcCtSave").addEventListener("click", async () => {
+    const payload = {
+      id: $("pcCtId")?.value || "",
+      name: ($("pcCtName")?.value || "").trim() || "Özel Sayaç",
+      mode: pcCtMode,
+      days: Number($("pcCtDays")?.value || 0),
+      hours: Number($("pcCtHrs")?.value || 0),
+      mins: Number($("pcCtMins")?.value || 0),
+      secs: Number($("pcCtSecs")?.value || 0),
+      targetIso: $("pcCtTargetIso")?.value || "",
+      color: pcCtColor,
+      finishAction: $("pcCtFinishAct")?.value || "notify",
+      autoStart: true,
+    };
+    if (pcCtImageData !== null) payload.imageData = pcCtImageData;
+    const r = await apiPost("/api/custom-timers/save", payload);
+    if (r.ok) {
+      pcCustomTimers = r.timers || [];
+      $("pcCtForm")?.classList.add("hidden");
+      resetPcCtForm();
+      renderPcCustomTimers();
+      setStatus(r.message || "Özel sayaç kaydedildi!");
+    } else {
+      setStatus(r.error || "Sayaç kaydedilemedi.");
+    }
+  });
+  setInterval(() => {
+    for (const t of pcCustomTimers) {
+      if (t.running && t.remainingSeconds > 0) {
+        t.remainingSeconds = Math.max(0, t.remainingSeconds - 1);
+        const dEl = document.querySelector(`[data-pcct-dig="${t.id}"]`);
+        if (dEl) dEl.textContent = fmtPcCtDur(t.remainingSeconds);
+        const bEl = document.querySelector(`[data-pcct-bar="${t.id}"]`);
+        if (bEl && t.totalSeconds > 0) bEl.style.width = `${Math.round((t.remainingSeconds / t.totalSeconds) * 100)}%`;
+      }
+    }
+  }, 1000);
+}
+
+// ==================== GLOBAL SERVICE SEARCH (PC — Ctrl+K) ====================
+function normTrGlobal(s) {
+  return String(s || "").toLowerCase()
+    .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/İ/g, "i")
+    .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function selectPcDeviceCategory(cat) {
+  openDevicesWorkspace();
+  const list = state.devices || [];
+  const hit = list.find((d) => String(d.category || "").toLowerCase().includes(cat.toLowerCase()));
+  if (hit) {
+    const card = document.querySelector(`.device-card[data-id="${CSS.escape(hit.instanceId)}"]`);
+    if (card) card.click();
+  }
+}
+
+const PC_SERVICES = [
+  { ico: "🏷️", title: "Steam & Epic Oyun İndirimleri", sub: "Canlı TL fiyatları, favoriler, ücretsiz oyunlar", cat: "İndirimler", kw: "indirim steam epic games ucuz oyun bedava ucretsiz firsat tl", go: () => { openDealsWorkspace(); $("btnDealsSubAll")?.click(); } },
+  { ico: "🎉", title: "Özel & Mevsimsel İndirimler", sub: "Yaz, Kış, MEGA ve etkinlik indirimleri", cat: "İndirimler", kw: "ozel indirim yaz indirimleri kis sonbahar bahar mega cadilar bayrami", go: () => { openDealsWorkspace(); $("btnDealsSubSpecial")?.click(); } },
+  { ico: "📚", title: "PDF Özet & Birleştirici (20 PDF)", sub: "PDF birleştir, bölüm sırasına göre özetle", cat: "PDF Özet", kw: "pdf ozet birlestir ders calisma not soru rehber merge", go: () => openStudyWorkspace() },
+  { ico: "📓", title: "Defterim & Eksikler Listesi", sub: "Başlıklı düz defter ve PC + Mobil senkron eksikler listesi", cat: "Defter", kw: "defter not baslik eksikler alisveris liste senkron", go: () => openNotesWorkspace() },
+  { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X, Kick video/MP3/resim indir", cat: "Araçlar", kw: "video indir resim indir mp4 mp3 savefrom ytdlp link medya", go: () => openToolsWorkspace() },
+  { ico: "🛡️", title: "GoodbyeDPI Tek Tık Aç / Kapat", sub: "PC GoodbyeDPI kontrolü ve özel klasör ayarı", cat: "Araçlar", kw: "goodbyedpi dpi engelleme ac kapat turkey dns", go: () => openToolsWorkspace() },
+  { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutin planla (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Araçlar", kw: "planlayici gunluk plan saat hatirlatici bildirim rutin", go: () => openToolsWorkspace() },
+  { ico: "🎵", title: "Bağımsız Ekran Üstü Spotify Widget'ı", sub: "Tüm Windows ekranında sürüklenebilir mini Spotify penceresi", cat: "Ayarlar", kw: "spotify widget mini pencere ekran ustu masaustu", go: () => toggleDesktopSpotifyWidget(true) },
+  { ico: "🟢", title: "Kick Canlı Yayın Takibi & Favoriler", sub: "Kick hesabı bağla, favori yayıncılar canlı olunca bildirim al", cat: "Sosyal Medya", kw: "kick canli yayin yayinci favori takip bildirim", go: () => { openSeriesWorkspace(); loadKickTracker(); return "kickChannelsGrid"; } },
+  { ico: "💳", title: "Abonelik Takibi (Google Play & Kick)", sub: "Google hesabından otomatik abonelik ve yaklaşan ödeme uyarıları", cat: "Araçlar", kw: "abonelik play store google play kick odeme fatura yenileme", go: () => { openToolsWorkspace(); return "subListBox"; } },
+  { ico: "📈", title: "İçerik Üretici Stüdyosu & Analiz", sub: "YouTube, TikTok, Instagram, Kick istatistikleri ve büyüme analizi", cat: "Üretici", kw: "icerik uretici analiz istatistik youtube tiktok instagram takipci abone begeni yorum", go: () => openCreatorWorkspace() },
+  { ico: "🚌", title: "Ulaşım Kartları (Tokart, İstanbulkart vb.)", sub: "Tokart ve diğer şehir kartları bakiye, biniş ve yükleme merkezi", cat: "Araçlar", kw: "tokart istanbulkart ankarakart izmirim kentkart ulasim kart bakiye otobus", go: () => { openToolsWorkspace(); return "pcTransitList"; } },
+  { ico: "⌚", title: "Akıllı Kol Saati & Bluetooth", sub: "Samsung Galaxy Watch 6, manuel model ekleme ve Bluetooth bağlantısı", cat: "Ayarlar", kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { openSettingsWorkspace(); loadPcSmartwatches(false); return "pcWatchList"; } },
+  { ico: "🔌", title: "Manuel Cihaz & Driver Ekleme", sub: "Kendi fare, klavye veya donanım sürücünü ekle ve tek tıkla aç", cat: "Ayarlar", kw: "manuel driver surucu cihaz ekle logitech razer donanim", go: () => { openSettingsWorkspace(); loadPcCustomDrivers(); return "manualDriverCard"; } },
+  { ico: "🧩", title: "Menü & Düzen Özelleştirme", sub: "Sol menüdeki tüm sayfaların sırasını ve görünürlüğünü düzenle", cat: "Ayarlar", kw: "duzen sira ozellestir menu yer degistir gizle goster", go: () => { openSettingsWorkspace(); return "pcNavOrderEditor"; } },
+  { ico: "🎮", title: "LoL & CS2 Oto Maç Kabul", sub: "LoL ve CS2 maç bulunca sessizce onayla", cat: "Sistem", kw: "lol cs2 cs go oto kabul mac kabul auto accept aram oyun", go: () => { openSystemWorkspace(); return "lolAutoAcceptCard"; } },
+  { ico: "🌀", title: "Monster Fan Modları & 144Hz", sub: "Turbo / Oyun / Ofis / Sessiz fan, güç profili, batarya", cat: "Monster", kw: "monster abra fan turbo sessiz ofis oyun 144hz ekran pil sicaklik gpu", go: () => openMonsterWorkspace() },
+  { ico: "🌈", title: "Monster Laptop Klavye Işığı", sub: "Laptop klavye rengi ve parlaklık", cat: "Monster", kw: "laptop klavye isik rgb renk parlaklik monster", go: () => openMonsterWorkspace() },
+  { ico: "⌨️", title: "Harici Klavye & Blic T60 RGB", sub: "Blic T60 RGB efektler, fabrika ayarı, oyun tuş kilidi", cat: "Donanım", kw: "klavye keyboard blic t60 rgb efekt fabrika sifirla tus testi makro", go: () => selectPcDeviceCategory("keyboard") },
+  { ico: "🖱️", title: "Fare Hassasiyeti, Seri Tık (F8) & Makro", sub: "DPI, hız, Rapid Fire, fare makroları", cat: "Donanım", kw: "fare mouse hassasiyet dpi rapid fire seri tiklama f8 makro ivme", go: () => selectPcDeviceCategory("mouse") },
+  { ico: "👆", title: "Touchpad Ayarları", sub: "Dokunmatik yüzey aç/kapat ve kaydırma", cat: "Donanım", kw: "touchpad dokunmatik yuzey trackpad", go: () => selectPcDeviceCategory("touchpad") },
+  { ico: "🎧", title: "Ses, Kulaklık, Mikrofon & Sol/Sağ Denge", sub: "Hoparlör, kulaklık, L/R denge, mikrofon kapat (F7)", cat: "Donanım", kw: "ses audio kulaklik hoparlor mikrofon mic f7 denge balance volume", go: () => selectPcDeviceCategory("audio") },
+  { ico: "🔌", title: "Bağlı Donanımlar", sub: "Tüm USB / Bluetooth aygıtları ve pil durumları", cat: "Donanım", kw: "donanim aygitlar usb bluetooth kamera cihaz tara", go: () => openDevicesWorkspace() },
+  { ico: "🔒", title: "Ekran Kilitleme Zamanlayıcısı & Kronometre", sub: "Süre bitince ekran kilitle, kronometre, geri sayım", cat: "Sistem", kw: "zamanlayici kilit ekran kapat kronometre sayac geri sayim timer", go: () => openSystemWorkspace() },
+  { ico: "⏻", title: "PC Kapat / Yeniden Başlat / Uyku", sub: "Zamanlı veya anında güvenli PC güç kontrolü", cat: "Sistem", kw: "pc kapat shutdown yeniden baslat restart uyku sleep guc power iptal", go: () => openSystemWorkspace() },
+  { ico: "☀️", title: "Sistem, Hava Durumu, Wi-Fi & Parlaklık", sub: "Canlı hava durumu, Wi-Fi, pil ve sistem kısayolları", cat: "Sistem", kw: "sistem hava durumu weather wifi parlaklik gece isigi pil", go: () => openSystemWorkspace() },
+  { ico: "🪟", title: "Uygulama Ara/Aç, Kapat & Kullanım Süresi", sub: "Anında uygulama başlat, çalışanları kapat, günlük/haftalık süre", cat: "Uygulama", kw: "uygulama ara ac program kapat ram kullanim suresi gunluk haftalik aylik", go: () => openUsageWorkspace() },
+  { ico: "🎬", title: "Sosyal Medya: Diziler & YouTube Kanalları", sub: "Dizi fragman takibi ve YouTube abonelik videoları", cat: "Sosyal Medya", kw: "sosyal medya dizi fragman bolum youtube kanal video abonelik favori", go: () => openSeriesWorkspace() },
+  { ico: "📧", title: "Maillerim Özel Kutusu", sub: "Gmail / IMAP gelen kutusu ve Google bağlantısı", cat: "Mail", kw: "mail eposta gmail gelen kutusu inbox google hesap", go: () => openMailWorkspace() },
+  { ico: "📱", title: "Telefon Kontrolü, QR & Mobil Özelleştirme", sub: "Telefon eşleştir, biyometrik kilit, mobil sekmeleri düzenle", cat: "Telefon", kw: "telefon mobil qr pin eslestir biyometrik sekme duzenle apk android", go: () => openPhoneWorkspace() },
+  { ico: "🔔", title: "Bildirim Kutusu", sub: "Favori kanal, dizi ve indirim bildirimleri", cat: "Üst Menü", kw: "bildirim kutusu notification uyari can", go: () => $("btnOpenNotifDrawer")?.click() },
+  { ico: "⚙️", title: "Ayarlar (Tema, Şifre, Google, Başlangıç)", sub: "Accent renk, kilit şifresi, tarayıcı, kısayol, oto başlatma", cat: "Ayarlar", kw: "ayarlar settings tema renk sifre degistir google kisayol dil baslangic", go: () => openSettingsWorkspace() },
+];
+
+function bindGlobalServiceSearch() {
+  const inp = $("pcGlobalSearch");
+  const drop = $("pcGlobalResults");
+  const wrap = $("pcGSearchWrap");
+  if (!inp || !drop) return;
+
+  let curMatches = [];
+  let activeIdx = 0;
+
+  const closeDrop = () => { drop.classList.add("hidden"); drop.innerHTML = ""; curMatches = []; activeIdx = 0; };
+
+  const runJump = (svc) => {
+    inp.value = "";
+    closeDrop();
+    if (!svc) return;
+    const targetId = svc.go();
+    if (targetId) {
+      setTimeout(() => {
+        const el = $(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.remove("pc-jump-pulse");
+          void el.offsetWidth;
+          el.classList.add("pc-jump-pulse");
+        }
+      }, 90);
+    }
+  };
+
+  const renderMatches = (raw) => {
+    const qRaw = String(raw || "").trim();
+    if (!qRaw) { closeDrop(); return; }
+    const q = normTrGlobal(qRaw);
+    const words = qRaw.toLowerCase().split(/\s+/).filter(Boolean).map(normTrGlobal).filter(Boolean);
+    const scored = [];
+    for (const s of PC_SERVICES) {
+      const hay = normTrGlobal(`${s.title} ${s.sub} ${s.cat} ${s.kw}`);
+      const titleN = normTrGlobal(s.title);
+      let score = 0;
+      if (titleN.startsWith(q)) score += 120;
+      else if (titleN.includes(q)) score += 80;
+      else if (hay.includes(q)) score += 50;
+      if (words.length > 1 && words.every((w) => hay.includes(w))) score += 45;
+      else words.forEach((w) => { if (w && hay.includes(w)) score += 18; });
+      if (score > 0) scored.push({ s, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    curMatches = scored.slice(0, 9).map((x) => x.s);
+    activeIdx = 0;
+
+    if (!curMatches.length) {
+      drop.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--text-sec);text-align:center;">"${escapeHtml(qRaw)}" için hizmet bulunamadı.</div>`;
+      drop.classList.remove("hidden");
+      return;
+    }
+    drop.innerHTML = curMatches.map((s, i) => `
+      <button type="button" class="pc-gsearch-item ${i === activeIdx ? "active" : ""}" data-gs-idx="${i}">
+        <div class="pc-gsearch-ico">${s.ico}</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.title)}</div>
+          <div style="font-size:10.8px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.sub)}</div>
+        </div>
+        <span class="pc-gsearch-cat">${escapeHtml(s.cat)}</span>
+      </button>`).join("");
+    drop.classList.remove("hidden");
+    drop.querySelectorAll("[data-gs-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => runJump(curMatches[Number(btn.dataset.gsIdx)]));
+    });
+  };
+
+  inp.addEventListener("input", () => renderMatches(inp.value));
+  inp.addEventListener("focus", () => { if (inp.value.trim()) renderMatches(inp.value); });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { inp.value = ""; closeDrop(); inp.blur(); return; }
+    if (!curMatches.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      activeIdx = (activeIdx + 1) % curMatches.length;
+      drop.querySelectorAll(".pc-gsearch-item").forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      activeIdx = (activeIdx - 1 + curMatches.length) % curMatches.length;
+      drop.querySelectorAll(".pc-gsearch-item").forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runJump(curMatches[activeIdx] || curMatches[0]);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      inp.focus();
+      inp.select();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (wrap && !wrap.contains(e.target)) closeDrop();
+  });
 }
 
 async function boot() {
@@ -3366,6 +5406,14 @@ async function boot() {
     loadMailSnapshot(),
     loadGoogleStatus(),
     loadLolAutoAccept(),
+    loadPcCustomTimers(),
+    loadPcNotesFromServer(),
+    loadKickTracker(),
+    loadSubscriptionsUI(),
+    loadCreatorStudio(),
+    loadPcTransitCards(),
+    loadPcSmartwatches(false),
+    loadPcCustomDrivers(),
   ]);
   paintAllSliders();
   setInterval(fastMetricsLoop, 150);

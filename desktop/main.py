@@ -16,12 +16,26 @@ import urllib.parse
 import webbrowser
 from typing import Any
 
+from creator_studio import CREATOR_STUDIO
+from custom_drivers import CUSTOM_DRIVERS
+from custom_timers import CUSTOM_TIMERS
+from daily_planner import DAILY_PLANNER
+from game_deals import GAME_DEALS, open_deal_in_client, search_store_games
+from goodbyedpi_ctrl import GOODBYEDPI
 from google_account import GOOGLE_ACCOUNT
+from kick_tracker import KICK_TRACKER
 from lol_auto_accept import LOL_AUTO_ACCEPT
 from mail_client import MAIL_MANAGER
+from media_downloader import MEDIA_DOWNLOADER
+from notes_sync import NOTES_SYNC
+from smartwatch_manager import SMARTWATCH
+from spotify_desktop_widget import DESKTOP_SPOTIFY_WIDGET
+from subscriptions_tracker import SUBSCRIPTIONS
+from transit_cards import TRANSIT_CARDS
 from notifications import NOTIFICATION_CENTER
 from phone_remote import PHONE_REMOTE
 from series_tracker import SERIES_TRACKER
+from study_helper import STUDY_HELPER
 from youtube_channels import YOUTUBE_CHANNELS
 from storage import (
     load_keyboard_macros,
@@ -64,6 +78,7 @@ from win32_monster import (
 )
 from win32_mouse import apply_mouse_settings, get_mouse_settings
 from win32_spotify import control_spotify, get_spotify_state, set_spotify_volume, stop_spotify_bridge
+from win32_remote_screen import REMOTE_SCREEN
 from win32_system import (
     LOCK_TIMER,
     change_lock_password,
@@ -74,6 +89,7 @@ from win32_system import (
     get_system_tray_snapshot,
     load_app_settings,
     open_url_in_opera,
+    run_power_action,
     run_quick_action,
     save_app_settings,
     set_brightness,
@@ -88,7 +104,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "5.9"
+APP_VERSION = "6.3"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -300,6 +316,187 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/lol/auto-accept", "/api/game/auto-accept"):
             self._send_json(LOL_AUTO_ACCEPT.get_status())
+            return
+
+        if path == "/api/lol/champ-select":
+            self._send_json(LOL_AUTO_ACCEPT.get_champ_select_state())
+            return
+
+        if path == "/api/lol/champions":
+            self._send_json(LOL_AUTO_ACCEPT.get_champions())
+            return
+
+        if path == "/api/remote/info":
+            self._send_json(REMOTE_SCREEN.get_info())
+            return
+
+        if path == "/api/custom-timers":
+            self._send_json(CUSTOM_TIMERS.get_snapshot())
+            return
+
+        if path == "/api/notes":
+            self._send_json(NOTES_SYNC.get_snapshot())
+            return
+
+        if path == "/api/media/status":
+            self._send_json(MEDIA_DOWNLOADER.get_status())
+            return
+
+        if path == "/api/media/file":
+            dl_id = (qs.get("id") or [""])[0]
+            fp = MEDIA_DOWNLOADER.get_file_path(dl_id)
+            if not fp:
+                self.send_error(404)
+                return
+            ctype, _ = mimetypes.guess_type(str(fp))
+            ctype = ctype or "application/octet-stream"
+            blob = fp.read_bytes()
+            safe_disp = urllib.parse.quote(fp.name)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{safe_disp}")
+            self.send_header("Content-Length", str(len(blob)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(blob)
+            return
+
+        if path == "/api/goodbyedpi":
+            self._send_json(GOODBYEDPI.get_status())
+            return
+
+        if path == "/api/spotify/desktop-widget":
+            self._send_json(DESKTOP_SPOTIFY_WIDGET.get_status())
+            return
+
+        if path == "/api/planner":
+            self._send_json(DAILY_PLANNER.get_snapshot())
+            return
+
+        if path == "/api/kick":
+            self._send_json(KICK_TRACKER.get_snapshot())
+            return
+
+        if path == "/api/subscriptions":
+            self._send_json(SUBSCRIPTIONS.get_snapshot())
+            return
+
+        if path == "/api/creator":
+            self._send_json(CREATOR_STUDIO.get_snapshot())
+            return
+
+        if path == "/api/transit":
+            self._send_json(TRANSIT_CARDS.get_snapshot())
+            return
+
+        if path == "/api/smartwatch":
+            do_scan = (qs.get("scan") or ["0"])[0] == "1"
+            self._send_json(SMARTWATCH.get_snapshot(scan=do_scan))
+            return
+
+        if path == "/api/custom-drivers":
+            self._send_json(CUSTOM_DRIVERS.get_snapshot())
+            return
+
+        if path == "/api/remote/frame.jpg":
+            try:
+                w = int((qs.get("w") or ["960"])[0])
+                q = int((qs.get("q") or ["60"])[0])
+            except Exception:
+                w, q = 960, 60
+            blob = REMOTE_SCREEN.capture_jpeg(target_width=w, quality=q)
+            if not blob:
+                self.send_error(503)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(blob)))
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.end_headers()
+            self.wfile.write(blob)
+            return
+
+        if path == "/api/remote/stream":
+            try:
+                w = int((qs.get("w") or ["960"])[0])
+                q = int((qs.get("q") or ["60"])[0])
+                fps = max(4, min(25, int((qs.get("fps") or ["15"])[0])))
+            except Exception:
+                w, q, fps = 960, 60, 15
+            frame_interval = 1.0 / float(fps)
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=m11frame")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            try:
+                while True:
+                    t0 = time.monotonic()
+                    blob = REMOTE_SCREEN.capture_jpeg(target_width=w, quality=q)
+                    if blob:
+                        part = (
+                            b"--m11frame\r\n"
+                            b"Content-Type: image/jpeg\r\n"
+                            + f"Content-Length: {len(blob)}\r\n\r\n".encode("ascii")
+                            + blob
+                            + b"\r\n"
+                        )
+                        self.wfile.write(part)
+                        self.wfile.flush()
+                    spent = time.monotonic() - t0
+                    rem = frame_interval - spent
+                    if rem > 0.005:
+                        time.sleep(rem)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            return
+
+        if path.startswith("/api/lol/champ-icon/"):
+            raw_id = path.rsplit("/", 1)[-1].split(".")[0]
+            try:
+                cid = int(raw_id)
+            except Exception:
+                cid = 0
+            blob = LOL_AUTO_ACCEPT.get_champion_icon(cid) if cid > 0 else None
+            if not blob:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(blob)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(blob)
+            return
+
+        if path == "/api/study":
+            self._send_json(STUDY_HELPER.get_snapshot())
+            return
+
+        if path == "/api/study/download-merged":
+            eid = (qs.get("id") or [""])[0]
+            pdf_path = STUDY_HELPER.get_merged_pdf_path(eid)
+            if not pdf_path:
+                self.send_error(404)
+                return
+            blob = pdf_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", f'attachment; filename="Meleven-Birlestirilmis-{eid}.pdf"')
+            self.send_header("Content-Length", str(len(blob)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(blob)
+            return
+
+        if path == "/api/deals":
+            self._send_json(GAME_DEALS.get_snapshot())
+            return
+
+        if path == "/api/deals/search":
+            q = (qs.get("q") or [""])[0]
+            self._send_json({"results": search_store_games(q)})
             return
 
         # Notification Center & Battery Alert settings
@@ -627,6 +824,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(set_brightness(int(data.get("brightness", 70))))
             return
 
+        if path == "/api/system/power-action":
+            self._send_json(run_power_action(str(data.get("action", "")), int(data.get("delaySec", 3) or 3)))
+            return
+
         if path == "/api/system/power-plan":
             plans = set_power_plan(str(data.get("guid", "")))
             self._send_json({"powerPlans": plans})
@@ -664,7 +865,7 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/settings/shortcut":
-            admin_flag = data.get("adminMode", data.get("admin", True))
+            admin_flag = data.get("adminMode", data.get("admin", False))
             self._send_json(create_desktop_shortcut(bool(admin_flag)))
             return
 
@@ -678,7 +879,8 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/system/lock-timer/start":
             sec = int(data.get("seconds", 300))
-            self._send_json(LOCK_TIMER.start(sec))
+            act = str(data.get("action", "lock"))
+            self._send_json(LOCK_TIMER.start(sec, action=act))
             return
 
         if path == "/api/system/lock-timer/cancel":
@@ -802,7 +1004,251 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             dl = data.get("delaySec") if "delaySec" in data else None
             lol_en = data.get("lolEnabled") if "lolEnabled" in data else None
             cs2_en = data.get("cs2Enabled") if "cs2Enabled" in data else None
-            self._send_json(LOL_AUTO_ACCEPT.configure(enabled=en, delay_sec=dl, lol_enabled=lol_en, cs2_enabled=cs2_en))
+            snipe = data.get("aramAutoSnipe") if "aramAutoSnipe" in data else None
+            self._send_json(LOL_AUTO_ACCEPT.configure(enabled=en, delay_sec=dl, lol_enabled=lol_en, cs2_enabled=cs2_en, aram_auto_snipe=snipe))
+            return
+
+        if path == "/api/lol/champ-select/action":
+            self._send_json(LOL_AUTO_ACCEPT.champ_select_action(
+                champion_id=int(data.get("championId") or 0),
+                mode=str(data.get("mode") or "hover"),
+            ))
+            return
+
+        if path == "/api/lol/champ-select/spells":
+            s1 = data.get("spell1Id")
+            s2 = data.get("spell2Id")
+            self._send_json(LOL_AUTO_ACCEPT.set_summoner_spells(
+                spell1_id=int(s1) if s1 is not None else None,
+                spell2_id=int(s2) if s2 is not None else None,
+            ))
+            return
+
+        if path == "/api/lol/champ-select/bench":
+            self._send_json(LOL_AUTO_ACCEPT.aram_bench_action(
+                champion_id=int(data.get("championId") or 0) if data.get("championId") is not None else None,
+                reroll=bool(data.get("reroll")),
+            ))
+            return
+
+        if path == "/api/lol/champ-select/trade":
+            self._send_json(LOL_AUTO_ACCEPT.trade_action(
+                trade_id=int(data.get("tradeId") if data.get("tradeId") is not None else -1),
+                action=str(data.get("action") or "request"),
+            ))
+            return
+
+        if path == "/api/lol/favorites":
+            self._send_json(LOL_AUTO_ACCEPT.toggle_favorite_champion(int(data.get("championId") or 0)))
+            return
+
+        if path == "/api/remote/mouse":
+            self._send_json(REMOTE_SCREEN.handle_mouse(data))
+            return
+
+        if path == "/api/custom-timers/save":
+            self._send_json(CUSTOM_TIMERS.save_timer(data))
+            return
+
+        if path == "/api/custom-timers/control":
+            self._send_json(CUSTOM_TIMERS.control_timer(
+                timer_id=str(data.get("id", "")),
+                action=str(data.get("action", "")),
+            ))
+            return
+
+        if path == "/api/notes/sync":
+            self._send_json(NOTES_SYNC.sync_merge(
+                client_notebooks=data.get("notebooks") if isinstance(data.get("notebooks"), list) else None,
+                client_missing=data.get("missingItems") if isinstance(data.get("missingItems"), list) else None,
+            ))
+            return
+
+        if path == "/api/media/inspect":
+            self._send_json(MEDIA_DOWNLOADER.inspect_url(str(data.get("url", ""))))
+            return
+
+        if path == "/api/media/download":
+            self._send_json(MEDIA_DOWNLOADER.start_download(
+                url=str(data.get("url", "")),
+                fmt=str(data.get("format", "mp4_best")),
+            ))
+            return
+
+        if path == "/api/media/open-folder":
+            self._send_json(MEDIA_DOWNLOADER.open_downloads_folder())
+            return
+
+        if path == "/api/goodbyedpi/toggle":
+            self._send_json(GOODBYEDPI.toggle(bool(data.get("enabled"))))
+            return
+
+        if path == "/api/goodbyedpi/path":
+            self._send_json(GOODBYEDPI.set_custom_path(str(data.get("path", ""))))
+            return
+
+        if path == "/api/spotify/desktop-widget":
+            if data.get("open", True):
+                self._send_json(DESKTOP_SPOTIFY_WIDGET.launch(port=ACTIVE_PORT))
+            else:
+                self._send_json(DESKTOP_SPOTIFY_WIDGET.close())
+            return
+
+        if path == "/api/planner/save":
+            self._send_json(DAILY_PLANNER.save_item(data))
+            return
+
+        if path == "/api/planner/toggle":
+            self._send_json(DAILY_PLANNER.toggle_done(str(data.get("id", ""))))
+            return
+
+        if path == "/api/planner/delete":
+            self._send_json(DAILY_PLANNER.delete_item(str(data.get("id", ""))))
+            return
+
+        # Kick Live Stream Tracker (#22)
+        if path == "/api/kick/connect":
+            self._send_json(KICK_TRACKER.connect_account(str(data.get("username", ""))))
+            return
+
+        if path == "/api/kick/add":
+            self._send_json(KICK_TRACKER.add_channel(str(data.get("slug", "")), favorite=bool(data.get("favorite"))))
+            return
+
+        if path == "/api/kick/favorite":
+            self._send_json(KICK_TRACKER.toggle_favorite(str(data.get("slug", ""))))
+            return
+
+        if path == "/api/kick/remove":
+            self._send_json(KICK_TRACKER.remove_channel(str(data.get("slug", ""))))
+            return
+
+        if path == "/api/kick/prefs":
+            self._send_json(KICK_TRACKER.set_notify_prefs(bool(data.get("onlyFavoritesNotify", True))))
+            return
+
+        if path == "/api/kick/refresh":
+            self._send_json(KICK_TRACKER.refresh_all(notify=True))
+            return
+
+        # Automatic Google Play & Kick Subscription Tracker (#23)
+        if path == "/api/subscriptions/scan":
+            self._send_json(SUBSCRIPTIONS.scan_from_google())
+            return
+
+        if path == "/api/subscriptions/dismiss":
+            self._send_json(SUBSCRIPTIONS.dismiss(str(data.get("id", ""))))
+            return
+
+        # Creator Studio & Multi-Platform Analytics (#17)
+        if path == "/api/creator/save":
+            self._send_json(CREATOR_STUDIO.add_or_update_account(data))
+            return
+
+        if path == "/api/creator/refresh":
+            self._send_json(CREATOR_STUDIO.refresh_account(str(data.get("id", ""))))
+            return
+
+        if path == "/api/creator/delete":
+            self._send_json(CREATOR_STUDIO.delete_account(str(data.get("id", ""))))
+            return
+
+        # Turkish City Transit Cards (#5 — Tokart, Istanbulkart, etc.)
+        if path == "/api/transit/save":
+            self._send_json(TRANSIT_CARDS.save_card(data))
+            return
+
+        if path == "/api/transit/adjust":
+            self._send_json(TRANSIT_CARDS.adjust_balance(str(data.get("id", "")), float(data.get("delta", 0))))
+            return
+
+        if path == "/api/transit/delete":
+            self._send_json(TRANSIT_CARDS.delete_card(str(data.get("id", ""))))
+            return
+
+        # Smartwatch Bluetooth & Manual Models (#8)
+        if path == "/api/smartwatch/add":
+            self._send_json(SMARTWATCH.add_watch(
+                brand=str(data.get("brand", "")),
+                model=str(data.get("model", "")),
+                app_name=str(data.get("appName", "")),
+            ))
+            return
+
+        if path == "/api/smartwatch/delete":
+            self._send_json(SMARTWATCH.delete_watch(str(data.get("id", ""))))
+            return
+
+        if path == "/api/smartwatch/open-bt":
+            self._send_json(SMARTWATCH.open_windows_bluetooth())
+            return
+
+        # Manual User-Added Device & Drivers (#11)
+        if path == "/api/custom-drivers/add":
+            self._send_json(CUSTOM_DRIVERS.add_driver(data))
+            return
+
+        if path == "/api/custom-drivers/launch":
+            self._send_json(CUSTOM_DRIVERS.launch_driver(str(data.get("id", ""))))
+            return
+
+        if path == "/api/custom-drivers/delete":
+            self._send_json(CUSTOM_DRIVERS.delete_driver(str(data.get("id", ""))))
+            return
+
+        if path == "/api/study/summarize":
+            self._send_json(STUDY_HELPER.summarize_payload(
+                filename=str(data.get("filename", "")),
+                pdf_base64=str(data.get("pdfBase64", "")),
+                raw_text=str(data.get("rawText", "")),
+                files=data.get("files") if isinstance(data.get("files"), list) else None,
+                sort_mode=str(data.get("sortMode", "manual")),
+            ))
+            return
+
+        if path == "/api/study/delete":
+            self._send_json(STUDY_HELPER.delete_entry(str(data.get("id", ""))))
+            return
+
+        if path == "/api/study/ai-key":
+            self._send_json(STUDY_HELPER.set_ai_key(str(data.get("apiKey", ""))))
+            return
+
+        if path == "/api/deals/refresh":
+            self._send_json(GAME_DEALS.refresh_all(notify=True))
+            return
+
+        if path == "/api/deals/favorite":
+            self._send_json(GAME_DEALS.toggle_favorite(data))
+            return
+
+        if path == "/api/deals/owned/toggle":
+            self._send_json(GAME_DEALS.toggle_manual_owned(data))
+            return
+
+        if path == "/api/deals/owned/hide":
+            self._send_json(GAME_DEALS.set_hide_owned(bool(data.get("hide", True))))
+            return
+
+        if path == "/api/deals/library/scan":
+            self._send_json(GAME_DEALS.scan_local_libraries())
+            return
+
+        if path == "/api/deals/steam/connect":
+            self._send_json(GAME_DEALS.connect_steam_profile(str(data.get("profile", ""))))
+            return
+
+        if path == "/api/deals/steam/disconnect":
+            self._send_json(GAME_DEALS.disconnect_steam_profile())
+            return
+
+        if path == "/api/deals/open":
+            self._send_json(open_deal_in_client(
+                store=str(data.get("store", "")),
+                url=str(data.get("url", "")),
+                steam_app_id=str(data.get("steamAppId", "")),
+                title=str(data.get("title", "")),
+            ))
             return
 
         # Notification Center actions
@@ -916,6 +1362,7 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             ua = self.headers.get("User-Agent", "")
             hb = PHONE_REMOTE.phone_heartbeat(ua, str(data.get("token", "")))
             hb["lol"] = LOL_AUTO_ACCEPT.get_status()
+            hb["plannerAlerts"] = DAILY_PLANNER.pop_mobile_alerts()
             self._send_json(hb)
             return
 
@@ -1148,6 +1595,37 @@ def main() -> None:
     BLIC_T60_RGB.start()
     USAGE_TRACKER.start()
     NOTIFICATION_CENTER.start()
+    CUSTOM_TIMERS.start_service(
+        on_finish=lambda nm, act: NOTIFICATION_CENTER.push(
+            title=f"⏱️ Sayaç Bitti: {nm}",
+            message="PC kapatılıyor..." if act == "shutdown" else ("Ekran kilitlendi." if act == "lock" else f"'{nm}' sayacı tamamlandı!"),
+            category="timer",
+            level="warn",
+            show_popup=True,
+            windows_balloon=False,
+        )
+    )
+    DAILY_PLANNER.start(
+        on_pc_notify=lambda title, tm: NOTIFICATION_CENTER.push(
+            title=f"📅 Günlük Plan ({tm})",
+            message=title,
+            category="planner",
+            level="info",
+            show_popup=True,
+            windows_balloon=True,
+        )
+    )
+    KICK_TRACKER.start(
+        on_live=lambda title, msg, link="": NOTIFICATION_CENTER.push(
+            title=title,
+            message=msg,
+            category="kick",
+            level="info",
+            show_popup=True,
+            windows_balloon=True,
+            link=link,
+        )
+    )
     SERIES_TRACKER.start(
         on_new_item=lambda t, m, lvl="warn", link="": NOTIFICATION_CENTER.push(
             title=t, message=m, category="series", level=lvl, show_popup=True, windows_balloon=True, link=link
@@ -1164,6 +1642,11 @@ def main() -> None:
         )
     )
     LOL_AUTO_ACCEPT.start(on_accepted=None)
+    GAME_DEALS.start(
+        on_notify=lambda t, m, lvl="info", link="": NOTIFICATION_CENTER.push(
+            title=t, message=m, category="deals", level=lvl, show_popup=True, windows_balloon=False, link=link
+        )
+    )
 
     server: ThreadingHTTPServer | None = None
     attempts = 20 if args.wait_port else 3

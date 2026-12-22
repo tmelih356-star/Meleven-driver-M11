@@ -12,6 +12,7 @@
 </head>
 <body>
   <div class="ambient-glow"></div>
+  <div id="appBgLayer" class="app-bg-layer hidden"><div id="appBgDim" class="app-bg-dim"></div></div>
   <div class="app-shell">
     <!-- TOP HEADER -->
     <header class="topbar">
@@ -26,10 +27,20 @@
         </div>
       </div>
 
+      <!-- GLOBAL SERVICE SEARCH BAR (PC — Ctrl+K) -->
+      <div class="pc-gsearch-wrap" id="pcGSearchWrap">
+        <div class="pc-gsearch-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="pcGlobalSearch" type="text" autocomplete="off" placeholder="Hizmet ara... (indirim, PDF, LoL, fan, ses, mail...)" />
+          <kbd class="pc-gsearch-kbd">Ctrl+K</kbd>
+        </div>
+        <div id="pcGlobalResults" class="pc-gsearch-drop hidden"></div>
+      </div>
+
       <div class="topbar-actions">
         <div id="lockTimerTopBadge" class="status-chip green hidden" title="Ekran Kilitleme Geri Sayımı Aktif">
           <span class="dot"></span>
-          <span>Kilit <strong id="lockTimerTopText">00:00</strong></span>
+          <span id="lockTimerTopLabel">Kilit</span> <strong id="lockTimerTopText">00:00</strong>
         </div>
         <div id="micMutedTopBadge" class="status-chip danger hidden"><span class="dot"></span>Mic Kapalı (F7)</div>
         <div id="rapidFireTopBadge" class="status-chip warn hidden"><span class="dot"></span>Seri Tık (F8)</div>
@@ -96,6 +107,26 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           <span>Sosyal Medya</span>
         </button>
+        <button id="btnSidebarStudy" class="rail-btn" type="button" title="PDF Özet & Soru Çözüm Rehberi">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>PDF Özet</span>
+        </button>
+        <button id="btnSidebarDeals" class="rail-btn" type="button" title="Steam & Epic Games Canlı İndirimler">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>İndirimler</span>
+        </button>
+        <button id="btnSidebarNotes" class="rail-btn" type="button" title="Defterim & Eksikler Listesi (PC + Mobil Senkron)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Defter</span>
+        </button>
+        <button id="btnSidebarTools" class="rail-btn" type="button" title="Video/Resim İndirici, GoodbyeDPI, Planlayıcı, Abonelikler & Ulaşım Kartları">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Araçlar</span>
+        </button>
+        <button id="btnSidebarCreator" class="rail-btn" type="button" title="İçerik Üretici Stüdyosu & Kanal Analizi (YouTube, TikTok, Instagram, Kick)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          <span>Üretici</span>
+        </button>
       </nav>
 
       <!-- REDESIGNED HARDWARE DOCK (BAĞLI DONANIMLAR) -->
@@ -113,6 +144,9 @@
         </div>
 
         <div id="deviceList" class="device-list"></div>
+        <div style="padding:8px 10px;border-top:1px solid rgba(255,255,255,0.07);">
+          <button id="btnDockAddDriver" class="btn btn-ghost btn-xs" type="button" style="width:100%;">+ Manuel Cihaz / Driver Ekle</button>
+        </div>
       </aside>
 
       <!-- RIGHT WORKSPACE -->
@@ -198,9 +232,9 @@
 
               <!-- SEGMENTED MODE SWITCHER -->
               <div class="timer-seg-bar">
-                <button id="btnTimerModeLock" class="timer-seg-btn active" type="button">🔒 Ekran Kilidi</button>
+                <button id="btnTimerModeLock" class="timer-seg-btn active" type="button">🔒 Kilit / PC Kapat</button>
                 <button id="btnTimerModeSw" class="timer-seg-btn" type="button">⏱ Kronometre</button>
-                <button id="btnTimerModeCd" class="timer-seg-btn" type="button">🔔 Sayaç (Alarm)</button>
+                <button id="btnTimerModeCd" class="timer-seg-btn" type="button">✨ Özel Sayaçlarım</button>
               </div>
 
               <!-- MODE 1: SCREEN LOCK COUNTDOWN -->
@@ -217,6 +251,10 @@
                     </div>
                   </div>
                   <div class="timer-side-ctrl">
+                    <div class="timer-chip-row" style="margin-bottom:6px;">
+                      <button id="btnLockActLock" class="timer-chip active" type="button" style="flex:1;">🔒 Süre Bitince Kilitle</button>
+                      <button id="btnLockActShutdown" class="timer-chip" type="button" style="flex:1;">⏻ Süre Bitince PC Kapat</button>
+                    </div>
                     <div class="timer-chip-row">
                       <button class="timer-chip lock-preset" data-min="15">15 dk</button>
                       <button class="timer-chip lock-preset" data-min="60">1 sa</button>
@@ -235,7 +273,7 @@
                       <button id="btnStartLockTimer" class="btn btn-primary" style="flex:1;">▶ Başlat</button>
                       <button id="btnCancelLockTimer" class="btn btn-danger" style="flex:1;">🔒 İptal</button>
                     </div>
-                    <div class="control-desc" style="font-size:10.5px;">Süre bitince ekran kilitlenir · İptal şifre/biyometrik korumalıdır</div>
+                    <div id="lockTimerDesc" class="control-desc" style="font-size:10.5px;">Süre bitince ekran kilitlenir · İptal şifre korumalıdır</div>
                   </div>
                 </div>
               </div>
@@ -266,41 +304,63 @@
                 </div>
               </div>
 
-              <!-- MODE 3: GENERAL COUNTDOWN ALARM (DOES NOT LOCK PC!) -->
+              <!-- MODE 3: CUSTOM UNLIMITED PHOTO TIMERS (ÖZEL SAYAÇLARIM — SYNCED WITH PHONE!) -->
               <div id="timerPaneCd" class="timer-pane hidden">
-                <div class="timer-ring-stage">
-                  <div class="timer-ring-wrap">
-                    <svg class="timer-ring-svg" viewBox="0 0 160 160">
-                      <circle class="timer-ring-bg" cx="80" cy="80" r="68" />
-                      <circle id="cdRingProg" class="timer-ring-fg" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="0" />
-                    </svg>
-                    <div class="timer-ring-center">
-                      <div id="cdDisplay" class="timer-ring-digits">05:00</div>
-                      <div id="cdRingSub" class="timer-ring-sub">GERİ SAYAÇ</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                  <span class="text-muted" style="font-size:11.5px;">İsim, resim ve sınırsız süreyle istediğin kadar sayaç ekle (Telefonla canlı senkron)</span>
+                  <button id="btnPcCtToggleForm" class="btn btn-primary btn-xs" type="button">+ Yeni Sayaç Ekle</button>
+                </div>
+
+                <div id="pcCtForm" class="pc-ct-form hidden">
+                  <input id="pcCtId" type="hidden" value="" />
+                  <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px;">
+                    <input id="pcCtName" class="dark-input" type="text" placeholder="Sayaç adı (örn: YKS Sınavı, Tatil, Spor, Yemek...)" />
+                    <div style="display:flex;gap:4px;">
+                      <button id="pcCtModeDur" class="btn btn-xs btn-primary" type="button">⏳ Süre</button>
+                      <button id="pcCtModeTgt" class="btn btn-xs btn-ghost" type="button">📅 Hedef Tarih</button>
                     </div>
                   </div>
-                  <div class="timer-side-ctrl">
-                    <div class="timer-chip-row">
-                      <button class="timer-chip cd-preset" data-min="5">5 dk</button>
-                      <button class="timer-chip cd-preset" data-min="30">30 dk</button>
-                      <button class="timer-chip cd-preset" data-min="60">1 sa</button>
-                      <button class="timer-chip cd-preset" data-min="300">5 sa</button>
-                      <button class="timer-chip cd-preset" data-min="600">10 sa</button>
+
+                  <div id="pcCtDurWrap" class="pc-ct-dur-grid">
+                    <label class="pc-ct-cell"><span>Gün</span><input id="pcCtDays" type="number" min="0" max="9999" value="0" /></label>
+                    <label class="pc-ct-cell"><span>Saat</span><input id="pcCtHrs" type="number" min="0" max="999" value="0" /></label>
+                    <label class="pc-ct-cell"><span>Dakika</span><input id="pcCtMins" type="number" min="0" max="9999" value="15" /></label>
+                    <label class="pc-ct-cell"><span>Saniye</span><input id="pcCtSecs" type="number" min="0" max="59" value="0" /></label>
+                  </div>
+
+                  <div id="pcCtTgtWrap" class="hidden" style="margin-bottom:8px;">
+                    <input id="pcCtTargetIso" class="dark-input" type="datetime-local" style="width:100%;" />
+                  </div>
+
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <label class="btn btn-ghost btn-xs" style="cursor:pointer;">
+                      📷 Resim Yükle
+                      <input id="pcCtImgInp" type="file" accept="image/*" style="display:none;" />
+                    </label>
+                    <button id="pcCtImgClr" class="btn btn-danger btn-xs hidden" type="button">✕ Resmi Sil</button>
+                    <img id="pcCtImgPrev" class="pc-ct-img-thumb hidden" src="" alt="Önizleme" />
+                    <div class="pc-ct-colors" id="pcCtColors">
+                      <button type="button" class="pc-ct-dot sel" data-col="#00e664" style="background:#00e664;"></button>
+                      <button type="button" class="pc-ct-dot" data-col="#38bdf8" style="background:#38bdf8;"></button>
+                      <button type="button" class="pc-ct-dot" data-col="#facc15" style="background:#facc15;"></button>
+                      <button type="button" class="pc-ct-dot" data-col="#ff4d6d" style="background:#ff4d6d;"></button>
+                      <button type="button" class="pc-ct-dot" data-col="#a855f7" style="background:#a855f7;"></button>
+                      <button type="button" class="pc-ct-dot" data-col="#fb923c" style="background:#fb923c;"></button>
                     </div>
-                    <div class="timer-capsule">
-                      <div class="t-cap-cell"><input id="inpCdHr" type="number" min="0" max="10" value="0" style="width:40px;" /><span>sa</span></div>
-                      <span class="t-cap-colon">:</span>
-                      <div class="t-cap-cell"><input id="inpCdMin" type="number" min="0" max="59" value="5" style="width:40px;" /><span>dk</span></div>
-                      <span class="t-cap-colon">:</span>
-                      <div class="t-cap-cell"><input id="inpCdSec" type="number" min="0" max="59" value="0" style="width:40px;" /><span>sn</span></div>
-                    </div>
-                    <div class="timer-action-row">
-                      <button id="btnCdStartPause" class="btn btn-primary" style="flex:1;">▶ Başlat</button>
-                      <button id="btnCdReset" class="btn btn-ghost" style="flex:1;">↺ Sıfırla</button>
-                    </div>
-                    <div class="control-desc" style="font-size:10.5px;">Ekranı kilitlemez — süre dolunca sesli alarm ve bildirim verir</div>
+                    <select id="pcCtFinishAct" class="dark-select" style="height:28px;font-size:11px;margin-left:auto;">
+                      <option value="notify">🔔 Süre Bitince: Bildir</option>
+                      <option value="lock">🔒 Süre Bitince: Ekran Kilitle</option>
+                      <option value="shutdown">⏻ Süre Bitince: PC Kapat</option>
+                    </select>
+                  </div>
+
+                  <div style="display:flex;gap:8px;">
+                    <button id="btnPcCtSave" class="btn btn-primary btn-xs" type="button" style="flex:1;">💾 Kaydet &amp; Başlat</button>
+                    <button id="btnPcCtCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
                   </div>
                 </div>
+
+                <div id="pcCtGrid" class="pc-ct-grid"></div>
               </div>
             </div>
 
@@ -425,6 +485,22 @@
               <button class="q-tile q-tool-btn" data-action="updates"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Güncellemeler</span></button>
             </div>
           </div>
+
+          <!-- PC POWER & SHUTDOWN CONTROLS (2-CLICK SAFE CONFIRMATION!) -->
+          <div class="card">
+            <div class="chart-head" style="margin-bottom:10px;">
+              <span class="card-kicker" style="margin:0;">⏻ PC GÜÇ &amp; KAPATMA KONTROLÜ</span>
+              <span class="text-muted" style="font-size:11px;">Yanlışlıkla basmamak için Kapat/Yeniden Başlat 2 tık onaylıdır</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnPcShutdown" class="btn btn-danger" data-power="shutdown" data-delay="3" data-label="⏻ PC'yi Kapat">⏻ PC'yi Kapat</button>
+              <button id="btnPcRestart" class="btn btn-ghost" data-power="restart" data-delay="3" data-label="🔄 Yeniden Başlat">🔄 Yeniden Başlat</button>
+              <button id="btnPcSleep" class="btn btn-ghost" data-power="sleep" data-delay="1" data-label="🌙 Uyku Modu">🌙 Uyku Modu</button>
+              <button id="btnPcShut30" class="btn btn-ghost btn-xs" data-power="shutdown" data-delay="1800" data-label="⏱ 30 dk Sonra Kapat">⏱ 30 dk Sonra Kapat</button>
+              <button id="btnPcShut60" class="btn btn-ghost btn-xs" data-power="shutdown" data-delay="3600" data-label="⏱ 1 sa Sonra Kapat">⏱ 1 sa Sonra Kapat</button>
+              <button id="btnPcShutAbort" class="btn btn-primary btn-xs">⛔ Kapatmayı İptal Et</button>
+            </div>
+          </div>
         </section>
 
         <!-- ===================== 1A. MONSTER KONTROL MERKEZİ (FULL 6-MODULE HUB) ===================== -->
@@ -519,22 +595,18 @@
                 </div>
                 <button id="btnMonElevateAdmin" class="btn btn-ghost btn-xs" title="Donanım EC %100 Turbo Fan Boost ve canlı RPM için Yönetici yetkisiyle başlat">EC Fan Yetkisi (UAC)</button>
               </div>
-              <div class="grid-4">
-                <button class="test-pad mon-fan-btn" data-fan="quiet">
-                  <div class="test-pad-kicker">SESSİZ FAN</div>
-                  <div class="test-pad-msg">Edilgen soğutma · Düşük ses (%85 CPU)</div>
-                </button>
-                <button class="test-pad mon-fan-btn active" data-fan="auto">
-                  <div class="test-pad-kicker">OTOMATİK</div>
-                  <div class="test-pad-msg">Dengeli fan eğrisi &amp; akıllı soğutma</div>
+              <div class="grid-3">
+                <button class="test-pad mon-fan-btn active" data-fan="office">
+                  <div class="test-pad-kicker">🌿 OFİS MODU</div>
+                  <div class="test-pad-msg">Sessiz fan &amp; güç LED: Ofis (%85 CPU)</div>
                 </button>
                 <button class="test-pad mon-fan-btn" data-fan="gaming">
-                  <div class="test-pad-kicker">OYUN FANI</div>
-                  <div class="test-pad-msg">Sürekli aktif soğutma · %100 CPU</div>
+                  <div class="test-pad-kicker">🎮 OYUN MODU</div>
+                  <div class="test-pad-msg">Yüksek soğutma &amp; güç LED: Oyun (%100 CPU)</div>
                 </button>
                 <button class="test-pad mon-fan-btn" data-fan="turbo">
-                  <div class="test-pad-kicker">TURBO FAN ⚡</div>
-                  <div class="test-pad-msg">Maksimum performans &amp; tam soğutma</div>
+                  <div class="test-pad-kicker">🚀 TURBO MODU</div>
+                  <div class="test-pad-msg">Maks. fan boost &amp; güç LED: Turbo</div>
                 </button>
               </div>
             </div>
@@ -807,6 +879,260 @@
         </section>
 
         <!-- ===================== 1D. APP SETTINGS WORKSPACE (TOP-RIGHT GEAR) ===================== -->
+        <!-- ===================== 1C-2. DEFTER & EKSİKLER LİSTESİ (PC + MOBİL SENKRON) ===================== -->
+        <section id="notesWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">📓</div>
+              <div class="banner-meta">
+                <h1 class="device-title">Defterim &amp; Eksikler Listesi</h1>
+                <div class="device-meta-row">
+                  <span>Başlıklı Düz Defter</span>
+                  <span class="meta-dot">•</span>
+                  <span class="text-green">PC &amp; Telefon Anlık Çift Yönlü Senkron</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button id="btnPcNewNotebook" class="btn btn-primary btn-xs" type="button">+ Yeni Başlık Aç</button>
+              <button id="btnPcSyncNotes" class="btn btn-ghost btn-xs" type="button">↻ Senkronize Et</button>
+            </div>
+          </div>
+
+          <div class="nb-layout">
+            <!-- LEFT: NOTEBOOK PAGES & EDITOR -->
+            <div class="card nb-main-card">
+              <div class="nb-split">
+                <div class="nb-list-col">
+                  <div class="card-kicker" style="margin-bottom:8px;">📓 BAŞLIKLAR</div>
+                  <div id="pcNbPageList" class="nb-page-list"></div>
+                </div>
+                <div class="nb-editor-col">
+                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                    <input id="pcNbTitle" class="dark-input" type="text" placeholder="Başlık yaz (örn: Ders Notları, Fikirler, Proje...)" style="flex:1;font-weight:800;font-size:14px;" />
+                    <button id="btnPcSaveNb" class="btn btn-primary btn-xs" type="button">💾 Kaydet</button>
+                    <button id="btnPcDelNb" class="btn btn-danger btn-xs" type="button" title="Sayfayı Sil">🗑</button>
+                  </div>
+                  <textarea id="pcNbContent" class="nb-textarea" placeholder="İstediğin her şeyi buraya düz defter gibi yazabilirsin... Kaydettiğinde telefonda da anında görünür."></textarea>
+                  <div id="pcNbSavedHint" style="font-size:10.5px;color:var(--text-sec);margin-top:6px;">Otomatik senkronize · Değişiklikler PC ve telefon arasında anında eşlenir</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: EKSİKLER LİSTESİ -->
+            <div class="card nb-missing-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div class="card-kicker" style="margin:0;">🛒 EKSİKLER LİSTESİ</div>
+                <span id="pcMiCount" class="badge-cat">0 eksik</span>
+              </div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input id="pcMiText" class="dark-input" type="text" placeholder="Eksik ekle (örn: Süt, Kablo, Kalem...)" style="flex:1;" />
+                <input id="pcMiQty" class="dark-input" type="text" placeholder="Adet" style="width:74px;" />
+                <button id="btnPcAddMi" class="btn btn-primary btn-xs" type="button">+ Ekle</button>
+              </div>
+              <div id="pcMiList" class="mi-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1C-3. ARAÇLAR: MEDYA İNDİRİCİ + GOODBYEDPI + GÜNLÜK PLANLAYICI ===================== -->
+        <section id="toolsWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">⚡</div>
+              <div class="banner-meta">
+                <h1 class="device-title">Araçlar: Medya İndirici, GoodbyeDPI &amp; Günlük Planlayıcı</h1>
+                <div class="device-meta-row">
+                  <span>Linkten Video / Ses / Resim İndir</span>
+                  <span class="meta-dot">•</span>
+                  <span>GoodbyeDPI Tek Tık</span>
+                  <span class="meta-dot">•</span>
+                  <span class="text-green">Hedefli Günlük Plan Bildirimleri</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <!-- MEDIA DOWNLOADER (SaveFrom-style ad-free yt-dlp + image downloader) -->
+            <div class="card accent-card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">⬇️ LİNK İLE VİDEO, SES &amp; RESİM İNDİRİCİ</span>
+                <button id="btnMediaOpenFolder" class="btn btn-ghost btn-xs" type="button">📂 Klasörü Aç</button>
+              </div>
+              <div class="control-desc" style="margin-bottom:10px;">YouTube, Instagram, TikTok, X, Kick, Facebook veya herhangi bir resim linkini yapıştır:</div>
+              <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <input id="inpMediaUrl" class="dark-input" type="url" placeholder="https://..." style="flex:1;" />
+                <button id="btnMediaInspect" class="btn btn-ghost btn-xs" type="button">🔍 İncele</button>
+              </div>
+              <div id="mediaPreviewBox" class="hidden" style="display:flex;gap:10px;align-items:center;padding:9px;border-radius:11px;background:rgba(0,230,100,0.08);border:1px solid rgba(0,230,100,0.28);margin-bottom:10px;">
+                <img id="mediaPrevThumb" src="" alt="" style="width:76px;height:48px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
+                <div style="min-width:0;flex:1;">
+                  <div id="mediaPrevTitle" style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div>
+                  <div id="mediaPrevMeta" style="font-size:10.5px;color:var(--text-sec);margin-top:2px;">—</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
+                <button class="btn btn-primary btn-xs media-dl-btn" data-fmt="mp4_best" type="button">🎥 En İyi MP4</button>
+                <button class="btn btn-ghost btn-xs media-dl-btn" data-fmt="mp4_720" type="button">🎬 720p MP4</button>
+                <button class="btn btn-ghost btn-xs media-dl-btn" data-fmt="audio" type="button">🎵 Ses (M4A)</button>
+                <button class="btn btn-ghost btn-xs media-dl-btn" data-fmt="image" type="button">🖼️ Resim</button>
+              </div>
+              <div id="mediaJobsList" style="margin-bottom:8px;"></div>
+              <div class="card-kicker" style="margin:6px 0;">SON İNDİRİLENLER</div>
+              <div id="mediaHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;"></div>
+            </div>
+
+            <!-- GOODBYEDPI ONE-CLICK CONTROLLER (PC ONLY) -->
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="card">
+                <div class="chart-head" style="margin-bottom:8px;">
+                  <span class="card-kicker" style="margin:0;">🛡️ GOODBYEDPI KONTROL (PC)</span>
+                  <span id="gdpiBadge" class="badge-cat">Kontrol ediliyor...</span>
+                </div>
+                <div id="gdpiDesc" class="control-desc" style="margin-bottom:10px;">PC'deki GoodbyeDPI servisini veya Turkey preset'ini tek tıkla açıp kapatabilirsin.</div>
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                  <button id="btnGdpiStart" class="btn btn-primary" type="button" style="flex:1;">▶ GoodbyeDPI Aç</button>
+                  <button id="btnGdpiStop" class="btn btn-danger" type="button" style="flex:1;">⏹ Kapat</button>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input id="inpGdpiPath" class="dark-input" type="text" placeholder="Özel klasör/exe yolu (oto bulamazsa yapıştır)" style="flex:1;font-size:11.5px;" />
+                  <button id="btnGdpiSavePath" class="btn btn-ghost btn-xs" type="button">Kaydet</button>
+                </div>
+              </div>
+
+              <!-- DAILY SCHEDULE PLANNER WITH TARGETED NOTIFICATIONS (#20) -->
+              <div class="card">
+                <div class="chart-head" style="margin-bottom:8px;">
+                  <span class="card-kicker" style="margin:0;">📅 GÜNLÜK PLANLAYICI &amp; HEDEFLİ BİLDİRİM</span>
+                  <span id="pcPlanCount" class="badge-cat">0 plan</span>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 94px;gap:6px;margin-bottom:6px;">
+                  <input id="inpPcPlanTitle" class="dark-input" type="text" placeholder="Plan / Rutin (örn: Spor, Ders, İlaç...)" />
+                  <input id="inpPcPlanTime" class="dark-input" type="time" value="18:00" />
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <select id="selPcPlanTarget" class="dark-select" style="flex:1;">
+                    <option value="both">🖥️+📱 Bildirim: PC ve Mobil İkisi Birden</option>
+                    <option value="pc">🖥️ Bildirim: Sadece PC'den Gelsin</option>
+                    <option value="mobile">📱 Bildirim: Sadece Mobilden Gelsin</option>
+                    <option value="none">🔕 Bildirim Gelmesin (Sessiz)</option>
+                  </select>
+                  <button id="btnPcAddPlan" class="btn btn-primary btn-xs" type="button">+ Plan Ekle</button>
+                </div>
+                <div id="pcPlanList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 2: AUTOMATIC SUBSCRIPTIONS (#23) + TURKISH TRANSIT CARDS (#5 TOKART / ISTANBULKART) -->
+          <div class="grid-2" style="align-items:start;margin-top:14px;">
+            <!-- AUTOMATIC SUBSCRIPTION TRACKER (GOOGLE PLAY + KICK + MORE) -->
+            <div class="card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">💳 ABONELİK TAKİBİ (GOOGLE PLAY &amp; KİCK)</span>
+                <button id="btnSubScanGoogle" class="btn btn-primary btn-xs" type="button">🔍 Google Hesabından Tara</button>
+              </div>
+              <div id="subWarningsBanner" class="hidden" style="padding:10px 12px;border-radius:11px;background:rgba(255,77,109,0.16);border:1px solid rgba(255,77,109,0.55);margin-bottom:10px;">
+                <div style="font-size:11.5px;font-weight:900;color:#ff6b7a;margin-bottom:4px;">⚠️ ÖDEMESİ YAKLAŞAN ABONELİKLER</div>
+                <div id="subWarningsList" style="font-size:11.5px;line-height:1.45;"></div>
+              </div>
+              <div id="subScanMeta" class="control-desc" style="margin-bottom:9px;">Bağlı Google hesabındaki Google Play Store, Kick, Spotify, YouTube ve Netflix fatura/yenileme maillerinden otomatik bulunur.</div>
+              <div id="subListBox" style="display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;"></div>
+            </div>
+
+            <!-- TRANSIT CARDS CENTER (TOKART, ISTANBULKART, ANKARAKART, CUSTOM) -->
+            <div class="card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">🚌 ULAŞIM KARTLARI (TOKART, İSTANBULKART VB.)</span>
+                <button id="btnTransitToggleForm" class="btn btn-primary btn-xs" type="button">+ Kart Ekle</button>
+              </div>
+              <div id="pcTransitForm" class="hidden" style="padding:10px;border-radius:11px;background:rgba(6,12,9,0.88);border:1px solid rgba(0,230,100,0.28);margin-bottom:10px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                  <select id="selPcTransitTpl" class="dark-select">
+                    <option value="tokart">🚌 Tokart (Tokat)</option>
+                    <option value="istanbulkart">🚇 İstanbulkart</option>
+                    <option value="ankarakart">🚆 AnkaraKart</option>
+                    <option value="izmirim">🚊 İzmirim Kart</option>
+                    <option value="kentkart">🚌 KentKart</option>
+                    <option value="bursakart">🚌 BursaKart</option>
+                    <option value="antalyakart">🚌 AntalyaKart</option>
+                    <option value="custom">✨ Özel Ulaşım Kartı</option>
+                  </select>
+                  <input id="inpPcTransitName" class="dark-input" type="text" placeholder="Kart adı (örn: Öğrenci Tokart)" />
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;">
+                  <input id="inpPcTransitBal" class="dark-input" type="number" step="0.5" placeholder="Bakiye (₺)" value="100" />
+                  <input id="inpPcTransitFare" class="dark-input" type="number" step="0.5" placeholder="1 Biniş (₺)" value="16" />
+                  <input id="inpPcTransitNo" class="dark-input" type="text" placeholder="Kart No (ops.)" />
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <input id="inpPcTransitUrl" class="dark-input" type="url" placeholder="Resmi yükleme linki (isteğe bağlı)" style="flex:1;" />
+                  <button id="btnPcTransitSave" class="btn btn-primary btn-xs" type="button">💾 Kaydet</button>
+                </div>
+              </div>
+              <div id="pcTransitList" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1C-4. İÇERİK ÜRETİCİ STÜDYOSU & ANALİZ (#17) ===================== -->
+        <section id="creatorWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">📈</div>
+              <div class="banner-meta">
+                <h1 class="device-title">İçerik Üretici Stüdyosu &amp; Analiz</h1>
+                <div class="device-meta-row">
+                  <span>YouTube · TikTok · Instagram · Kick · Twitch</span>
+                  <span class="meta-dot">•</span>
+                  <span class="text-green">Takipçi, İzlenme, Etkileşim &amp; Büyüme Analizi</span>
+                </div>
+              </div>
+            </div>
+            <button id="btnCreatorToggleForm" class="btn btn-primary btn-xs" type="button">+ Kanal / Hesap Ekle</button>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM TAKİPÇİ / ABONE</div><div id="crTotFollowers" style="font-size:24px;font-weight:900;color:var(--accent,#00e664);">0</div></div>
+            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM İZLENME</div><div id="crTotViews" style="font-size:24px;font-weight:900;">0</div></div>
+            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM BEĞENİ</div><div id="crTotLikes" style="font-size:24px;font-weight:900;">0</div></div>
+            <div class="card" style="text-align:center;"><div class="card-kicker">ETKİLEŞİM ORANI</div><div id="crEngRate" style="font-size:24px;font-weight:900;color:#38bdf8;">%0</div></div>
+          </div>
+
+          <div id="crFormBox" class="card hidden" style="margin-bottom:14px;">
+            <div class="card-kicker" style="margin-bottom:8px;">+ KANAL / PLATFORM EKLE VEYA GÜNCELLE</div>
+            <input id="crEditId" type="hidden" value="" />
+            <div style="display:grid;grid-template-columns:150px 1fr;gap:8px;margin-bottom:8px;">
+              <select id="crPlatform" class="dark-select">
+                <option value="youtube">📺 YouTube</option>
+                <option value="tiktok">🎵 TikTok</option>
+                <option value="instagram">📸 Instagram</option>
+                <option value="kick">🟢 Kick</option>
+                <option value="twitch">🟣 Twitch</option>
+              </select>
+              <input id="crHandle" class="dark-input" type="text" placeholder="Kullanıcı adı veya kanal linki (örn: @kanaladim)" />
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">
+              <input id="crFollowers" class="dark-input" type="number" min="0" placeholder="Takipçi / Abone (0 = oto çek)" />
+              <input id="crViews" class="dark-input" type="number" min="0" placeholder="İzlenme (opsiyonel)" />
+              <input id="crLikes" class="dark-input" type="number" min="0" placeholder="Beğeni (opsiyonel)" />
+              <input id="crComments" class="dark-input" type="number" min="0" placeholder="Yorum (opsiyonel)" />
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button id="btnCrSave" class="btn btn-primary btn-xs" type="button">💾 Kaydet &amp; Analiz Et</button>
+              <button id="btnCrCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-kicker" style="margin-bottom:6px;">🧠 AKILLI BÜYÜME &amp; ETKİLEŞİM ANALİZİ</div>
+            <div id="crInsightsList" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.45;"></div>
+          </div>
+
+          <div id="crAccountsGrid" class="grid-2"></div>
+        </section>
+
         <section id="settingsWorkspace" class="panel-view hidden">
           <div class="hero-banner">
             <div class="banner-left">
@@ -838,21 +1164,50 @@
                 </div>
               </div>
               <div style="margin-top:12px;">
-                <div class="control-title" style="margin-bottom:8px;">Vurgu Rengi (Canlı Tema)</div>
-                <div style="display:flex;gap:10px;align-items:center;">
+                <div class="control-title" style="margin-bottom:8px;">Vurgu Rengi (Canlı Tema &amp; Renk Paleti)</div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                   <button class="theme-swatch active" data-accent="#00e664" style="background:#00e664" title="Meleven Zümrüt Yeşili"></button>
                   <button class="theme-swatch" data-accent="#00b4ff" style="background:#00b4ff" title="Elektrik Mavi"></button>
                   <button class="theme-swatch" data-accent="#a855f7" style="background:#a855f7" title="Neon Mor"></button>
                   <button class="theme-swatch" data-accent="#ff2e55" style="background:#ff2e55" title="Kızıl Kırmızı"></button>
                   <button class="theme-swatch" data-accent="#f59e0b" style="background:#f59e0b" title="Altın Amber"></button>
+                  <label class="palette-picker-pill" title="İstediğin tonu seç (Tam Renk Paleti)">
+                    <input id="inpAccentColorPicker" type="color" value="#00e664" />
+                    <span id="accentHexLbl">#00E664</span>
+                  </label>
+                </div>
+              </div>
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);">
+                <div class="control-title" style="margin-bottom:6px;">🖼️ Arka Plan Resmini Değiştir</div>
+                <div class="control-desc" style="margin-bottom:8px;">Siyah arka plan yerine istediğin resmi koy (PC &amp; Mobil senkron)</div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                  <label class="btn btn-primary btn-xs" style="cursor:pointer;">
+                    📷 Resim Seç
+                    <input id="inpBgImageFile" type="file" accept="image/*" style="display:none;" />
+                  </label>
+                  <button id="btnClearBgImage" class="btn btn-ghost btn-xs" type="button">✕ Siyaha Dön</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-sec);margin-bottom:3px;"><span>Karartma</span><strong id="bgOpLbl">%78</strong></div>
+                    <input id="slBgOpacity" type="range" min="25" max="94" value="78" style="width:100%;" />
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-sec);margin-bottom:3px;"><span>Bulanıklık</span><strong id="bgBlurLbl">4 px</strong></div>
+                    <input id="slBgBlur" type="range" min="0" max="16" value="4" style="width:100%;" />
+                  </div>
                 </div>
               </div>
               <div class="toggle-row" style="margin-top:10px;">
-                <div><div class="control-title">Yüzen Spotify Paneli</div><div class="control-desc">Köşedeki sürüklenebilir Spotify kutusunu göster/gizle</div></div>
+                <div><div class="control-title">Yüzen Spotify Paneli (Uygulama İçi)</div><div class="control-desc">Köşedeki sürüklenebilir Spotify kutusunu göster/gizle</div></div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <button id="btnResetSpPos" class="btn btn-ghost btn-xs">Konumu Sıfırla</button>
                   <label class="switch"><input id="chkSetShowSpotify" type="checkbox" checked /><span class="switch-track"></span></label>
                 </div>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">🎵 Bağımsız Ekran Üstü Spotify Widget'ı</div><div class="control-desc">Uygulama kapalıyken bile tüm Windows ekranında her yere sürüklenebilir mini oynatıcı</div></div>
+                <button id="btnToggleDesktopSpotify" class="btn btn-primary btn-xs" type="button">↗ Masaüstünde Aç</button>
               </div>
             </div>
 
@@ -881,7 +1236,11 @@
                 </select>
               </div>
               <div class="toggle-row">
-                <div><div class="control-title">Masaüstü Uygulama Kısayolu</div><div class="control-desc">Yönetici fan &amp; klavye ışığı yetkili masaüstü kısayolu oluştur</div></div>
+                <div><div class="control-title">📱 Telefon Otomatik Bağlantı</div><div class="control-desc">Açıkken önceden bağlanan telefon aynı ağda algılanınca otomatik bağlanır; kapalıyken manuel bağlanır</div></div>
+                <label class="switch"><input id="chkPhoneAutoConnect" type="checkbox" checked /><span class="switch-track"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><div class="control-title">Masaüstü Uygulama Kısayolu</div><div class="control-desc">İzinsiz hızlı açılan masaüstü kısayolu oluştur</div></div>
                 <button id="btnCreateShortcut" class="btn btn-primary btn-xs">Masaüstüne Ekle</button>
               </div>
             </div>
@@ -967,6 +1326,68 @@
             </div>
             <div id="googleAuthMsg" class="control-desc hidden" style="margin-top:8px;font-weight:700;"></div>
           </div>
+
+          <!-- FAZ 4: LAYOUT CUSTOMIZER (#14) + HOST AUTO-ADAPT (#12) -->
+          <div class="grid-2" style="margin-top:14px;align-items:start;">
+            <div class="card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">🧩 MENÜ &amp; DÜZEN ÖZELLEŞTİRME (PC)</span>
+                <button id="btnResetPcNav" class="btn btn-ghost btn-xs" type="button">↺ Sıfırla</button>
+              </div>
+              <div class="control-desc" style="margin-bottom:8px;">Sol menüdeki tüm sayfaların sırasını değiştir veya gizle/göster:</div>
+              <div id="pcNavOrderEditor" style="display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;"></div>
+            </div>
+
+            <!-- SMARTWATCH BLUETOOTH + MANUAL MODEL (#8) -->
+            <div class="card">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">⌚ AKILLI KOL SAATİ &amp; BLUETOOTH</span>
+                <div style="display:flex;gap:5px;">
+                  <button id="btnSwScanBt" class="btn btn-ghost btn-xs" type="button">↻ Tara</button>
+                  <button id="btnSwOpenBt" class="btn btn-primary btn-xs" type="button">🔵 Bluetooth Bağla</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:110px 1fr auto;gap:6px;margin-bottom:9px;">
+                <input id="inpSwBrand" class="dark-input" type="text" placeholder="Marka (Samsung)" value="Samsung" />
+                <input id="inpSwModel" class="dark-input" type="text" placeholder="Model (örn: Galaxy Watch 6, Huawei GT 4)" />
+                <button id="btnSwAdd" class="btn btn-primary btn-xs" type="button">+ Ekle</button>
+              </div>
+              <div id="pcWatchList" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <!-- FAZ 4: MANUAL DEVICE & DRIVER MANAGER (#11) + UNIVERSAL HOST PROFILE (#12) -->
+          <div class="grid-2" style="margin-top:14px;align-items:start;">
+            <div class="card" id="manualDriverCard">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;">🔌 MANUEL CİHAZ &amp; DRİVER EKLEME</span>
+                <span id="customDrvCount" class="badge-cat">0 kayıt</span>
+              </div>
+              <div class="control-desc" style="margin-bottom:8px;">Kendi fare, klavye, kulaklık veya donanım sürücünü (.exe / .inf / link) buradan ekleyip tek tıkla başlatabilirsin:</div>
+              <div style="display:grid;grid-template-columns:1fr 120px;gap:6px;margin-bottom:6px;">
+                <input id="inpDrvName" class="dark-input" type="text" placeholder="Cihaz / Driver Adı (örn: Logitech G Hub, Razer Synapse)" />
+                <select id="selDrvCat" class="dark-select">
+                  <option value="Fare">🖱️ Fare</option>
+                  <option value="Klavye">⌨️ Klavye</option>
+                  <option value="Kulaklık">🎧 Kulaklık</option>
+                  <option value="Kamera">📷 Kamera</option>
+                  <option value="Kontrolcü">🎮 Kontrolcü</option>
+                  <option value="Diğer">🔌 Diğer</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input id="inpDrvPath" class="dark-input" type="text" placeholder="Driver / Yazılım yolu (.exe, .inf veya indirme linki)" style="flex:1;" />
+                <button id="btnDrvAdd" class="btn btn-primary btn-xs" type="button">+ Ekle</button>
+              </div>
+              <div id="pcCustomDriversList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker" style="margin-bottom:8px;">💻 EVRENSEL SİSTEM OTO-UYUMU</div>
+              <div class="control-desc" style="margin-bottom:10px;">Meleven driver kurulduğu her Windows PC'nin marka, işlemci ve donanımını otomatik algılayarak arayüzü ona göre uyarlar.</div>
+              <div id="pcHostProfileBox" style="padding:10px 12px;border-radius:11px;background:rgba(6,13,9,0.85);border:1px solid rgba(0,230,100,0.22);font-size:12px;line-height:1.6;">Sistem algılanıyor...</div>
+            </div>
+          </div>
         </section>
 
         <!-- ===================== 1E. PHONE REMOTE CONTROL STUDIO (TOP-RIGHT PHONE BUTTON) ===================== -->
@@ -1013,7 +1434,7 @@
               <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
                 <div class="kpi-label" style="margin-bottom:7px;">📲 MOBİL UYGULAMAYI DİREKT İNDİR</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <a href="/api/mobile/download-app?platform=android" download="Meleven-M11-App.html" class="btn btn-primary btn-xs" style="text-decoration:none;">⬇ Direkt İndir (Android / PWA)</a>
+                  <a href="https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk" target="_blank" class="btn btn-primary btn-xs" style="text-decoration:none;">🤖 Android APK İndir (Meleven-M11.apk)</a>
                   <a href="/api/mobile/download-app?platform=ios" download="Meleven-M11.mobileconfig" class="btn btn-ghost btn-xs" style="text-decoration:none;">🍎 iPhone Uygulama Profili İndir</a>
                 </div>
                 <div class="control-desc" style="margin-top:6px;">Telefonunla yukarıdaki QR kodu okuttuğunda mobil sayfanın en üstündeki <strong>⬇ Direkt İndir</strong> butonuna dokunarak anında indirebilirsin.</div>
@@ -1276,6 +1697,220 @@
                 <span class="text-muted" style="font-size:11px;">★ Favori kanalların videoları her zaman en üstte gösterilir</span>
               </div>
               <div id="ytLatestVideosGrid" class="yt-video-grid">Henüz video yok — yukarıdan YouTube kanalı ekle!</div>
+            </div>
+
+            <!-- KICK LIVE STREAM TRACKER (#22) -->
+            <div class="card" style="margin-top:14px;">
+              <div class="chart-head" style="margin-bottom:8px;">
+                <span class="card-kicker" style="margin:0;color:#53fc18;">🟢 KİCK CANLI YAYIN TAKİBİ &amp; FAVORİ BİLDİRİMLERİ</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span id="kickLiveBadge" class="badge-cat">0 canlı</span>
+                  <button id="btnKickRefresh" class="btn btn-ghost btn-xs" type="button">↻ Yenile</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                <div style="display:flex;gap:6px;">
+                  <input id="inpKickAccount" class="dark-input" type="text" placeholder="Kick kullanıcı adın (hesap bağla)" style="flex:1;" />
+                  <button id="btnKickConnect" class="btn btn-primary btn-xs" type="button">🔗 Hesabı Bağla</button>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <input id="inpKickAddChan" class="dark-input" type="text" placeholder="Yayıncı ekle (örn: elraenn, wtcn...)" style="flex:1;" />
+                  <button id="btnKickAddChan" class="btn btn-ghost btn-xs" type="button">+ Yayıncı Ekle</button>
+                </div>
+              </div>
+              <div class="toggle-row" style="padding:6px 0 10px;">
+                <div><div class="control-title" style="font-size:12px;">★ Sadece Favori Yayıncılar Canlıya Geçince Bildir</div><div class="control-desc">Kapalıysa takip ettiğin tüm Kick yayıncıları için PC bildirimi gelir</div></div>
+                <label class="switch"><input id="chkKickOnlyFav" type="checkbox" checked /><span class="switch-track"></span></label>
+              </div>
+              <div id="kickChannelsGrid" class="grid-3"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1G. PDF ÖZET & ÇALIŞMA REHBERİ ===================== -->
+        <section id="studyWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 class="device-title">PDF Özet &amp; Ders Rehberi</h1>
+                  <span id="studyEngineBadge" class="badge-ready">Çevrimdışı Motor Hazır</span>
+                </div>
+                <div class="device-meta-row">
+                  <span>PDF sürükle-bırak → Kısa Özet · Anahtar Kavramlar · Sorularda Nasıl İlerlemelisin?</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right">
+              <button id="btnToggleStudyAiBox" class="btn btn-ghost btn-xs">✨ Gemini AI (İsteğe Bağlı)</button>
+            </div>
+          </div>
+
+          <div id="studyAiKeyBox" class="card hidden" style="padding:12px 16px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="control-desc" style="flex:1;min-width:220px;">İstersen ücretsiz Gemini API anahtarı ekleyip yapay zekâ özetini açabilirsin (boş bırakırsan yerleşik çevrimdışı özetleyici çalışır):</span>
+              <input id="inpStudyGeminiKey" class="dark-input" type="password" placeholder="AIza... (isteğe bağlı)" style="max-width:260px;padding:6px 10px;font-size:12px;" />
+              <button id="btnSaveStudyAiKey" class="btn btn-primary btn-xs">Kaydet</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <!-- LEFT: UPLOAD PDF OR PASTE TEXT + HISTORY -->
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card accent-card">
+                <div class="chart-head" style="margin-bottom:8px;">
+                  <span class="card-kicker" style="margin:0;">📄 PDF YÜKLE / BİRLEŞTİR (EN FAZLA 20 PDF)</span>
+                  <div style="display:flex;gap:6px;">
+                    <button id="btnAutoSortStudyQueue" class="btn btn-ghost btn-xs hidden" type="button" title="Bölüm numarasına göre listede sırala">🔢 Oto Sırala</button>
+                    <button id="btnClearStudyQueue" class="btn btn-ghost btn-xs hidden" type="button">Temizle</button>
+                  </div>
+                </div>
+                <div id="studyDropZone" class="study-dropzone">
+                  <input id="inpStudyPdfFile" type="file" accept=".pdf,.txt,.md" multiple class="hidden" />
+                  <div style="font-size:28px;margin-bottom:6px;">📄</div>
+                  <div id="studyDropTitle" style="font-size:13.5px;font-weight:800;color:var(--text);">1–20 adet PDF dosyasını buraya sürükle veya tıkla seç</div>
+                  <div class="control-desc" style="margin-top:4px;">Eklediğin PDF'ler aşağıda alt alta sıralanır — ▲ / ▼ veya sürükleyerek sırasını düzenleyebilirsin!</div>
+                </div>
+                <div id="studyQueuedFiles" class="study-queue-list hidden"></div>
+
+                <!-- INLINE SORT CHOICE PROMPT (SHOWN WHEN CLICKING SUMMARIZE WITH 2+ PDFs!) -->
+                <div id="studySortPrompt" class="study-sort-prompt hidden">
+                  <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:7px;">📑 PDF'ler hangi sıraya göre birleştirilip özetlensin?</div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="btnStudyGoAuto" type="button" class="btn btn-primary btn-xs" style="flex:1;">🔢 Bölüm Numarasına Göre Oto Sırala</button>
+                    <button id="btnStudyGoManual" type="button" class="btn btn-ghost btn-xs" style="flex:1;border-color:var(--green);color:var(--green);">📋 Benim Sırama Göre Yap</button>
+                    <button id="btnStudyCancelPrompt" type="button" class="btn btn-ghost btn-xs">İptal</button>
+                  </div>
+                </div>
+
+                <div style="margin-top:10px;">
+                  <div class="control-desc" style="margin-bottom:5px;">Veya ders notu metnini doğrudan yapıştır:</div>
+                  <textarea id="inpStudyText" class="dark-input" rows="4" placeholder="Ders notunu veya makale metnini buraya yapıştırabilirsin..." style="resize:vertical;font-size:12px;line-height:1.45;"></textarea>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap;">
+                  <span id="studySelectedFileLabel" class="text-muted" style="font-size:11.5px;">0 / 20 dosya seçili</span>
+                  <button id="btnRunStudySummarize" class="btn btn-primary">✨ Birleştir &amp; Özetle</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="chart-head" style="margin-bottom:8px;">
+                  <span class="card-kicker" style="margin:0;">🗂 KAYITLI ÖZETLERİM</span>
+                  <span id="studyHistoryCount" class="text-muted" style="font-size:11px;">0 özet</span>
+                </div>
+                <div id="studyHistoryList" class="mini-list">Henüz özetlenmiş PDF yok.</div>
+              </div>
+            </div>
+
+            <!-- RIGHT: SUMMARY + KEY TERMS + HOW TO APPROACH QUESTIONS + SELF-TEST -->
+            <div id="studyResultPanel" class="card">
+              <div class="text-muted" style="font-size:12.5px;padding:18px 4px;text-align:center;">
+                Sol taraftan bir <strong>PDF yükle</strong> veya ders metni yapıştır.<br/>
+                Burada <strong>kısa özet</strong>, <strong>anahtar kavramlar</strong>, <strong>🎯 sorularda nasıl ilerlemen gerektiği</strong> ve <strong>kendini test kartları</strong> çıkacak!
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1H. STEAM & EPIC GAMES CANLI İNDİRİMLER ===================== -->
+        <section id="dealsWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              </div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 class="device-title">Oyun İndirimleri — Steam &amp; Epic Games</h1>
+                  <span id="dealsCountBadge" class="badge-ready">0 İndirim</span>
+                </div>
+                <div class="device-meta-row">
+                  <span>★ Favori oyunlar &amp; 🔥 %80+ süper indirimlerde bildirim gelir · Diğerleri sessizce burada listelenir</span>
+                  <span class="meta-dot">•</span>
+                  <span>Son Güncelleme: <strong id="dealsLastUpd" class="text-green">--</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button id="btnToggleSteamLibBox" class="btn btn-ghost btn-xs">🎮 Kütüphanem &amp; Steam Bağla</button>
+              <button id="btnRefreshDeals" class="btn btn-primary">↻ İndirimleri Tara</button>
+            </div>
+          </div>
+
+          <!-- OWNED LIBRARY & STEAM ACCOUNT SYNC DRAWER (AUTO-DETECTS LOCAL STEAM + EPIC + OPTIONAL STEAM PROFILE!) -->
+          <div id="dealsLibraryBox" class="card hidden" style="padding:13px 16px;">
+            <div class="chart-head" style="margin-bottom:8px;">
+              <div>
+                <span class="card-kicker" style="margin:0;">🎮 SAHİP OLDUĞUN OYUNLARI GİZLE (STEAM &amp; EPIC)</span>
+                <div id="dealsLibStatusText" class="control-desc" style="margin-top:2px;">PC'deki Steam ve Epic Games kütüphanen otomatik taranır.</div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:700;">
+                <span>Bendekileri Gizle</span>
+                <span class="switch"><input type="checkbox" id="chkDealsHideOwned" checked /><span class="switch-track"></span></span>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input id="inpSteamProfileLink" class="dark-input" type="text" placeholder="Steam Profil Linki veya SteamID64 (boş bırakırsan PC'deki Steam hesabın otomatik kullanılır)..." style="flex:1;min-width:240px;padding:6px 10px;font-size:12px;" />
+              <button id="btnConnectSteamLib" class="btn btn-primary btn-xs">🔗 Steam Hesabını Bağla</button>
+              <button id="btnDisconnectSteamLib" class="btn btn-danger btn-xs hidden">Bağlantıyı Kes</button>
+              <button id="btnScanLocalLib" class="btn btn-ghost btn-xs">↻ PC Kütüphanesini Tara</button>
+            </div>
+            <div id="dealsManualOwnedRow" class="yt-ch-rail" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="tabs-bar" data-group="deals">
+            <button class="tab-btn active" data-group="deals" data-tab="tabDealsAll">🏷 Tüm İndirimler</button>
+            <button class="tab-btn" data-group="deals" data-tab="tabDealsSpecial">🎉 Özel &amp; Mevsimsel İndirimler <span id="dealsActiveEvPill" class="badge-ready" style="margin-left:5px;font-size:10px;padding:1px 6px;"></span></button>
+          </div>
+
+          <div id="tabDealsAll" class="tab-content active" data-group="deals">
+            <div class="card accent-card" style="padding:13px 16px;">
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+                <div style="display:flex;gap:6px;flex:1.4;min-width:240px;">
+                  <input id="inpDealsSearch" class="dark-input" type="text" placeholder="🔍 İndirimlerde ara veya herhangi bir oyunu bulup ★ Favoriye ekle..." style="padding:7px 11px;font-size:12px;" autocomplete="off" />
+                  <button id="btnDealsStoreSearch" class="btn btn-primary btn-xs" style="white-space:nowrap;">Steam'de Bul &amp; Favla</button>
+                </div>
+                <div id="dealsFilterBar" style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-xs deals-flt" data-flt="all">Tümü</button>
+                  <button type="button" class="btn btn-ghost btn-xs deals-flt" data-flt="fav">★ Favorilerim</button>
+                  <button type="button" class="btn btn-ghost btn-xs deals-flt" data-flt="mega">🔥 %80+ Süper</button>
+                  <button type="button" class="btn btn-ghost btn-xs deals-flt" data-flt="free">🎁 Ücretsiz</button>
+                  <button type="button" class="btn btn-ghost btn-xs deals-flt" data-flt="steam">🎮 Steam</button>
+                  <button type="button" class="btn btn-ghost btn-xs deals-flt" data-flt="epic">⚡ Epic Games</button>
+                </div>
+              </div>
+
+              <!-- LIVE STORE SEARCH DROPDOWN (TO FAVORITE ANY GAME EVEN BEFORE IT GOES ON SALE!) -->
+              <div id="dealsStoreSearchRes" class="yt-search-results hidden"></div>
+
+              <!-- SAVED FAVORITE GAMES STRIP -->
+              <div id="dealsFavStrip" class="yt-ch-rail"></div>
+            </div>
+
+            <div id="dealsCardsGrid" class="deals-grid" style="margin-top:12px;">
+              Steam &amp; Epic Games indirimleri yükleniyor...
+            </div>
+          </div>
+
+          <!-- SPECIAL & SEASONAL SALES SUB-TAB (SUMMER, WINTER, SPRING, AUTUMN, EPIC MEGA & HOLIDAY!) -->
+          <div id="tabDealsSpecial" class="tab-content" data-group="deals">
+            <div class="card accent-card" style="padding:14px 16px;">
+              <div class="chart-head" style="margin-bottom:10px;">
+                <span class="card-kicker" style="margin:0;">🎉 MEVSİMSEL &amp; ÖZEL İNDİRİM TAKVİMİ (YAZ · KIŞ · BAHAR · SONBAHAR · EPIC MEGA)</span>
+                <span class="text-muted" style="font-size:11px;">Aktif etkinliğe tıkla → Steam / Epic uygulamasında aç</span>
+              </div>
+              <div id="dealsSpecialEventsGrid" class="special-events-grid">Etkinlikler yükleniyor...</div>
+            </div>
+
+            <div class="card" style="margin-top:12px;">
+              <div class="chart-head" style="margin-bottom:10px;">
+                <span class="card-kicker" style="margin:0;">🔥 ÖZEL ETKİNLİKTE ÖNE ÇIKAN FIRSATLAR &amp; BEDAVA OYUNLAR</span>
+                <span class="text-muted" style="font-size:11px;">Steam öne çıkan özel fırsatlar · Epic bedava oyunlar · En yüksek indirimler</span>
+              </div>
+              <div id="dealsSpecialCardsGrid" class="deals-grid">Öne çıkan fırsatlar yükleniyor...</div>
             </div>
           </div>
         </section>
@@ -1899,6 +2534,7 @@
         <span class="sp-kicker">SPOTIFY</span>
       </div>
       <div style="display:flex;align-items:center;gap:4px;">
+        <button id="btnSpPopout" class="sp-min-btn" type="button" title="Bağımsız Masaüstü Widget'ı Olarak Ekranın Her Yerine Çıkar">↗</button>
         <button id="btnSpLock" class="sp-min-btn" type="button" title="Köşeye Kilitle / Serbest Bırak (Yapış)">🔓</button>
         <button id="btnSpSize" class="sp-min-btn" type="button" title="Spotify Kutusunun Boyutunu Değiştir (S / M / L)">M</button>
         <button id="btnSpOpen" class="sp-open-btn" type="button" title="Spotify'ı Aç / Öne Getir">Aç ↗</button>

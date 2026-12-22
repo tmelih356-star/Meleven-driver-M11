@@ -44,8 +44,9 @@ class PhoneRemoteManager:
                 "pairedCount": len(self._paired_tokens),
                 "webauthnRegistered": self._webauthn_registered,
                 "modules": load_app_settings().get("phoneModules", {}),
-                "tabsOrder": load_app_settings().get("phoneTabsOrder", ["system", "devices", "monster", "apps", "series", "mail"]),
+                "tabsOrder": load_app_settings().get("phoneTabsOrder", ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"]),
                 "tabsEnabled": load_app_settings().get("phoneTabsEnabled", {}),
+                "autoConnect": bool(load_app_settings().get("phoneAutoConnect", True)),
                 "blicConnected": bool(BLIC_T60_RGB.get_status().get("connected")),
                 "pendingUnlock": {
                     "id": pending["id"],
@@ -87,8 +88,14 @@ class PhoneRemoteManager:
             "pendingUnlock": pending,
             "lockTimer": LOCK_TIMER.get_status(),
             "modules": cfg.get("phoneModules", {}),
-            "tabsOrder": cfg.get("phoneTabsOrder", ["system", "devices", "monster", "apps", "series", "mail"]),
+            "tabsOrder": cfg.get("phoneTabsOrder", ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"]),
             "tabsEnabled": cfg.get("phoneTabsEnabled", {}),
+            "autoConnect": bool(cfg.get("phoneAutoConnect", True)),
+            "accent": str(cfg.get("accent") or "#00e664"),
+            "bgImage": str(cfg.get("bgImage") or ""),
+            "bgOpacity": int(cfg.get("bgOpacity", 78)),
+            "bgBlur": int(cfg.get("bgBlur", 4)),
+            "hostProfile": cfg.get("hostProfile", {}),
             "blicConnected": bool(BLIC_T60_RGB.get_status().get("connected")),
         }
 
