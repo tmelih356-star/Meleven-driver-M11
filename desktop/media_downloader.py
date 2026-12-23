@@ -220,6 +220,59 @@ class MediaDownloaderService:
 
         return {"ok": False, "error": "Bu linkten indirilebilir video/resim bulunamadı."}
 
+    def resolve_direct_url(self, url: str, fmt: str = "mp4_best") -> dict[str, Any]:
+        """Fast 1-step resolver: returns direct CDN media URL when single-stream so phone saves straight to Gallery!"""
+        u = str(url or "").strip()
+        if not u.startswith(("http://", "https://")):
+            return {"ok": False, "error": "Geçerli bir link gir!"}
+        mode = str(fmt or "mp4_best").lower()
+        low = u.lower().split("?")[0]
+        if mode == "image" or _is_direct_image_url(u):
+            if _is_direct_image_url(u):
+                nm = Path(urllib.parse.urlparse(u).path).name or f"meleven-{secrets.token_hex(3)}.jpg"
+                mime = mimetypes.guess_type(nm)[0] or "image/jpeg"
+                return {"ok": True, "direct": True, "directUrl": u, "fileName": nm, "mimeType": mime, "title": nm}
+            title, og_img = _fetch_og_image_and_title(u)
+            if og_img:
+                nm = f"{_safe_filename(title or 'resim')}-{secrets.token_hex(2)}.jpg"
+                return {"ok": True, "direct": True, "directUrl": og_img, "fileName": nm, "mimeType": "image/jpeg", "title": title or "Resim"}
+        if low.endswith((".mp4", ".webm", ".mov")):
+            nm = Path(urllib.parse.urlparse(u).path).name or f"meleven-{secrets.token_hex(3)}.mp4"
+            return {"ok": True, "direct": True, "directUrl": u, "fileName": nm, "mimeType": "video/mp4", "title": nm}
+
+        if not self._has_ytdlp():
+            return {"ok": True, "direct": False}
+        try:
+            import yt_dlp
+            if mode == "audio":
+                ydl_fmt = "bestaudio[ext=m4a][protocol^=http]/bestaudio[protocol^=http]"
+            elif mode == "mp4_720":
+                ydl_fmt = "best[height<=720][ext=mp4][vcodec!=none][acodec!=none][protocol^=http]/best[height<=720][ext=mp4][protocol^=http]"
+            else:
+                ydl_fmt = "best[ext=mp4][vcodec!=none][acodec!=none][protocol^=http]/best[ext=mp4][protocol^=http]"
+            opts = {
+                "format": ydl_fmt,
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "noplaylist": True,
+                "socket_timeout": 9,
+            }
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(u, download=False)
+            if isinstance(info, dict):
+                direct_u = str(info.get("url") or "")
+                proto = str(info.get("protocol") or "").lower()
+                if direct_u.startswith(("http://", "https://")) and "m3u8" not in direct_u.lower() and "m3u8" not in proto:
+                    ext = str(info.get("ext") or ("m4a" if mode == "audio" else "mp4")).lstrip(".")
+                    title = str(info.get("title") or "meleven_medya")
+                    fname = f"{_safe_filename(title)}-{secrets.token_hex(2)}.{ext}"
+                    mime = "audio/mp4" if mode == "audio" else (mimetypes.guess_type(fname)[0] or "video/mp4")
+                    return {"ok": True, "direct": True, "directUrl": direct_u, "fileName": fname, "mimeType": mime, "title": title}
+        except Exception:
+            pass
+        return {"ok": True, "direct": False}
+
     def start_download(self, url: str, fmt: str = "mp4_best") -> dict[str, Any]:
         u = str(url or "").strip()
         if not u.startswith(("http://", "https://")):
@@ -277,9 +330,9 @@ class MediaDownloaderService:
             if mode == "audio":
                 ydl_fmt = "bestaudio[ext=m4a]/bestaudio/best"
             elif mode == "mp4_720":
-                ydl_fmt = "best[height<=720][ext=mp4]/best[height<=720]/best"
+                ydl_fmt = "best[height<=720][ext=mp4][vcodec!=none][acodec!=none]/best[height<=720][ext=mp4]/best[height<=720]/best"
             else:
-                ydl_fmt = "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best"
+                ydl_fmt = "best[ext=mp4][vcodec!=none][acodec!=none]/best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best"
 
             out_tmpl = str(out_dir / "%(title).75s-%(id)s.%(ext)s")
             opts = {

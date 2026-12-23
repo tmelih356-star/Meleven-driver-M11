@@ -4295,12 +4295,85 @@ const PC_NAV_META = {
   sports:  { btnId: "btnSidebarSports",  label: "⚽ Spor" },
 };
 
-// ==================== v7.0 LIVE SPORTS (MACKOLİK/SOFASCORE) & REMOTE INTERNET ACCESS ====================
+// ==================== v8.0 LIVE SPORTS ACCORDION & TAB CUSTOMIZER + REMOTE ACCESS ====================
+const PC_SPORTS_DEFAULT_CATS = [
+  { key: "all", label: "🔥 Tümü" },
+  { key: "live", label: "🔴 Canlı" },
+  { key: "favorites", label: "⭐ Favoriler" },
+  { key: "football", label: "⚽ Futbol" },
+  { key: "basketball", label: "🏀 Basketbol" },
+  { key: "esports", label: "🎮 E-Spor" },
+  { key: "tennis", label: "🎾 Tenis" },
+  { key: "motorsport", label: "🏎️ F1" },
+  { key: "mma", label: "🥊 MMA" },
+  { key: "other", label: "🏅 Diğer" },
+];
 let pcSportsCat = "all";
 let pcSportsCache = null;
+let pcSportsOpenGroup = ""; // Accordion: ONLY ONE section open at a time!
+let pcSportsTabEdit = false;
+let pcSportsCatPrefs = (() => {
+  try {
+    const p = JSON.parse(localStorage.getItem("m11_pc_sp_cat_prefs") || "null");
+    if (p && Array.isArray(p.order)) return p;
+  } catch {}
+  return { order: PC_SPORTS_DEFAULT_CATS.map((c) => c.key), hidden: {} };
+})();
 let remPollTmr = null;
 
+function savePcSportsCatPrefs() {
+  try { localStorage.setItem("m11_pc_sp_cat_prefs", JSON.stringify(pcSportsCatPrefs)); } catch {}
+}
+
+function renderPcSportsCatBar() {
+  const bar = $("spCatBar");
+  if (!bar) return;
+  const allMap = Object.fromEntries(PC_SPORTS_DEFAULT_CATS.map((c) => [c.key, c]));
+  const ord = pcSportsCatPrefs.order.filter((k) => allMap[k]);
+  PC_SPORTS_DEFAULT_CATS.forEach((c) => { if (!ord.includes(c.key)) ord.push(c.key); });
+  pcSportsCatPrefs.order = ord;
+  const hid = pcSportsCatPrefs.hidden || {};
+
+  bar.innerHTML = ord.map((k, idx) => {
+    const c = allMap[k];
+    const isHid = !!hid[k];
+    if (!pcSportsTabEdit && isHid) return "";
+    const active = pcSportsCat === k;
+    if (pcSportsTabEdit) {
+      return `<div style="display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:9px;border:1px dashed ${isHid ? "rgba(255,77,109,0.6)" : "rgba(0,230,100,0.55)"};background:rgba(6,13,9,0.9);opacity:${isHid ? "0.45" : "1"};">
+        <button type="button" class="btn btn-ghost btn-xs" style="padding:1px 5px;" data-sp-mv="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>◀</button>
+        <span style="font-size:11.5px;font-weight:800;">${escapeHtml(c.label)}</span>
+        <button type="button" class="btn btn-ghost btn-xs" style="padding:1px 5px;" data-sp-mv="${idx}" data-dir="1" ${idx === ord.length - 1 ? "disabled" : ""}>▶</button>
+        <button type="button" class="btn btn-ghost btn-xs" style="padding:1px 5px;" data-sp-eye="${k}">${isHid ? "🚫" : "👁️"}</button>
+      </div>`;
+    }
+    return `<button type="button" class="btn btn-xs ${active ? "btn-primary" : "btn-ghost"} sp-cat-btn" data-cat="${k}">${escapeHtml(c.label)}</button>`;
+  }).join("");
+
+  bar.querySelectorAll(".sp-cat-btn").forEach((b) => b.addEventListener("click", () => {
+    pcSportsCat = b.dataset.cat || "all";
+    pcSportsOpenGroup = "";
+    renderPcSportsCatBar();
+    loadPcSports(false);
+  }));
+  bar.querySelectorAll("[data-sp-mv]").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.spMv), d = Number(b.dataset.dir), n = i + d;
+    if (n < 0 || n >= ord.length) return;
+    [ord[i], ord[n]] = [ord[n], ord[i]];
+    pcSportsCatPrefs.order = ord;
+    savePcSportsCatPrefs();
+    renderPcSportsCatBar();
+  }));
+  bar.querySelectorAll("[data-sp-eye]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.spEye;
+    pcSportsCatPrefs.hidden = { ...(pcSportsCatPrefs.hidden || {}), [k]: !hid[k] };
+    savePcSportsCatPrefs();
+    renderPcSportsCatBar();
+  }));
+}
+
 async function loadPcSports(force = false) {
+  renderPcSportsCatBar();
   try {
     const d = await apiGet(`/api/sports?cat=${encodeURIComponent(pcSportsCat)}&force=${force ? "1" : "0"}`);
     pcSportsCache = d;
@@ -4346,35 +4419,67 @@ function renderPcSports(d) {
   if (!grid) return;
   const list = d.matches || [];
   if (!list.length) {
-    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;font-size:12px;">Bu kategoride şu an maç yok. Yukarıdan <strong>⚙️ Lig / Spor Seç</strong> veya <strong>+ Özel Maç/Spor</strong> ekleyebilirsin!</div>`;
+    grid.innerHTML = `<div class="card text-muted" style="text-align:center;font-size:12px;">Bu kategoride şu an maç yok. Yukarıdan <strong>⚙️ Lig / Spor Seç</strong> veya <strong>+ Özel Maç/Spor</strong> ekleyebilirsin!</div>`;
     return;
   }
-  grid.innerHTML = list.map((m) => `
-    <div class="card sp-match-card" data-sp-open="${escapeHtml(m.id)}" style="cursor:pointer;padding:11px 13px;border-left:3px solid ${m.isLive ? "#ff4d6d" : (m.isFavorite ? "#facc15" : "var(--accent,#00e664)")};">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;">
-        <span style="font-size:10.5px;font-weight:800;color:var(--text-sec);">${m.leagueIcon || "🏅"} ${escapeHtml(m.leagueName)}</span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:10.5px;font-weight:900;color:${m.isLive ? "#ff4d6d" : "var(--accent,#00e664)"};">${escapeHtml(m.statusLabel)}</span>
-          <button type="button" class="btn btn-ghost btn-xs" data-sp-fav="${escapeHtml(m.id)}" title="Favoriye Ekle" style="padding:2px 6px;">${m.isFavorite ? "⭐" : "☆"}</button>
-          ${m.isCustom ? `<button type="button" class="btn btn-danger btn-xs" data-sp-del="${escapeHtml(m.id)}" style="padding:2px 6px;">✕</button>` : ""}
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <div style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;">
-          ${m.homeLogo ? `<img src="${escapeHtml(m.homeLogo)}" alt="" style="width:20px;height:20px;object-fit:contain;" />` : ""}
-          <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.homeName)}</strong>
-        </div>
-        <div style="padding:3px 10px;border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.1);font-size:14px;font-weight:900;color:${m.isLive ? "#ff6b7a" : "#fff"};flex-shrink:0;">
-          ${escapeHtml(m.homeScore)} : ${escapeHtml(m.awayScore)}
-        </div>
-        <div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:7px;">
-          <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;">${escapeHtml(m.awayName)}</strong>
-          ${m.awayLogo ? `<img src="${escapeHtml(m.awayLogo)}" alt="" style="width:20px;height:20px;object-fit:contain;" />` : ""}
-        </div>
-      </div>
-      ${(m.events && m.events.length) ? `<div style="margin-top:6px;font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.events.slice(-3).map((e) => `${e.isGoal ? "⚽" : (e.isRed ? "🟥" : "🟨")} ${escapeHtml(e.clock)} ${escapeHtml(e.player)}`).join(" · ")}</div>` : ""}
-    </div>`).join("");
 
+  // Group matches by League / Game so ONLY clicked section expands (Accordion #4)!
+  const groups = new Map();
+  list.forEach((m) => {
+    const gk = m.leagueName || "Diğer";
+    if (!groups.has(gk)) groups.set(gk, { key: gk, icon: m.leagueIcon || "🏅", matches: [], live: 0 });
+    const g = groups.get(gk);
+    g.matches.push(m);
+    if (m.isLive) g.live++;
+  });
+
+  grid.innerHTML = Array.from(groups.values()).map((g) => {
+    const isOpen = pcSportsOpenGroup === g.key;
+    const matchCards = isOpen ? `<div class="grid-2" style="gap:9px;margin-top:10px;">` + g.matches.map((m) => `
+      <div class="card sp-match-card" data-sp-open="${escapeHtml(m.id)}" style="cursor:pointer;padding:10px 12px;border-left:3px solid ${m.isLive ? "#ff4d6d" : (m.isFavorite ? "#facc15" : "var(--accent,#00e664)")};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="font-size:10.5px;font-weight:900;color:${m.isLive ? "#ff4d6d" : "var(--accent,#00e664)"};">${escapeHtml(m.statusLabel)}</span>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <button type="button" class="btn btn-ghost btn-xs" data-sp-fav="${escapeHtml(m.id)}" title="Favoriye Ekle" style="padding:2px 6px;">${m.isFavorite ? "⭐" : "☆"}</button>
+            ${m.isCustom ? `<button type="button" class="btn btn-danger btn-xs" data-sp-del="${escapeHtml(m.id)}" style="padding:2px 6px;">✕</button>` : ""}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;">
+            ${m.homeLogo ? `<img src="${escapeHtml(m.homeLogo)}" alt="" style="width:18px;height:18px;object-fit:contain;" />` : ""}
+            <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.homeName)}</strong>
+          </div>
+          <div style="padding:3px 9px;border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.1);font-size:13.5px;font-weight:900;color:${m.isLive ? "#ff6b7a" : "#fff"};flex-shrink:0;">
+            ${escapeHtml(m.homeScore)} : ${escapeHtml(m.awayScore)}
+          </div>
+          <div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:6px;">
+            <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;">${escapeHtml(m.awayName)}</strong>
+            ${m.awayLogo ? `<img src="${escapeHtml(m.awayLogo)}" alt="" style="width:18px;height:18px;object-fit:contain;" />` : ""}
+          </div>
+        </div>
+        ${(m.events && m.events.length) ? `<div style="margin-top:5px;font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.events.slice(-3).map((e) => `${e.isGoal ? "⚽" : (e.isRed ? "🟥" : "🟨")} ${escapeHtml(e.clock)} ${escapeHtml(e.player)}`).join(" · ")}</div>` : ""}
+      </div>`).join("") + `</div>` : "";
+
+    return `
+      <div class="card" style="padding:10px 13px;border-color:${isOpen ? "var(--green)" : "var(--border)"};">
+        <div data-sp-grp="${escapeHtml(g.key)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="font-size:17px;">${g.icon}</span>
+            <strong style="font-size:13.5px;">${escapeHtml(g.key)}</strong>
+            <span class="badge-cat">${g.matches.length} maç</span>
+            ${g.live > 0 ? `<span class="badge-ready" style="background:rgba(255,77,109,0.18);border-color:rgba(255,77,109,0.55);color:#ff6b7a;">🔴 ${g.live} Canlı</span>` : ""}
+          </div>
+          <span style="font-size:12px;font-weight:900;color:var(--green);">${isOpen ? "▲ Kapat" : "▼ Maçları Gör"}</span>
+        </div>
+        ${matchCards}
+      </div>`;
+  }).join("");
+
+  grid.querySelectorAll("[data-sp-grp]").forEach((hdr) => hdr.addEventListener("click", () => {
+    const gk = hdr.dataset.spGrp;
+    pcSportsOpenGroup = pcSportsOpenGroup === gk ? "" : gk;
+    renderPcSports(d);
+  }));
   grid.querySelectorAll("[data-sp-fav]").forEach((b) => b.addEventListener("click", async (e) => {
     e.stopPropagation();
     const r = await apiPost("/api/sports/favorite-match", { id: b.dataset.spFav });
@@ -4439,14 +4544,14 @@ async function loadRemoteAccessStatus() {
 }
 
 function bindV7SportsAndRemote() {
-  document.querySelectorAll(".sp-cat-btn").forEach((b) => b.addEventListener("click", () => {
-    pcSportsCat = b.dataset.cat || "all";
-    document.querySelectorAll(".sp-cat-btn").forEach((x) => {
-      x.classList.toggle("btn-primary", x === b);
-      x.classList.toggle("btn-ghost", x !== b);
-    });
-    loadPcSports(false);
-  }));
+  renderPcSportsCatBar();
+  if ($("btnSpEditTabs")) $("btnSpEditTabs").addEventListener("click", () => {
+    pcSportsTabEdit = !pcSportsTabEdit;
+    $("btnSpEditTabs").classList.toggle("btn-primary", pcSportsTabEdit);
+    $("btnSpEditTabs").classList.toggle("btn-ghost", !pcSportsTabEdit);
+    $("btnSpEditTabs").textContent = pcSportsTabEdit ? "✓ Bitti" : "🧩 Sekme Düzenle";
+    renderPcSportsCatBar();
+  });
   if ($("btnSpRefresh")) $("btnSpRefresh").addEventListener("click", () => { setStatus("Canlı skorlar yenileniyor..."); loadPcSports(true); });
   if ($("btnSpToggleLeagues")) $("btnSpToggleLeagues").addEventListener("click", () => $("spLeaguePickerCard")?.classList.toggle("hidden"));
   if ($("btnSpToggleCustom")) $("btnSpToggleCustom").addEventListener("click", () => $("spCustomMatchCard")?.classList.toggle("hidden"));
@@ -4517,10 +4622,31 @@ function applyHostAutoAdapt(hp) {
 let pcEditMode = false;
 let pcDragSrcKey = null;
 
+function syncPcNavOrderWithDom() {
+  const rail = document.querySelector(".nav-rail");
+  if (!rail) return Object.keys(PC_NAV_META);
+  // Auto-discover any newly added .rail-btn in the DOM so future tabs ALWAYS join Edit Mode automatically!
+  rail.querySelectorAll(".rail-btn").forEach((btn) => {
+    if (!btn.id) return;
+    const existing = Object.keys(PC_NAV_META).find((k) => PC_NAV_META[k].btnId === btn.id);
+    if (!existing) {
+      const autoKey = btn.id.replace(/^btnSidebar/i, "").toLowerCase() || btn.id;
+      const lbl = btn.querySelector("span")?.textContent?.trim() || autoKey;
+      PC_NAV_META[autoKey] = { btnId: btn.id, label: lbl };
+    }
+  });
+  const allKeys = Object.keys(PC_NAV_META).filter((k) => !!$(PC_NAV_META[k].btnId));
+  const saved = Array.isArray(state.pcNavOrder) ? state.pcNavOrder : [];
+  const merged = saved.filter((k) => allKeys.includes(k));
+  allKeys.forEach((k) => { if (!merged.includes(k)) merged.push(k); });
+  state.pcNavOrder = merged;
+  return merged;
+}
+
 function applyPcNavLayout() {
   const rail = document.querySelector(".nav-rail");
   if (!rail) return;
-  const order = state.pcNavOrder || Object.keys(PC_NAV_META);
+  const order = syncPcNavOrderWithDom();
   const enabled = state.pcNavEnabled || {};
   order.forEach((key) => {
     const meta = PC_NAV_META[key];
@@ -4601,7 +4727,7 @@ function bindPcNavDragAndDrop() {
     if (!targetBtn || !pcDragSrcKey) return;
     const dstKey = targetBtn.dataset.navKey;
     if (!dstKey || dstKey === pcDragSrcKey) return;
-    const order = [...(state.pcNavOrder || Object.keys(PC_NAV_META))];
+    const order = [...syncPcNavOrderWithDom()];
     const fromIdx = order.indexOf(pcDragSrcKey);
     const toIdx = order.indexOf(dstKey);
     if (fromIdx < 0 || toIdx < 0) return;
@@ -5218,19 +5344,22 @@ function renderPcPlanner(items) {
     box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:10px;">Henüz günlük plan yok. Saat ve bildirim hedefini seçip ekleyebilirsin!</div>`;
     return;
   }
-  box.innerHTML = items.map((p) => `
+  box.innerHTML = items.map((p) => {
+    const ts = (Array.isArray(p.times) && p.times.length) ? p.times : (p.time ? [p.time] : []);
+    return `
     <div class="mi-row ${p.doneToday ? "done" : ""}">
       <button type="button" class="mi-chk ${p.doneToday ? "on" : ""}" data-pl-tog="${escapeHtml(p.id)}">${p.doneToday ? "✓" : ""}</button>
-      <div style="flex-shrink:0;text-align:center;">
-        <strong style="font-size:12.5px;color:var(--accent,#00e664);font-variant-numeric:tabular-nums;display:block;">${escapeHtml(p.time)}</strong>
+      <div style="flex-shrink:0;text-align:center;min-width:52px;">
+        <strong style="font-size:12px;color:var(--accent,#00e664);font-variant-numeric:tabular-nums;display:block;">${ts.length ? escapeHtml(ts.join(", ")) : "📝 Not"}</strong>
         <span style="font-size:9px;color:var(--text-sec);">${escapeHtml(p.dateLabel || "Her Gün")}</span>
       </div>
       <div style="flex:1;min-width:0;">
         <div class="mi-txt" style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.title)}</div>
-        <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}</div>
+        <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}${ts.length && p.alertStyleLabel ? ` · ${escapeHtml(p.alertStyleLabel)}` : ""}</div>
       </div>
       <button type="button" class="btn btn-danger btn-xs" data-pl-del="${escapeHtml(p.id)}">✕</button>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 
   box.querySelectorAll("[data-pl-tog]").forEach((b) => b.addEventListener("click", async () => {
     const r = await apiPost("/api/planner/toggle", { id: b.dataset.plTog });
@@ -5290,16 +5419,45 @@ function bindFaz2Tools() {
     loadGoodbyeDpiStatus();
   });
 
+  let pcPlanExtraTimes = [];
+  let pcPlanSelectedWds = new Set();
+  const renderPcPlanExtraTimes = () => {
+    const c = $("pcPlanTimesChips");
+    if (!c) return;
+    c.innerHTML = pcPlanExtraTimes.map((t) => `<span class="badge-cat" style="display:inline-flex;align-items:center;gap:4px;">⏰ ${escapeHtml(t)} <button type="button" data-rm-tm="${escapeHtml(t)}" style="background:none;border:none;color:#ff6b7a;cursor:pointer;font-weight:900;">✕</button></span>`).join("");
+    c.querySelectorAll("[data-rm-tm]").forEach((b) => b.addEventListener("click", () => {
+      pcPlanExtraTimes = pcPlanExtraTimes.filter((x) => x !== b.dataset.rmTm);
+      renderPcPlanExtraTimes();
+    }));
+  };
+  if ($("btnPcPlanAddTime")) $("btnPcPlanAddTime").addEventListener("click", () => {
+    const t = $("inpPcPlanTime")?.value || "20:00";
+    if (t && !pcPlanExtraTimes.includes(t)) { pcPlanExtraTimes.push(t); pcPlanExtraTimes.sort(); renderPcPlanExtraTimes(); }
+  });
+  document.querySelectorAll(".pc-plan-wd").forEach((b) => b.addEventListener("click", () => {
+    const wd = Number(b.dataset.wd);
+    if (pcPlanSelectedWds.has(wd)) pcPlanSelectedWds.delete(wd);
+    else pcPlanSelectedWds.add(wd);
+    b.classList.toggle("btn-primary", pcPlanSelectedWds.has(wd));
+    b.classList.toggle("btn-ghost", !pcPlanSelectedWds.has(wd));
+  }));
   if ($("btnPcAddPlan")) $("btnPcAddPlan").addEventListener("click", async () => {
     const title = ($("inpPcPlanTitle")?.value || "").trim();
     if (!title) { setStatus("Plan başlığı yaz!"); return; }
     const date = $("inpPcPlanDate")?.value || "";
-    const time = $("inpPcPlanTime")?.value || "18:00";
+    const curT = $("inpPcPlanTime")?.value || "20:00";
+    const times = [...new Set([...pcPlanExtraTimes, ...(curT ? [curT] : [])])].sort();
+    const weekdays = Array.from(pcPlanSelectedWds).sort((a, b) => a - b);
     const notifyTarget = $("selPcPlanTarget")?.value || "both";
-    const r = await apiPost("/api/planner/save", { title, date, time, notifyTarget });
+    const alertStyle = $("selPcPlanAlert")?.value || "sound_vibrate";
+    const r = await apiPost("/api/planner/save", { title, date, times, weekdays, notifyTarget, alertStyle });
     if (r.ok) {
       $("inpPcPlanTitle").value = "";
       if ($("inpPcPlanDate")) $("inpPcPlanDate").value = "";
+      pcPlanExtraTimes = [];
+      pcPlanSelectedWds.clear();
+      document.querySelectorAll(".pc-plan-wd").forEach((b) => { b.classList.remove("btn-primary"); b.classList.add("btn-ghost"); });
+      renderPcPlanExtraTimes();
       renderPcPlanner(r.items || []);
       setStatus(r.message || "Plan eklendi!");
     }
@@ -5869,12 +6027,114 @@ function bindGlobalServiceSearch() {
   });
 }
 
+// ===== UNIVERSAL PC OBSIDIAN-EMERALD CUSTOM SELECT PICKER (ALL <select> ELEMENTS!) =====
+let pcSelPopEl = null;
+let pcActiveSel = null;
+let pcActiveSelBtn = null;
+
+function closePcSelectPop() {
+  if (pcSelPopEl) pcSelPopEl.classList.add("hidden");
+  if (pcActiveSelBtn) pcActiveSelBtn.classList.remove("open");
+  pcActiveSel = null;
+  pcActiveSelBtn = null;
+}
+
+function openPcSelectPop(sel, btn) {
+  if (pcActiveSel === sel && pcSelPopEl && !pcSelPopEl.classList.contains("hidden")) {
+    closePcSelectPop();
+    return;
+  }
+  closePcSelectPop();
+  if (!pcSelPopEl) {
+    pcSelPopEl = document.createElement("div");
+    pcSelPopEl.className = "pc-sel-pop hidden";
+    document.body.appendChild(pcSelPopEl);
+    document.addEventListener("click", (e) => {
+      if (pcSelPopEl && !pcSelPopEl.classList.contains("hidden") && !pcSelPopEl.contains(e.target) && e.target !== pcActiveSelBtn && !pcActiveSelBtn?.contains(e.target)) {
+        closePcSelectPop();
+      }
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePcSelectPop(); });
+    window.addEventListener("resize", closePcSelectPop);
+  }
+  pcActiveSel = sel;
+  pcActiveSelBtn = btn;
+  btn.classList.add("open");
+
+  const opts = Array.from(sel.options || []);
+  pcSelPopEl.innerHTML = opts.map((o, idx) => {
+    const on = o.value === sel.value;
+    return `<button type="button" class="pc-sel-opt ${on ? "active" : ""}" data-idx="${idx}">
+      <span>${escapeHtml(o.textContent || o.value)}</span>
+      <span class="pc-sel-chk">${on ? "✓" : ""}</span>
+    </button>`;
+  }).join("");
+
+  pcSelPopEl.querySelectorAll(".pc-sel-opt").forEach((ob) => {
+    ob.addEventListener("click", () => {
+      const ch = opts[Number(ob.dataset.idx)];
+      if (ch && pcActiveSel) {
+        pcActiveSel.value = ch.value;
+        pcActiveSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      closePcSelectPop();
+    });
+  });
+
+  const rect = btn.getBoundingClientRect();
+  pcSelPopEl.style.width = `${Math.max(170, Math.round(rect.width))}px`;
+  pcSelPopEl.classList.remove("hidden");
+  const popH = Math.min(270, pcSelPopEl.scrollHeight + 12);
+  const spaceBelow = window.innerHeight - rect.bottom - 12;
+  const top = spaceBelow >= popH || spaceBelow >= rect.top ? rect.bottom + 4 : Math.max(8, rect.top - popH - 4);
+  const left = Math.max(8, Math.min(window.innerWidth - Math.max(170, rect.width) - 8, rect.left));
+  pcSelPopEl.style.top = `${Math.round(top)}px`;
+  pcSelPopEl.style.left = `${Math.round(left)}px`;
+}
+
+function initPcCustomSelects() {
+  document.querySelectorAll("select").forEach((sel) => {
+    if (sel.dataset.pcUpgraded) return;
+    sel.dataset.pcUpgraded = "1";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pc-sel-btn";
+    if (sel.style.width) btn.style.width = sel.style.width;
+    if (sel.style.flex) btn.style.flex = sel.style.flex;
+    if (sel.style.marginBottom) btn.style.marginBottom = sel.style.marginBottom;
+    btn.innerHTML = `<span class="pc-sel-lbl"></span><span class="pc-sel-chev">▾</span>`;
+
+    const syncLbl = () => {
+      const cur = sel.options[sel.selectedIndex] || sel.options[0];
+      const sp = btn.querySelector(".pc-sel-lbl");
+      if (sp) sp.textContent = cur ? (cur.textContent || cur.value) : "Seç...";
+    };
+
+    const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    if (desc && desc.get && desc.set) {
+      Object.defineProperty(sel, "value", {
+        configurable: true,
+        get() { return desc.get.call(this); },
+        set(v) { desc.set.call(this, v); syncLbl(); },
+      });
+    }
+    new MutationObserver(syncLbl).observe(sel, { childList: true, subtree: true, characterData: true });
+    sel.addEventListener("change", syncLbl);
+    btn.addEventListener("click", (e) => { e.stopPropagation(); openPcSelectPop(sel, btn); });
+
+    sel.classList.add("pc-native-hidden");
+    sel.parentNode.insertBefore(btn, sel.nextSibling);
+    syncLbl();
+  });
+}
+
 async function boot() {
   applyLanguage(state.lang);
   syncDevicesDockVisibility();
   buildT60RgbDeck();
   buildVisualKeyboard();
   bindEvents();
+  initPcCustomSelects();
   await Promise.all([
     loadAppSettings(),
     refreshDevices(false),

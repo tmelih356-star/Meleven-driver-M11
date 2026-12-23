@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.DownloadManager;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -17,7 +19,11 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import java.io.InputStream;
+import java.io.OutputStream;
+import org.json.JSONArray;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
@@ -104,7 +110,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/7.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/8.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -135,27 +141,10 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Native DownloadManager hook so downloaded videos/audio/images save straight to Downloads/Gallery!
+        // Native MediaStore Gallery hook so videos/images appear directly in Android Gallery!
         webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
-            try {
-                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-                String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
-                req.setMimeType(mimetype);
-                req.setTitle(fileName);
-                req.setDescription("Meleven driver (M11) indiriliyor...");
-                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-                if (dm != null) {
-                    dm.enqueue(req);
-                    Toast.makeText(MainActivity.this, "İndirilenlere kaydediliyor: " + fileName, Toast.LENGTH_SHORT).show();
-                }
-            } catch (Exception e) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception ignored) {
-                }
-            }
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+            saveToGalleryAsync(url, fileName, mimetype != null ? mimetype : "");
         });
 
         webView.setWebViewClient(new WebViewClient() {
@@ -410,43 +399,19 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void scheduleNativeAlarm(String planId, String title, String dateIso, String timeHm) {
-        if (planId == null || planId.isEmpty() || timeHm == null || !timeHm.contains(":")) return;
+    private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, int repeatDays) {
         try {
-            String[] hm = timeHm.split(":");
-            int hour = Integer.parseInt(hm[0].trim());
-            int minute = Integer.parseInt(hm[1].trim());
-            Calendar cal = Calendar.getInstance();
-            boolean isDaily = (dateIso == null || dateIso.trim().length() != 10);
-            if (!isDaily) {
-                String[] ymd = dateIso.trim().split("-");
-                cal.set(Calendar.YEAR, Integer.parseInt(ymd[0]));
-                cal.set(Calendar.MONTH, Integer.parseInt(ymd[1]) - 1);
-                cal.set(Calendar.DAY_OF_MONTH, Integer.parseInt(ymd[2]));
-                cal.set(Calendar.HOUR_OF_DAY, hour);
-                cal.set(Calendar.MINUTE, minute);
-                cal.set(Calendar.SECOND, 0);
-                cal.set(Calendar.MILLISECOND, 0);
-                if (cal.getTimeInMillis() <= System.currentTimeMillis()) return;
-            } else {
-                cal.set(Calendar.HOUR_OF_DAY, hour);
-                cal.set(Calendar.MINUTE, minute);
-                cal.set(Calendar.SECOND, 0);
-                cal.set(Calendar.MILLISECOND, 0);
-                if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
-                    cal.add(Calendar.DAY_OF_YEAR, 1);
-                }
-            }
-
             Intent intent = new Intent(this, PlanAlarmReceiver.class);
-            intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, planId);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, slotKey);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_SLOT_KEY, slotKey);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
-            intent.putExtra(PlanAlarmReceiver.EXTRA_IS_DAILY, isDaily);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, alertStyle != null ? alertStyle : "sound_vibrate");
+            intent.putExtra(PlanAlarmReceiver.EXTRA_REPEAT_DAYS, repeatDays);
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-            PendingIntent pi = PendingIntent.getBroadcast(this, Math.abs(planId.hashCode()), intent, flags);
+            PendingIntent pi = PendingIntent.getBroadcast(this, Math.abs(slotKey.hashCode()), intent, flags);
 
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) {
@@ -460,17 +425,194 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void scheduleNativeAlarmV2(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle) {
+        if (planId == null || planId.isEmpty()) return;
+        cancelNativeAlarm(planId);
+        try {
+            JSONArray timesArr = new JSONArray(timesJson != null ? timesJson : "[]");
+            JSONArray datesArr = new JSONArray(datesJson != null ? datesJson : "[]");
+            JSONArray wdsArr = new JSONArray(weekdaysJson != null ? weekdaysJson : "[]");
+            int slotIdx = 0;
+
+            for (int ti = 0; ti < timesArr.length() && slotIdx < 24; ti++) {
+                String timeHm = timesArr.optString(ti, "");
+                if (!timeHm.contains(":")) continue;
+                String[] hm = timeHm.split(":");
+                int hour = Integer.parseInt(hm[0].trim());
+                int minute = Integer.parseInt(hm[1].trim());
+
+                if (datesArr.length() > 0) {
+                    for (int di = 0; di < datesArr.length() && slotIdx < 24; di++) {
+                        String dIso = datesArr.optString(di, "").trim();
+                        if (dIso.length() != 10) continue;
+                        String[] ymd = dIso.split("-");
+                        Calendar cal = Calendar.getInstance();
+                        cal.set(Calendar.YEAR, Integer.parseInt(ymd[0]));
+                        cal.set(Calendar.MONTH, Integer.parseInt(ymd[1]) - 1);
+                        cal.set(Calendar.DAY_OF_MONTH, Integer.parseInt(ymd[2]));
+                        cal.set(Calendar.HOUR_OF_DAY, hour);
+                        cal.set(Calendar.MINUTE, minute);
+                        cal.set(Calendar.SECOND, 0);
+                        cal.set(Calendar.MILLISECOND, 0);
+                        if (cal.getTimeInMillis() > System.currentTimeMillis()) {
+                            scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 0);
+                        }
+                    }
+                } else if (wdsArr.length() > 0) {
+                    for (int wi = 0; wi < wdsArr.length() && slotIdx < 24; wi++) {
+                        int pyWd = wdsArr.optInt(wi, -1); // 0=Mon..6=Sun
+                        if (pyWd < 0 || pyWd > 6) continue;
+                        int calDow = (pyWd == 6) ? Calendar.SUNDAY : (pyWd + 2); // Calendar.MONDAY=2
+                        Calendar cal = Calendar.getInstance();
+                        cal.set(Calendar.HOUR_OF_DAY, hour);
+                        cal.set(Calendar.MINUTE, minute);
+                        cal.set(Calendar.SECOND, 0);
+                        cal.set(Calendar.MILLISECOND, 0);
+                        int diff = (calDow - cal.get(Calendar.DAY_OF_WEEK) + 7) % 7;
+                        if (diff == 0 && cal.getTimeInMillis() <= System.currentTimeMillis()) diff = 7;
+                        cal.add(Calendar.DAY_OF_YEAR, diff);
+                        scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 7);
+                    }
+                } else {
+                    Calendar cal = Calendar.getInstance();
+                    cal.set(Calendar.HOUR_OF_DAY, hour);
+                    cal.set(Calendar.MINUTE, minute);
+                    cal.set(Calendar.SECOND, 0);
+                    cal.set(Calendar.MILLISECOND, 0);
+                    if (cal.getTimeInMillis() <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1);
+                    scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 1);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void scheduleNativeAlarm(String planId, String title, String dateIso, String timeHm) {
+        String dJson = (dateIso != null && dateIso.trim().length() == 10) ? ("[\"" + dateIso.trim() + "\"]") : "[]";
+        String tJson = (timeHm != null && timeHm.contains(":")) ? ("[\"" + timeHm.trim() + "\"]") : "[]";
+        scheduleNativeAlarmV2(planId, title, dJson, "[]", tJson, "sound_vibrate");
+    }
+
     private void cancelNativeAlarm(String planId) {
         if (planId == null || planId.isEmpty()) return;
         try {
-            Intent intent = new Intent(this, PlanAlarmReceiver.class);
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (am == null) return;
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-            PendingIntent pi = PendingIntent.getBroadcast(this, Math.abs(planId.hashCode()), intent, flags);
-            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            if (am != null) am.cancel(pi);
+            Intent base = new Intent(this, PlanAlarmReceiver.class);
+            am.cancel(PendingIntent.getBroadcast(this, Math.abs(planId.hashCode()), base, flags));
+            for (int i = 0; i < 24; i++) {
+                String k = planId + "_s" + i;
+                am.cancel(PendingIntent.getBroadcast(this, Math.abs(k.hashCode()), base, flags));
+            }
         } catch (Exception ignored) {
         }
+    }
+
+    private void saveToGalleryAsync(String downloadUrl, String rawFileName, String rawMime) {
+        if (downloadUrl == null || downloadUrl.trim().isEmpty()) return;
+        final String fileName = (rawFileName != null && !rawFileName.trim().isEmpty())
+                ? rawFileName.trim() : ("meleven_" + System.currentTimeMillis() + ".mp4");
+        final String low = fileName.toLowerCase();
+        String mime = rawMime != null ? rawMime.trim().toLowerCase() : "";
+        if (mime.isEmpty() || mime.equals("application/octet-stream")) {
+            if (low.endsWith(".png")) mime = "image/png";
+            else if (low.endsWith(".webp")) mime = "image/webp";
+            else if (low.endsWith(".gif")) mime = "image/gif";
+            else if (low.endsWith(".jpg") || low.endsWith(".jpeg")) mime = "image/jpeg";
+            else if (low.endsWith(".m4a")) mime = "audio/mp4";
+            else if (low.endsWith(".mp3")) mime = "audio/mpeg";
+            else mime = "video/mp4";
+        }
+        final String finalMime = mime;
+        mainHandler.post(() -> Toast.makeText(MainActivity.this, "⬇️ Galeriye indiriliyor: " + fileName, Toast.LENGTH_SHORT).show());
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL u = new URL(downloadUrl);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) MelevenM11/7.0");
+                int code = conn.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc != null && !loc.isEmpty()) {
+                        conn.disconnect();
+                        conn = (HttpURLConnection) new URL(loc).openConnection();
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(60000);
+                        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) MelevenM11/7.0");
+                    }
+                }
+                if (conn.getResponseCode() >= 400) {
+                    throw new RuntimeException("HTTP " + conn.getResponseCode());
+                }
+
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentResolver resolver = getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, finalMime);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                    Uri collection;
+                    if (finalMime.startsWith("image/")) {
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Meleven");
+                        collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                    } else if (finalMime.startsWith("audio/")) {
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Meleven");
+                        collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+                    } else {
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Meleven");
+                        collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+                    }
+
+                    Uri itemUri = resolver.insert(collection, values);
+                    if (itemUri == null) throw new RuntimeException("MediaStore kaydı açılamadı");
+                    try (InputStream in = conn.getInputStream(); OutputStream out = resolver.openOutputStream(itemUri)) {
+                        if (out == null) throw new RuntimeException("Çıktı akışı açılamadı");
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                        out.flush();
+                    }
+                    ContentValues doneVals = new ContentValues();
+                    doneVals.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    resolver.update(itemUri, doneVals, null, null);
+                } else {
+                    DownloadManager.Request req = new DownloadManager.Request(Uri.parse(downloadUrl));
+                    req.setMimeType(finalMime);
+                    req.setTitle(fileName);
+                    req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    String dir = finalMime.startsWith("image/") ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES;
+                    req.setDestinationInExternalPublicDir(dir, fileName);
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm != null) dm.enqueue(req);
+                }
+
+                String okMsg = "✅ Galeriye kaydedildi: " + fileName;
+                mainHandler.post(() -> {
+                    Toast.makeText(MainActivity.this, okMsg, Toast.LENGTH_LONG).show();
+                    String safe = okMsg.replace("\\", "\\\\").replace("'", "\\'");
+                    webView.evaluateJavascript("if(window.onAndroidGallerySaved){window.onAndroidGallerySaved(true,'" + safe + "');}", null);
+                });
+            } catch (Exception e) {
+                String errMsg = "Galeriye indirilemedi: " + e.getMessage();
+                mainHandler.post(() -> {
+                    Toast.makeText(MainActivity.this, errMsg, Toast.LENGTH_LONG).show();
+                    String safe = errMsg.replace("\\", "\\\\").replace("'", "\\'");
+                    webView.evaluateJavascript("if(window.onAndroidGallerySaved){window.onAndroidGallerySaved(false,'" + safe + "');}", null);
+                });
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 
     @Override
@@ -540,8 +682,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void schedulePlanAlarmV2(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle) {
+            scheduleNativeAlarmV2(planId, title, datesJson, weekdaysJson, timesJson, alertStyle);
+        }
+
+        @JavascriptInterface
         public void cancelPlanAlarm(String planId) {
             cancelNativeAlarm(planId);
+        }
+
+        @JavascriptInterface
+        public void saveToGallery(String url, String fileName, String mimeType) {
+            saveToGalleryAsync(url, fileName, mimeType);
         }
 
         @JavascriptInterface

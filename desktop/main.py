@@ -107,7 +107,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "7.0"
+APP_VERSION = "8.0"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -1151,6 +1151,13 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/media/inspect":
             self._send_json(MEDIA_DOWNLOADER.inspect_url(str(data.get("url", ""))))
+            return
+
+        if path == "/api/media/resolve-direct":
+            self._send_json(MEDIA_DOWNLOADER.resolve_direct_url(
+                url=str(data.get("url", "")),
+                fmt=str(data.get("format", "mp4_best")),
+            ))
             return
 
         if path == "/api/media/download":
