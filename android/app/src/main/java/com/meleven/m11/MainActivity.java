@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.1");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.2");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -611,6 +611,14 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private static String jsEscape(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\r", "")
+                .replace("\n", " ");
+    }
+
     @Override
     public void onBackPressed() {
         if (webView.canGoBack()) {
@@ -690,6 +698,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveToGallery(String url, String fileName, String mimeType) {
             saveToGalleryAsync(url, fileName, mimeType);
+        }
+
+        @JavascriptInterface
+        public void downloadLinkToGallery(String rawUrl, String mode) {
+            StandaloneMediaDownloader.downloadToGallery(MainActivity.this, mainHandler, rawUrl, mode, new StandaloneMediaDownloader.Callback() {
+                @Override
+                public void onProgress(String msg) {
+                    String safe = jsEscape(msg);
+                    webView.evaluateJavascript("if(window.onAndroidDlProgress){window.onAndroidDlProgress('" + safe + "');}", null);
+                }
+
+                @Override
+                public void onDone(boolean ok, String title, String fileName, String sizeText, String msg, boolean fallbackToPc) {
+                    Toast.makeText(MainActivity.this, msg, ok ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+                    String js = "if(window.onAndroidDlDone){window.onAndroidDlDone("
+                            + (ok ? "true" : "false") + ",'"
+                            + jsEscape(title) + "','"
+                            + jsEscape(fileName) + "','"
+                            + jsEscape(sizeText) + "','"
+                            + jsEscape(msg) + "',"
+                            + (fallbackToPc ? "true" : "false") + ");}";
+                    webView.evaluateJavascript(js, null);
+                }
+            });
         }
 
         @JavascriptInterface

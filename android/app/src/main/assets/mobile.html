@@ -1246,11 +1246,11 @@
       </div>
     </div>
 
-    <!-- PHONE SUB 0D: LINK ILE VIDEO / SES / RESIM INDIRICI (#4, #7) -->
+    <!-- PHONE SUB 0D: LINK ILE VIDEO / SES / RESIM INDIRICI (100% STANDALONE GALERIYE INDIRIR!) -->
     <div id="phSub-dl" class="hidden">
       <div class="card">
         <div class="kicker">⬇️ LİNK İLE VİDEO, SES &amp; RESİM İNDİRİCİ</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">YouTube, Instagram, TikTok, X, Kick veya resim linkini yapıştır — indirme bitince otomatik doğrudan telefona/galeriye iner:</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">YouTube, TikTok, Instagram, 𝕏, Reddit veya herhangi bir medya linkini yapıştır — PC'ye gerek olmadan doğrudan telefonunun Galerisine iner:</div>
         <input id="mobDlUrl" class="inp" type="url" placeholder="https://..." style="margin-bottom:8px;" />
         <div class="grid2" style="margin-bottom:10px;">
           <button class="btn primary sm" onclick="startMobMediaDl('mp4_best')">🎥 En İyi MP4</button>
@@ -1258,6 +1258,7 @@
           <button class="btn sm" onclick="startMobMediaDl('audio')">🎵 Ses (M4A)</button>
           <button class="btn sm" onclick="startMobMediaDl('image')">🖼️ Resim İndir</button>
         </div>
+        <div id="mobDlActiveBox" class="hidden" style="padding:9px 10px;border-radius:11px;background:rgba(0,230,100,0.12);border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;font-size:11.5px;font-weight:800;color:#eafff2;"></div>
         <div id="mobDlList" style="font-size:11.5px;color:var(--muted);">İndirilen dosyalar burada listelenir.</div>
       </div>
     </div>
@@ -5319,12 +5320,66 @@
       }).join("");
     }
 
-    // 0D) MOBILE MEDIA DOWNLOADER (FAST 1-STEP DIRECT SAVE STRAIGHT TO ANDROID GALLERY!)
+    // 0D) 100% STANDALONE MOBILE MEDIA DOWNLOADER (DIRECT TO ANDROID GALLERY — ZERO PC REQUIRED!)
     let mobDlTimer = null;
+    let mobLastDlReq = null;
     const mobPendingDlIds = new Set();
     const mobAutoDownloadedIds = new Set();
+    let mobLocalDlHist = phLoad("m11_mob_dl_hist", []);
+
+    function setMobDlActiveMsg(msg) {
+      const box = $("mobDlActiveBox");
+      if (!box) return;
+      if (msg) { box.textContent = msg; box.classList.remove("hidden"); }
+      else { box.textContent = ""; box.classList.add("hidden"); }
+    }
+    function renderMobLocalDlHistory() {
+      const box = $("mobDlList"); if (!box) return;
+      if (!mobLocalDlHist.length) {
+        box.innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:10px 0;">Henüz indirme yok. Yukarıya link yapıştır, doğrudan Galeriye insin!</div>`;
+        return;
+      }
+      box.innerHTML = mobLocalDlHist.slice(0, 15).map(h => `
+        <div class="ph-item-row" style="align-items:center;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(h.title || h.fileName)}</div>
+            <div style="font-size:10px;color:var(--green);">✅ Galeride · ${esc(h.sizeText || "Hazır")} · ${esc(h.at || "")}</div>
+          </div>
+        </div>`).join("");
+    }
     window.onAndroidGallerySaved = function(ok, msg) {
+      setMobDlActiveMsg("");
       if (msg) say(msg);
+    };
+    window.onAndroidDlProgress = function(msg) {
+      setMobDlActiveMsg(msg);
+    };
+    window.onAndroidDlDone = function(ok, title, fileName, sizeText, msg, fallbackToPc) {
+      if (ok) {
+        setMobDlActiveMsg("");
+        mobLocalDlHist.unshift({
+          title: title || fileName || "Meleven Medya",
+          fileName: fileName || "",
+          sizeText: sizeText || "",
+          at: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+        });
+        mobLocalDlHist = mobLocalDlHist.slice(0, 25);
+        phSave("m11_mob_dl_hist", mobLocalDlHist);
+        renderMobLocalDlHistory();
+        say(msg || "✅ Galeriye kaydedildi!");
+        mobLastDlReq = null;
+        return;
+      }
+      // Silent PC fallback ONLY if PC happens to be connected right now (never nags user to connect PC!)
+      if (fallbackToPc && pcConnected && mobLastDlReq) {
+        const req = mobLastDlReq;
+        mobLastDlReq = null;
+        fallbackPcMediaDl(req.url, req.fmt);
+        return;
+      }
+      setMobDlActiveMsg("");
+      mobLastDlReq = null;
+      say(msg || "Bu link çözülemedi.");
     };
     function guessMediaMime(fileName, mode) {
       const low = String(fileName || "").toLowerCase();
@@ -5356,23 +5411,32 @@
     async function loadMobMediaStatus() {
       const box = $("mobDlList"); if (!box) return;
       if (!pcConnected) {
-        box.innerHTML = "Doğrudan resim/MP4 linkleri PC olmadan da iner; YouTube/Instagram/TikTok için <strong>🔗 Bağlan</strong>'dan PC'ye bağlan.";
+        renderMobLocalDlHistory();
         return;
       }
       try {
         const d = await get("/api/media/status");
         const active = (d.activeJobs || []).filter(j => j.status === "downloading" || j.status === "error");
         const hist = d.history || [];
-        // Auto-save finished PC jobs straight into Android Gallery!
+        // Auto-save finished PC fallback jobs straight into Android Gallery!
         hist.forEach(h => {
           if (h.exists && mobPendingDlIds.has(h.id) && !mobAutoDownloadedIds.has(h.id)) {
             mobAutoDownloadedIds.add(h.id);
             mobPendingDlIds.delete(h.id);
+            setMobDlActiveMsg("");
             triggerMobDirectFileDownload(h.id, h.fileName, h.mode);
           }
         });
         let html = active.map(j => `<div style="padding:8px;border-radius:10px;background:rgba(0,230,100,0.1);border:1px solid rgba(0,230,100,0.35);margin-bottom:7px;font-size:11.5px;font-weight:800;">⬇️ ${esc(j.title || j.platform)} · ${esc(j.message || "")}</div>`).join("");
-        html += hist.slice(0, 8).map(h => `
+        const mergedLocal = mobLocalDlHist.slice(0, 6).map(h => `
+          <div class="ph-item-row" style="align-items:center;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(h.title || h.fileName)}</div>
+              <div style="font-size:10px;color:var(--green);">✅ Galeride · ${esc(h.sizeText || "Hazır")} · ${esc(h.at || "")}</div>
+            </div>
+          </div>`).join("");
+        html += mergedLocal;
+        html += hist.slice(0, 6).map(h => `
           <div class="ph-item-row" style="align-items:center;">
             <div style="flex:1;min-width:0;">
               <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(h.title || h.fileName)}</div>
@@ -5380,44 +5444,64 @@
             </div>
             ${h.exists ? `<button class="btn sm" style="padding:5px 8px;" onclick="triggerMobDirectFileDownload('${esc(h.id)}','${esc(h.fileName)}','${esc(h.mode || "")}')" title="Galeriye Tekrar Kaydet">⬇</button>` : ""}
           </div>`).join("");
-        box.innerHTML = html || "Henüz indirme yok. Yukarıya link yapıştırıp başlat!";
+        box.innerHTML = html || `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:10px 0;">Henüz indirme yok. Yukarıya link yapıştır, doğrudan Galeriye insin!</div>`;
         if ((active.some(j => j.status === "downloading") || mobPendingDlIds.size > 0) && !mobDlTimer) {
           mobDlTimer = setInterval(loadMobMediaStatus, 1100);
         } else if (!active.some(j => j.status === "downloading") && mobPendingDlIds.size === 0 && mobDlTimer) {
           clearInterval(mobDlTimer); mobDlTimer = null;
         }
-      } catch {}
-    }
-    async function startMobMediaDl(fmt) {
-      const u = ($("mobDlUrl")?.value || "").trim();
-      if (!u || !u.startsWith("http")) { say("Geçerli bir http/https linki yapıştır!"); return; }
-      const low = u.toLowerCase().split("?")[0];
-      // Fast Path 0: Direct image/MP4 URL saves straight to Gallery with ZERO waiting (works even offline from PC!)
-      if (/\.(jpe?g|png|webp|gif|mp4|webm|m4a|mp3)$/.test(low)) {
-        const nm = low.split("/").pop() || `meleven_${Date.now()}.${fmt === "image" ? "jpg" : "mp4"}`;
-        saveMediaUrlToPhoneGallery(u, nm, guessMediaMime(nm, fmt));
-        $("mobDlUrl").value = "";
-        return;
+      } catch {
+        renderMobLocalDlHistory();
       }
-      if (!pcConnected) { say("YouTube/Instagram/TikTok linkleri için önce 🔗 Bağlan'dan PC'ye bağlan!"); return; }
-      say("⚡ Link çözülüyor — doğrudan Galeriye indirilecek...");
-      // Fast Path 1: Ask PC yt-dlp for instant direct stream URL (skips double-downloading!)
+    }
+    async function fallbackPcMediaDl(u, fmt) {
+      setMobDlActiveMsg("⚡ Video hazırlanıyor — bitince direkt Galeriye kaydedilecek...");
       try {
         const res = await post("/api/media/resolve-direct", { url: u, format: fmt });
         if (res && res.ok && res.direct && res.directUrl) {
-          $("mobDlUrl").value = "";
           saveMediaUrlToPhoneGallery(res.directUrl, res.fileName, res.mimeType);
           return;
         }
       } catch {}
-      // Fallback Path 2: PC downloads & merges stream, then immediately sends straight to Android Gallery!
-      say("⬇️ Video hazırlanıyor — bitince direkt Galeriye kaydedilecek...");
-      const r = await post("/api/media/download", { url: u, format: fmt });
-      if (r.ok) {
-        $("mobDlUrl").value = "";
-        if (r.job?.id) mobPendingDlIds.add(r.job.id);
-        loadMobMediaStatus();
-      } else say(r.error || "İndirilemedi.");
+      try {
+        const r = await post("/api/media/download", { url: u, format: fmt });
+        if (r && r.ok) {
+          if (r.job?.id) mobPendingDlIds.add(r.job.id);
+          loadMobMediaStatus();
+        } else {
+          setMobDlActiveMsg("");
+          say((r && r.error) || "İndirilemedi.");
+        }
+      } catch {
+        setMobDlActiveMsg("");
+        say("İndirilemedi.");
+      }
+    }
+    async function startMobMediaDl(fmt) {
+      const u = ($("mobDlUrl")?.value || "").trim();
+      if (!u || !u.startsWith("http")) { say("Geçerli bir http/https linki yapıştır!"); return; }
+      $("mobDlUrl").value = "";
+
+      // PRIMARY PATH: 100% Standalone Native Android Downloader -> Straight to Phone Gallery (NO PC NEEDED!)
+      if (window.M11Android && window.M11Android.downloadLinkToGallery) {
+        mobLastDlReq = { url: u, fmt };
+        setMobDlActiveMsg("⚡ Link çözülüyor — doğrudan Galeriye indirilecek...");
+        window.M11Android.downloadLinkToGallery(u, fmt || "mp4_best");
+        return;
+      }
+
+      // Browser-only fallback (when opened in Chrome instead of Android APK)
+      const low = u.toLowerCase().split("?")[0];
+      if (/\.(jpe?g|png|webp|gif|mp4|webm|m4a|mp3)$/.test(low)) {
+        const nm = low.split("/").pop() || `meleven_${Date.now()}.${fmt === "image" ? "jpg" : "mp4"}`;
+        saveMediaUrlToPhoneGallery(u, nm, guessMediaMime(nm, fmt));
+        return;
+      }
+      if (pcConnected) {
+        fallbackPcMediaDl(u, fmt);
+      } else {
+        say("Bu özellik Android uygulamasında (APK) doğrudan çalışır.");
+      }
     }
 
     // 0A & 0B) OFFLINE-FIRST DEFTER (#9) & EKSİKLER LİSTESİ (#16) WITH AUTOMATIC TWO-WAY PC SYNC!
