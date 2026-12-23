@@ -943,7 +943,15 @@
           </div>
 
           <div id="mCtTgtWrap" class="hidden" style="margin-bottom:8px;">
-            <input id="mCtTargetIso" class="inp" type="datetime-local" />
+            <input id="mCtTargetIso" type="hidden" value="" />
+            <div class="grid2" style="gap:6px;">
+              <button type="button" class="m11-sel-btn" onclick="openMobCtDatePicker()">
+                <span id="lblMobCtDate" class="m11-sel-lbl">📅 Hedef Tarih Seç</span><span class="m11-sel-chev">▾</span>
+              </button>
+              <button type="button" class="m11-sel-btn" onclick="openMobCtTimePicker()">
+                <span id="lblMobCtTime" class="m11-sel-lbl">⏰ 12:00</span><span class="m11-sel-chev">▾</span>
+              </button>
+            </div>
           </div>
 
           <!-- CUSTOM PHOTO UPLOAD -->
@@ -2054,7 +2062,7 @@
         </div>
       </div>
       <div id="m11ClockMinGrid" class="m11-clock-grid"></div>
-      <button class="btn primary" style="width:100%;margin-top:4px;" onclick="confirmClockDraftAdd()">✓ Bu Saati Plana Ekle</button>
+      <button id="m11ClockConfirmBtn" class="btn primary" style="width:100%;margin-top:4px;" onclick="confirmClockDraftAdd()">✓ Bu Saati Plana Ekle</button>
     </div>
   </div>
 
@@ -2063,15 +2071,17 @@
     <div class="m11-sheet" role="dialog" aria-modal="true">
       <div class="m11-sheet-handle"></div>
       <div class="m11-sheet-head">
-        <span class="m11-sheet-title">📅 GÜN &amp; TARİH SEÇ (ÇOKLU)</span>
+        <span id="m11CalTitle" class="m11-sheet-title">📅 GÜN &amp; TARİH SEÇ (ÇOKLU)</span>
         <button class="m11-sheet-close" type="button" onclick="closeM11CalSheet()">✕</button>
       </div>
-      <div style="font-size:10.5px;font-weight:900;color:var(--muted);">HAFTALIK TEKRAR (BİRDEN FAZLA SEÇEBİLİRSİN)</div>
-      <div id="m11CalWdGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
-      <div style="display:flex;gap:5px;">
-        <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('everyday')">Her Gün</button>
-        <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('weekdays')">Hafta İçi</button>
-        <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('weekend')">Hafta Sonu</button>
+      <div id="m11CalWdWrap">
+        <div style="font-size:10.5px;font-weight:900;color:var(--muted);margin-bottom:5px;">HAFTALIK TEKRAR (BİRDEN FAZLA SEÇEBİLİRSİN)</div>
+        <div id="m11CalWdGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px;"></div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('everyday')">Her Gün</button>
+          <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('weekdays')">Hafta İçi</button>
+          <button class="btn sm" style="flex:1;padding:5px;" onclick="setCalQuickPreset('weekend')">Hafta Sonu</button>
+        </div>
       </div>
       <div class="row" style="margin-top:2px;">
         <button class="btn sm" style="padding:4px 10px;" onclick="shiftCalMonth(-1)">◀</button>
@@ -2313,6 +2323,34 @@
     let mobCtMode = "duration";
     let mobCtColor = "#00e664";
     let mobCtImageData = null; // null = keep existing on edit, "" = clear, "data:image/..." = new
+    let mobCtTargetDate = "";
+    let mobCtTargetTime = "12:00";
+
+    function syncMobCtTargetIso() {
+      const inp = $("mCtTargetIso");
+      if (inp) inp.value = mobCtTargetDate ? `${mobCtTargetDate}T${mobCtTargetTime || "12:00"}` : "";
+      if ($("lblMobCtDate")) {
+        if (mobCtTargetDate) {
+          const p = mobCtTargetDate.split("-");
+          $("lblMobCtDate").textContent = p.length === 3 ? `📅 ${p[2]}.${p[1]}.${p[0]}` : `📅 ${mobCtTargetDate}`;
+        } else {
+          $("lblMobCtDate").textContent = "📅 Hedef Tarih Seç";
+        }
+      }
+      if ($("lblMobCtTime")) $("lblMobCtTime").textContent = `⏰ ${mobCtTargetTime || "12:00"}`;
+    }
+    function openMobCtDatePicker() {
+      if (!mobCtTargetDate) mobCtTargetDate = phTodayKey();
+      const p = mobCtTargetDate.split("-");
+      if (p.length === 3) { calViewYear = Number(p[0]) || new Date().getFullYear(); calViewMonth = Math.max(0, (Number(p[1]) || 1) - 1); }
+      openM11CalSheet("timer");
+    }
+    function openMobCtTimePicker() {
+      const p = (mobCtTargetTime || "12:00").split(":");
+      clockDraftHr = Number(p[0]) || 12;
+      clockDraftMin = Number(p[1]) || 0;
+      openM11ClockSheet("timer");
+    }
 
     function fmtCtDur(sec) {
       const rem = Math.max(0, Math.floor(sec || 0));
@@ -2363,7 +2401,9 @@
       if ($("mCtHrs")) $("mCtHrs").value = "0";
       if ($("mCtMins")) $("mCtMins").value = "15";
       if ($("mCtSecs")) $("mCtSecs").value = "0";
-      if ($("mCtTargetIso")) $("mCtTargetIso").value = "";
+      mobCtTargetDate = phTodayKey();
+      mobCtTargetTime = "20:00";
+      syncMobCtTargetIso();
       if ($("mCtFinishAct")) $("mCtFinishAct").value = "notify";
       setMobCtMode("duration");
       pickMobCtColor("#00e664");
@@ -2376,6 +2416,10 @@
       $("mCtModeTgt")?.classList.toggle("active", mobCtMode === "target");
       $("mCtDurWrap")?.classList.toggle("hidden", mobCtMode !== "duration");
       $("mCtTgtWrap")?.classList.toggle("hidden", mobCtMode !== "target");
+      if (mobCtMode === "target") {
+        if (!mobCtTargetDate) mobCtTargetDate = phTodayKey();
+        syncMobCtTargetIso();
+      }
     }
 
     function pickMobCtColor(col, btnEl) {
@@ -2445,7 +2489,11 @@
       $("mCtName").value = t.name || "";
       setMobCtMode(t.mode || "duration");
       if (t.mode === "target") {
-        $("mCtTargetIso").value = (t.targetIso || "").slice(0, 16);
+        const rawIso = (t.targetIso || "").slice(0, 16);
+        const parts = rawIso.split("T");
+        mobCtTargetDate = parts[0] || phTodayKey();
+        mobCtTargetTime = (parts[1] || "12:00").slice(0, 5);
+        syncMobCtTargetIso();
       } else {
         const tot = t.totalSeconds || 60;
         $("mCtDays").value = Math.floor(tot / 86400);
@@ -4958,8 +5006,14 @@
       renderMobPlanDraftChips();
     }
 
-    // Custom 24h Digital Clock Sheet (#5, #6)
-    function openM11ClockSheet() {
+    // Custom 24h Digital Clock Sheet (#5, #6 — Plan & Timer Target unified!)
+    let clockTargetMode = "plan";
+    let calTargetMode = "plan";
+    function openM11ClockSheet(mode = "plan") {
+      clockTargetMode = mode === "timer" ? "timer" : "plan";
+      if ($("m11ClockConfirmBtn")) {
+        $("m11ClockConfirmBtn").textContent = clockTargetMode === "timer" ? "✓ Hedef Saati Seç" : "✓ Bu Saati Plana Ekle";
+      }
       renderM11ClockSheet();
       $("m11ClockBg")?.classList.add("show");
     }
@@ -4992,20 +5046,32 @@
     }
     function confirmClockDraftAdd() {
       const hm = `${String(clockDraftHr).padStart(2, "0")}:${String(clockDraftMin).padStart(2, "0")}`;
-      if (!mobDraftTimes.includes(hm)) { mobDraftTimes.push(hm); mobDraftTimes.sort(); }
-      renderMobPlanDraftChips();
+      if (clockTargetMode === "timer") {
+        if (!mobCtTargetDate) mobCtTargetDate = phTodayKey();
+        mobCtTargetTime = hm;
+        syncMobCtTargetIso();
+      } else {
+        if (!mobDraftTimes.includes(hm)) { mobDraftTimes.push(hm); mobDraftTimes.sort(); }
+        renderMobPlanDraftChips();
+      }
       closeM11ClockSheet();
       if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
     }
 
-    // Custom Multi-Date & Weekday Calendar Sheet (#5, #6)
-    function openM11CalSheet() {
+    // Custom Multi-Date & Weekday Calendar Sheet (#5, #6 — Plan & Timer Target unified!)
+    function openM11CalSheet(mode = "plan") {
+      calTargetMode = mode === "timer" ? "timer" : "plan";
+      $("m11CalWdWrap")?.classList.toggle("hidden", calTargetMode === "timer");
+      if ($("m11CalTitle")) {
+        $("m11CalTitle").textContent = calTargetMode === "timer" ? "📅 HEDEF TARİH SEÇ" : "📅 GÜN & TARİH SEÇ (ÇOKLU)";
+      }
       renderM11CalSheet();
       $("m11CalBg")?.classList.add("show");
     }
     function closeM11CalSheet() {
       $("m11CalBg")?.classList.remove("show");
-      renderMobPlanDraftChips();
+      if (calTargetMode === "timer") syncMobCtTargetIso();
+      else renderMobPlanDraftChips();
     }
     function shiftCalMonth(delta) {
       calViewMonth += delta;
@@ -5027,6 +5093,13 @@
       renderM11CalSheet();
     }
     function toggleCalDate(iso) {
+      if (calTargetMode === "timer") {
+        mobCtTargetDate = iso;
+        syncMobCtTargetIso();
+        if (navigator.vibrate) try { navigator.vibrate(8); } catch {}
+        closeM11CalSheet();
+        return;
+      }
       mobDraftWds = []; // switching to explicit multi-date mode
       if (mobDraftDates.includes(iso)) mobDraftDates = mobDraftDates.filter(x => x !== iso);
       else { mobDraftDates.push(iso); mobDraftDates.sort(); }
@@ -5049,7 +5122,7 @@
       for (let i = 0; i < startOffset; i++) html += `<div></div>`;
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-        const sel = mobDraftDates.includes(iso);
+        const sel = calTargetMode === "timer" ? (mobCtTargetDate === iso) : mobDraftDates.includes(iso);
         const isT = iso === todayIso;
         html += `<button type="button" class="m11-cal-day ${isT ? "today" : ""} ${sel ? "sel" : ""}" onclick="toggleCalDate('${iso}')">${d}</button>`;
       }

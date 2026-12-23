@@ -345,7 +345,7 @@ class DailyPlannerManager:
                         self._on_pc_notify(title, tm)
                     except Exception:
                         pass
-            self._stop.wait(8.0)
+            self._stop.wait(4.0)
 
 
 DAILY_PLANNER = DailyPlannerManager()

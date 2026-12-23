@@ -107,7 +107,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "8.0"
+APP_VERSION = "9.0"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -436,7 +436,8 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/creator":
-            self._send_json(CREATOR_STUDIO.get_snapshot())
+            per = (qs.get("period") or ["month"])[0]
+            self._send_json(CREATOR_STUDIO.get_snapshot(period=per))
             return
 
         if path == "/api/transit":
@@ -1242,7 +1243,15 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/creator/refresh":
-            self._send_json(CREATOR_STUDIO.refresh_account(str(data.get("id", ""))))
+            self._send_json(CREATOR_STUDIO.refresh_account(str(data.get("id", "")), period=str(data.get("period", "month"))))
+            return
+
+        if path == "/api/creator/refresh-all":
+            self._send_json(CREATOR_STUDIO.refresh_all(period=str(data.get("period", "month"))))
+            return
+
+        if path == "/api/creator/activity":
+            self._send_json(CREATOR_STUDIO.add_activity_note(data))
             return
 
         if path == "/api/creator/delete":
@@ -1771,6 +1780,7 @@ def main() -> None:
             link=link,
         )
     )
+    CREATOR_STUDIO.start()
     SERIES_TRACKER.start(
         on_new_item=lambda t, m, lvl="warn", link="": NOTIFICATION_CENTER.push(
             title=t, message=m, category="series", level=lvl, show_popup=True, windows_balloon=True, link=link

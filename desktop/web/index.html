@@ -128,7 +128,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Araçlar</span>
         </button>
-        <button id="btnSidebarCreator" class="rail-btn" type="button" title="İçerik Üretici Stüdyosu & Kanal Analizi (YouTube, TikTok, Instagram, Kick)">
+        <button id="btnSidebarCreator" class="rail-btn" type="button" title="İçerik Üretici Stüdyosu & Kanal Analizi (YouTube, TikTok, Instagram, X, Kick)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
           <span>Üretici</span>
         </button>
@@ -1078,7 +1078,7 @@
           </div>
         </section>
 
-        <!-- ===================== 1C-4. İÇERİK ÜRETİCİ STÜDYOSU & ANALİZ (#17) ===================== -->
+        <!-- ===================== 1C-4. İÇERİK ÜRETİCİ STÜDYOSU & ANALİZ (#17 — v9.0) ===================== -->
         <section id="creatorWorkspace" class="panel-view hidden">
           <div class="hero-banner">
             <div class="banner-left">
@@ -1086,53 +1086,149 @@
               <div class="banner-meta">
                 <h1 class="device-title">İçerik Üretici Stüdyosu &amp; Analiz</h1>
                 <div class="device-meta-row">
-                  <span>YouTube · TikTok · Instagram · Kick · Twitch</span>
+                  <span>YouTube · TikTok · Instagram · 𝕏 · Kick · Twitch</span>
                   <span class="meta-dot">•</span>
-                  <span class="text-green">Takipçi, İzlenme, Etkileşim &amp; Büyüme Analizi</span>
+                  <span class="text-green">Oto-Toplama · X Repost · Dönem Analizi &amp; Canlı Akış</span>
                 </div>
               </div>
             </div>
-            <button id="btnCreatorToggleForm" class="btn btn-primary btn-xs" type="button">+ Kanal / Hesap Ekle</button>
-          </div>
-
-          <div class="grid-4" style="margin-bottom:14px;">
-            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM TAKİPÇİ / ABONE</div><div id="crTotFollowers" style="font-size:24px;font-weight:900;color:var(--accent,#00e664);">0</div></div>
-            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM İZLENME</div><div id="crTotViews" style="font-size:24px;font-weight:900;">0</div></div>
-            <div class="card" style="text-align:center;"><div class="card-kicker">TOPLAM BEĞENİ</div><div id="crTotLikes" style="font-size:24px;font-weight:900;">0</div></div>
-            <div class="card" style="text-align:center;"><div class="card-kicker">ETKİLEŞİM ORANI</div><div id="crEngRate" style="font-size:24px;font-weight:900;color:#38bdf8;">%0</div></div>
-          </div>
-
-          <div id="crFormBox" class="card hidden" style="margin-bottom:14px;">
-            <div class="card-kicker" style="margin-bottom:8px;">+ KANAL / PLATFORM EKLE VEYA GÜNCELLE</div>
-            <input id="crEditId" type="hidden" value="" />
-            <div style="display:grid;grid-template-columns:150px 1fr;gap:8px;margin-bottom:8px;">
-              <select id="crPlatform" class="dark-select">
-                <option value="youtube">📺 YouTube</option>
-                <option value="tiktok">🎵 TikTok</option>
-                <option value="instagram">📸 Instagram</option>
-                <option value="kick">🟢 Kick</option>
-                <option value="twitch">🟣 Twitch</option>
-              </select>
-              <input id="crHandle" class="dark-input" type="text" placeholder="Kullanıcı adı veya kanal linki (örn: @kanaladim)" />
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">
-              <input id="crFollowers" class="dark-input" type="number" min="0" placeholder="Takipçi / Abone (0 = oto çek)" />
-              <input id="crViews" class="dark-input" type="number" min="0" placeholder="İzlenme (opsiyonel)" />
-              <input id="crLikes" class="dark-input" type="number" min="0" placeholder="Beğeni (opsiyonel)" />
-              <input id="crComments" class="dark-input" type="number" min="0" placeholder="Yorum (opsiyonel)" />
-            </div>
-            <div style="display:flex;gap:8px;">
-              <button id="btnCrSave" class="btn btn-primary btn-xs" type="button">💾 Kaydet &amp; Analiz Et</button>
-              <button id="btnCrCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
+            <div class="banner-right" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnCrRefreshAll" class="btn btn-ghost btn-xs" type="button">🔄 Hepsini Oto-Topla</button>
+              <button id="btnCreatorToggleForm" class="btn btn-primary btn-xs" type="button">+ Kanal / Hesap Ekle</button>
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:14px;">
-            <div class="card-kicker" style="margin-bottom:6px;">🧠 AKILLI BÜYÜME &amp; ETKİLEŞİM ANALİZİ</div>
-            <div id="crInsightsList" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.45;"></div>
+          <!-- PERIOD ANALYTICS SWITCHER -->
+          <div class="cr-period-bar">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="cr-per-btn" data-cr-period="day">📅 Günlük</button>
+              <button type="button" class="cr-per-btn" data-cr-period="week">📆 Haftalık</button>
+              <button type="button" class="cr-per-btn active" data-cr-period="month">🗓️ Aylık</button>
+              <button type="button" class="cr-per-btn" data-cr-period="year">📊 Yıllık</button>
+            </div>
+            <span id="crPeriodMeta" class="cr-period-meta">🟢 Arka plan oto-toplama aktif (30 dk)</span>
           </div>
 
-          <div id="crAccountsGrid" class="grid-2"></div>
+          <div class="cr-layout-grid">
+            <!-- LEFT: ANALYTICS + FORM + INSIGHTS + ACCOUNTS -->
+            <div style="min-width:0;">
+              <div class="cr-kpi-grid" style="margin-bottom:14px;">
+                <div class="card" style="text-align:center;padding:12px 8px;">
+                  <div class="card-kicker">TAKİPÇİ / ABONE</div>
+                  <div id="crTotFollowers" style="font-size:21px;font-weight:900;color:var(--accent,#00e664);">0</div>
+                  <div id="crDelFollowers" class="cr-delta-pill">0</div>
+                </div>
+                <div class="card" style="text-align:center;padding:12px 8px;">
+                  <div class="card-kicker">İZLENME</div>
+                  <div id="crTotViews" style="font-size:21px;font-weight:900;">0</div>
+                  <div id="crDelViews" class="cr-delta-pill">0</div>
+                </div>
+                <div class="card" style="text-align:center;padding:12px 8px;">
+                  <div class="card-kicker">BEĞENİ</div>
+                  <div id="crTotLikes" style="font-size:21px;font-weight:900;color:#fb7185;">0</div>
+                  <div id="crDelLikes" class="cr-delta-pill">0</div>
+                </div>
+                <div class="card" style="text-align:center;padding:12px 8px;">
+                  <div class="card-kicker">🔁 REPOST (𝕏)</div>
+                  <div id="crTotReposts" style="font-size:21px;font-weight:900;color:#e7e9ea;">0</div>
+                  <div id="crDelReposts" class="cr-delta-pill">0</div>
+                </div>
+                <div class="card" style="text-align:center;padding:12px 8px;">
+                  <div class="card-kicker">ETKİLEŞİM</div>
+                  <div id="crEngRate" style="font-size:21px;font-weight:900;color:#38bdf8;">%0</div>
+                  <div id="crDelComments" class="cr-delta-pill">0 yorum</div>
+                </div>
+              </div>
+
+              <div id="crFormBox" class="card hidden" style="margin-bottom:14px;">
+                <div class="card-kicker" style="margin-bottom:8px;">+ KANAL / PLATFORM EKLE VEYA GÜNCELLE</div>
+                <input id="crEditId" type="hidden" value="" />
+                <div style="display:grid;grid-template-columns:160px 1fr;gap:8px;margin-bottom:8px;">
+                  <select id="crPlatform" class="dark-select">
+                    <option value="youtube">📺 YouTube</option>
+                    <option value="tiktok">🎵 TikTok</option>
+                    <option value="instagram">📸 Instagram</option>
+                    <option value="x">𝕏 X (Twitter)</option>
+                    <option value="kick">🟢 Kick</option>
+                    <option value="twitch">🟣 Twitch</option>
+                  </select>
+                  <input id="crHandle" class="dark-input" type="text" placeholder="Kullanıcı adı veya kanal linki (örn: @kullanici)" />
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px;">
+                  <input id="crFollowers" class="dark-input" type="number" min="0" placeholder="Takipçi (0=oto)" />
+                  <input id="crViews" class="dark-input" type="number" min="0" placeholder="İzlenme" />
+                  <input id="crLikes" class="dark-input" type="number" min="0" placeholder="Beğeni" />
+                  <input id="crComments" class="dark-input" type="number" min="0" placeholder="Yorum" />
+                  <input id="crReposts" class="dark-input" type="number" min="0" placeholder="Repost / RT" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button id="btnCrSave" class="btn btn-primary btn-xs" type="button">💾 Kaydet &amp; Oto-Çek</button>
+                  <button id="btnCrCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
+                </div>
+              </div>
+
+              <div class="card" style="margin-bottom:14px;">
+                <div class="card-kicker" style="margin-bottom:6px;">🧠 AKILLI BÜYÜME &amp; DÖNEM ANALİZİ</div>
+                <div id="crInsightsList" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.45;"></div>
+              </div>
+
+              <div id="crAccountsGrid" class="grid-2"></div>
+            </div>
+
+            <!-- RIGHT: LIVE DEVELOPMENTS, INTERACTIONS & COMMENTS FEED -->
+            <aside class="card cr-feed-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                <div class="card-kicker" style="margin:0;">🔔 CANLI GELİŞMELER &amp; ETKİLEŞİM</div>
+                <span id="crFeedCount" style="font-size:10.5px;color:var(--accent,#00e664);font-weight:800;">0 kayıt</span>
+              </div>
+
+              <div class="cr-feed-filters">
+                <button type="button" class="cr-feed-flt active" data-cr-flt="all">Tümü</button>
+                <button type="button" class="cr-feed-flt" data-cr-flt="x">𝕏</button>
+                <button type="button" class="cr-feed-flt" data-cr-flt="youtube">📺 YT</button>
+                <button type="button" class="cr-feed-flt" data-cr-flt="instagram">📸 IG</button>
+                <button type="button" class="cr-feed-flt" data-cr-flt="tiktok">🎵 TT</button>
+                <button type="button" class="cr-feed-flt" data-cr-flt="kick">🟢 Kick</button>
+              </div>
+
+              <div class="cr-notif-jumps">
+                <button type="button" class="btn btn-ghost btn-xs cr-notif-jump" data-url="https://x.com/notifications">𝕏 Bildirimler ↗</button>
+                <button type="button" class="btn btn-ghost btn-xs cr-notif-jump" data-url="https://studio.youtube.com/">📺 YT Yorumlar ↗</button>
+                <button type="button" class="btn btn-ghost btn-xs cr-notif-jump" data-url="https://www.instagram.com/">📸 IG ↗</button>
+                <button type="button" class="btn btn-ghost btn-xs cr-notif-jump" data-url="https://www.tiktok.com/tiktokstudio">🎵 TT ↗</button>
+              </div>
+
+              <div class="cr-act-composer">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                  <select id="selCrActPlat" class="dark-select" style="padding:6px 8px;font-size:11px;">
+                    <option value="x">𝕏 X (Twitter)</option>
+                    <option value="youtube">📺 YouTube</option>
+                    <option value="instagram">📸 Instagram</option>
+                    <option value="tiktok">🎵 TikTok</option>
+                    <option value="kick">🟢 Kick</option>
+                    <option value="twitch">🟣 Twitch</option>
+                  </select>
+                  <select id="selCrActKind" class="dark-select" style="padding:6px 8px;font-size:11px;">
+                    <option value="comment">💬 Yorum</option>
+                    <option value="follow">👥 Takipçi</option>
+                    <option value="repost">🔁 Repost</option>
+                    <option value="like">❤️ Beğeni</option>
+                  </select>
+                </div>
+                <input id="inpCrActAuthor" class="dark-input" type="text" placeholder="Kişi / @kullanıcı (opsiyonel)" style="margin-bottom:6px;padding:6px 9px;font-size:11.5px;" />
+                <div style="display:flex;gap:6px;">
+                  <input id="inpCrActMsg" class="dark-input" type="text" placeholder="Önemli yorum veya gelişme notu ekle..." style="flex:1;padding:6px 9px;font-size:11.5px;" />
+                  <button id="btnCrActAdd" type="button" class="btn btn-primary btn-xs">+</button>
+                </div>
+              </div>
+
+              <div id="crActivityFeedList" class="cr-feed-list"></div>
+
+              <div style="font-size:10px;color:var(--text-sec);margin-top:8px;line-height:1.4;opacity:0.85;">
+                ℹ️ Takipçi, beğeni, yorum ve X repost artışları 30 dk'da bir otomatik toplanıp bu akışa düşer. Platformların gizli tuttuğu kişi listeleri için yukarıdaki bildirim kısayollarını tek tıkla açabilirsin.
+              </div>
+            </aside>
+          </div>
         </section>
 
         <section id="settingsWorkspace" class="panel-view hidden">
@@ -1266,7 +1362,7 @@
             <div class="card">
               <div class="card-kicker">YETKİ, YENİLEME &amp; HAKKINDA</div>
               <div class="info-table" style="grid-template-columns:130px 1fr;">
-                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v8.0</strong></div>
+                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v9.0</strong></div>
                 <div class="info-key">Yetki Durumu:</div><div id="setAdminStatus" class="info-val text-green">Kontrol ediliyor...</div>
                 <div class="info-key">Sıradaki Not:</div><div class="info-val text-muted">Özel Logo Tasarımı &amp; Final Mobil Uygulama</div>
               </div>

@@ -135,6 +135,32 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    public static void scheduleExactClock(Context ctx, AlarmManager am, long triggerAtMs, PendingIntent alarmPi) {
+        if (am == null || alarmPi == null) return;
+        try {
+            boolean canExact = (Build.VERSION.SDK_INT < 31) || am.canScheduleExactAlarms();
+            if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                Intent showIntent = new Intent(ctx, MainActivity.class);
+                int showFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) showFlags |= PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent showPi = PendingIntent.getActivity(ctx, 9001, showIntent, showFlags);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMs, showPi), alarmPi);
+                return;
+            }
+            if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPi);
+                return;
+            }
+        } catch (SecurityException ignored) {
+        } catch (Exception ignored) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPi);
+        } else {
+            am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPi);
+        }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
@@ -167,11 +193,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
                     PendingIntent pi = PendingIntent.getBroadcast(context, Math.abs(slotKey.hashCode()), intent, flags);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
-                    } else {
-                        am.set(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
-                    }
+                    scheduleExactClock(context, am, cal.getTimeInMillis(), pi);
                 }
             } catch (Exception ignored) {
             }

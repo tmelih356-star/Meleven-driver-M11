@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/8.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -415,11 +415,7 @@ public class MainActivity extends Activity {
 
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
-                } else {
-                    am.set(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
-                }
+                PlanAlarmReceiver.scheduleExactClock(this, am, cal.getTimeInMillis(), pi);
             }
         } catch (Exception ignored) {
         }

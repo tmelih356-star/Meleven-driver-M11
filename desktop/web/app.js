@@ -5041,51 +5041,127 @@ function renderSubscriptionsUI(d) {
   }));
 }
 
-async function loadCreatorStudio() {
-  try { renderCreatorStudio(await apiGet("/api/creator")); } catch {}
+let crPeriod = "month";
+let crFeedFilter = "all";
+let crLastData = null;
+
+function _fmtCrDelta(val, suffix = "") {
+  const n = Number(val || 0);
+  if (n > 0) return { text: `+${n.toLocaleString("tr-TR")}${suffix}`, cls: "pos" };
+  if (n < 0) return { text: `${n.toLocaleString("tr-TR")}${suffix}`, cls: "neg" };
+  return { text: `0${suffix}`, cls: "" };
+}
+
+function _setDeltaBadge(id, val, suffix = "") {
+  const el = $(id);
+  if (!el) return;
+  const f = _fmtCrDelta(val, suffix);
+  el.textContent = f.text;
+  el.className = `cr-delta-pill ${f.cls}`;
+}
+
+async function loadCreatorStudio(period = crPeriod) {
+  crPeriod = period || "month";
+  document.querySelectorAll(".cr-per-btn").forEach((b) => b.classList.toggle("active", b.dataset.crPeriod === crPeriod));
+  try { renderCreatorStudio(await apiGet(`/api/creator?period=${encodeURIComponent(crPeriod)}`)); } catch {}
+}
+
+function renderCrActivityFeed() {
+  const box = $("crActivityFeedList");
+  if (!box) return;
+  const all = (crLastData && Array.isArray(crLastData.activityFeed)) ? crLastData.activityFeed : [];
+  const items = crFeedFilter === "all" ? all : all.filter((x) => x.platform === crFeedFilter);
+  if ($("crFeedCount")) $("crFeedCount").textContent = `${items.length} kayıt`;
+  if (!items.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:18px 6px;">Bu platformda henüz gelişme yok.<br/>Hesap ekleyip <strong>🔄 Hepsini Oto-Topla</strong>'ya bas veya yukarıdan yorum/takipçi notu ekle.</div>`;
+    return;
+  }
+  const kindMeta = {
+    follow:  { ico: "👥", lbl: "Takipçi" },
+    like:    { ico: "❤️", lbl: "Beğeni" },
+    comment: { ico: "💬", lbl: "Yorum" },
+    repost:  { ico: "🔁", lbl: "Repost" },
+    update:  { ico: "📈", lbl: "Değişim" },
+  };
+  box.innerHTML = items.map((it) => {
+    const km = kindMeta[it.kind] || kindMeta.update;
+    return `
+      <div class="cr-feed-item" style="border-left-color:${it.platformColor || "#00e664"};">
+        <div class="cr-feed-head">
+          <span style="font-weight:800;color:${it.platformColor || "#00e664"};">${it.platformIcon || "📈"} ${escapeHtml(it.accountName || it.platformLabel)} · ${km.ico} ${km.lbl}</span>
+          <span style="color:var(--text-sec);font-size:10px;flex-shrink:0;">${escapeHtml(it.at || "")}</span>
+        </div>
+        <div class="cr-feed-msg">${escapeHtml(it.message || "")}</div>
+      </div>`;
+  }).join("");
 }
 
 function renderCreatorStudio(d) {
   if (!d) return;
+  crLastData = d;
+  if (d.period) {
+    crPeriod = d.period;
+    document.querySelectorAll(".cr-per-btn").forEach((b) => b.classList.toggle("active", b.dataset.crPeriod === crPeriod));
+  }
   const an = d.analytics || {};
   if ($("crTotFollowers")) $("crTotFollowers").textContent = Number(an.totalFollowers || 0).toLocaleString("tr-TR");
   if ($("crTotViews")) $("crTotViews").textContent = Number(an.totalViews || 0).toLocaleString("tr-TR");
   if ($("crTotLikes")) $("crTotLikes").textContent = Number(an.totalLikes || 0).toLocaleString("tr-TR");
+  if ($("crTotReposts")) $("crTotReposts").textContent = Number(an.totalReposts || 0).toLocaleString("tr-TR");
   if ($("crEngRate")) $("crEngRate").textContent = `%${an.engagementRate || 0}`;
+  _setDeltaBadge("crDelFollowers", an.deltaFollowers);
+  _setDeltaBadge("crDelViews", an.deltaViews);
+  _setDeltaBadge("crDelLikes", an.deltaLikes);
+  _setDeltaBadge("crDelReposts", an.deltaReposts);
+  _setDeltaBadge("crDelComments", an.deltaComments, " yorum");
+  if ($("crPeriodMeta") && an.periodLabel) {
+    $("crPeriodMeta").textContent = `🟢 ${an.periodLabel} · Arka plan oto-toplama (30 dk)`;
+  }
   if ($("crInsightsList")) {
     $("crInsightsList").innerHTML = (an.insights || []).map((t) => `<div>• ${escapeHtml(t)}</div>`).join("");
   }
+  renderCrActivityFeed();
+
   const grid = $("crAccountsGrid");
   if (!grid) return;
   const accs = d.accounts || [];
   if (!accs.length) {
-    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;font-size:12px;">Henüz ekli üretici kanalı yok. Sağ üstteki <strong>+ Kanal / Hesap Ekle</strong> butonuyla YouTube, TikTok, Instagram veya Kick kanalını ekle!</div>`;
+    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;font-size:12px;">Henüz ekli üretici kanalı yok. Sağ üstteki <strong>+ Kanal / Hesap Ekle</strong> butonuyla 𝕏, YouTube, TikTok, Instagram veya Kick hesabını ekle!</div>`;
     return;
   }
-  grid.innerHTML = accs.map((a) => `
+  grid.innerHTML = accs.map((a) => {
+    const dl = a.periodDelta || {};
+    const showRep = a.platform === "x" || Number(a.reposts || 0) > 0;
+    const cols = showRep ? 5 : 4;
+    const fmtSmD = (v) => (Number(v || 0) > 0 ? `<span style="color:#00e664;font-weight:800;"> (+${Number(v).toLocaleString("tr-TR")})</span>` : "");
+    return `
     <div class="card" style="border-left:3px solid ${a.platformColor || "#00e664"};">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <div>
+        <div style="min-width:0;">
           <strong style="font-size:14px;">${a.platformIcon || "📈"} ${escapeHtml(a.name || a.handle)}</strong>
           <div style="font-size:10.5px;color:var(--text-sec);">${escapeHtml(a.platformLabel)} · Güncelleme: ${escapeHtml(a.updatedAt || "--")}</div>
         </div>
-        <div style="display:flex;gap:5px;">
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          ${a.notifUrl ? `<button type="button" class="btn btn-ghost btn-xs cr-acc-notif" data-url="${escapeHtml(a.notifUrl)}" title="Platform Bildirimlerini Aç">🔔↗</button>` : ""}
           <button type="button" class="btn btn-ghost btn-xs" data-cr-ref="${escapeHtml(a.id)}" title="Canlı Çek">↻</button>
           <button type="button" class="btn btn-ghost btn-xs" data-cr-edit="${escapeHtml(a.id)}" title="Düzenle">✏️</button>
           <button type="button" class="btn btn-danger btn-xs" data-cr-del="${escapeHtml(a.id)}" title="Sil">🗑</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
-        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;color:${a.platformColor};">${Number(a.followers || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Takipçi ${a.deltaFollowers > 0 ? `(+${a.deltaFollowers})` : ""}</div></div>
-        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.views || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">İzlenme</div></div>
-        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.likes || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Beğeni</div></div>
-        <div style="background:rgba(255,255,255,0.03);padding:6px;border-radius:8px;"><div style="font-size:14px;font-weight:900;">${Number(a.comments || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Yorum</div></div>
+      <div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px;text-align:center;">
+        <div style="background:rgba(255,255,255,0.03);padding:6px 4px;border-radius:8px;"><div style="font-size:13.5px;font-weight:900;color:${a.platformColor};">${Number(a.followers || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Takipçi${fmtSmD(dl.followers)}</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px 4px;border-radius:8px;"><div style="font-size:13.5px;font-weight:900;">${Number(a.views || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">İzlenme${fmtSmD(dl.views)}</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px 4px;border-radius:8px;"><div style="font-size:13.5px;font-weight:900;color:#fb7185;">${Number(a.likes || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Beğeni${fmtSmD(dl.likes)}</div></div>
+        <div style="background:rgba(255,255,255,0.03);padding:6px 4px;border-radius:8px;"><div style="font-size:13.5px;font-weight:900;">${Number(a.comments || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">Yorum${fmtSmD(dl.comments)}</div></div>
+        ${showRep ? `<div style="background:rgba(255,255,255,0.05);padding:6px 4px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);"><div style="font-size:13.5px;font-weight:900;color:#e7e9ea;">${Number(a.reposts || 0).toLocaleString("tr-TR")}</div><div style="font-size:9.5px;color:var(--text-sec);">🔁 Repost${fmtSmD(dl.reposts)}</div></div>` : ""}
       </div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 
+  grid.querySelectorAll(".cr-acc-notif").forEach((b) => b.addEventListener("click", () => openExternalLink(b.dataset.url)));
   grid.querySelectorAll("[data-cr-ref]").forEach((b) => b.addEventListener("click", async () => {
-    setStatus("Kanal istatistikleri yenileniyor...");
-    const r = await apiPost("/api/creator/refresh", { id: b.dataset.crRef });
+    setStatus("Kanal istatistikleri canlı toplanıyor...");
+    const r = await apiPost("/api/creator/refresh", { id: b.dataset.crRef, period: crPeriod });
     renderCreatorStudio(r);
     setStatus(r.ok ? (r.message || "Güncellendi!") : (r.error || "Otomatik alınamadı."));
   }));
@@ -5100,6 +5176,7 @@ function renderCreatorStudio(d) {
     $("crViews").value = a.views || 0;
     $("crLikes").value = a.likes || 0;
     $("crComments").value = a.comments || 0;
+    if ($("crReposts")) $("crReposts").value = a.reposts || 0;
   }));
   grid.querySelectorAll("[data-cr-del]").forEach((b) => b.addEventListener("click", async () => {
     renderCreatorStudio(await apiPost("/api/creator/delete", { id: b.dataset.crDel }));
@@ -5190,9 +5267,39 @@ function bindFaz3Modules() {
     setStatus(r.message || r.error || "Kick bağlandı!");
   });
 
+  document.querySelectorAll(".cr-per-btn").forEach((b) => b.addEventListener("click", () => loadCreatorStudio(b.dataset.crPeriod)));
+  document.querySelectorAll(".cr-feed-flt").forEach((b) => b.addEventListener("click", () => {
+    crFeedFilter = b.dataset.crFlt || "all";
+    document.querySelectorAll(".cr-feed-flt").forEach((x) => x.classList.toggle("active", x === b));
+    renderCrActivityFeed();
+  }));
+  document.querySelectorAll(".cr-notif-jump").forEach((b) => b.addEventListener("click", () => openExternalLink(b.dataset.url)));
+  if ($("btnCrRefreshAll")) $("btnCrRefreshAll").addEventListener("click", async () => {
+    setStatus("Tüm sosyal medya hesapları otomatik taranıyor...");
+    const r = await apiPost("/api/creator/refresh-all", { period: crPeriod });
+    renderCreatorStudio(r);
+    setStatus(r.message || "Tüm hesaplar tarandı!");
+  });
+  if ($("btnCrActAdd")) $("btnCrActAdd").addEventListener("click", async () => {
+    const msg = ($("inpCrActMsg")?.value || "").trim();
+    if (!msg) { setStatus("Akışa eklemek için yorum/gelişme yaz!"); return; }
+    const r = await apiPost("/api/creator/activity", {
+      platform: $("selCrActPlat")?.value || "x",
+      kind: $("selCrActKind")?.value || "comment",
+      author: ($("inpCrActAuthor")?.value || "").trim(),
+      message: msg,
+    });
+    if (r.ok) {
+      $("inpCrActAuthor").value = "";
+      $("inpCrActMsg").value = "";
+      renderCreatorStudio(r);
+      setStatus("🔔 Canlı gelişme akışına eklendi!");
+    } else setStatus(r.error || "Hata");
+  });
   if ($("btnCreatorToggleForm")) $("btnCreatorToggleForm").addEventListener("click", () => {
     $("crEditId").value = "";
     $("crHandle").value = ""; $("crFollowers").value = ""; $("crViews").value = ""; $("crLikes").value = ""; $("crComments").value = "";
+    if ($("crReposts")) $("crReposts").value = "";
     $("crFormBox")?.classList.toggle("hidden");
   });
   if ($("btnCrCancel")) $("btnCrCancel").addEventListener("click", () => $("crFormBox")?.classList.add("hidden"));
@@ -5206,10 +5313,11 @@ function bindFaz3Modules() {
       views: Number($("crViews")?.value || 0),
       likes: Number($("crLikes")?.value || 0),
       comments: Number($("crComments")?.value || 0),
+      reposts: Number($("crReposts")?.value || 0),
     });
     if (r.ok) {
       $("crFormBox")?.classList.add("hidden");
-      renderCreatorStudio(r);
+      loadCreatorStudio(crPeriod);
       setStatus(r.message || "Kanal kaydedildi!");
     } else setStatus(r.error || "Hata");
   });
