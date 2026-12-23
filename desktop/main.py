@@ -107,7 +107,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "9.2"
+APP_VERSION = "9.3"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -1787,8 +1787,12 @@ def main() -> None:
         )
     )
     YOUTUBE_CHANNELS.start(
-        on_new_video=lambda t, m, lvl="info", link="", is_fav=False: NOTIFICATION_CENTER.push(
-            title=t, message=m, category="youtube", level=lvl, show_popup=bool(is_fav), windows_balloon=bool(is_fav), link=link
+        on_new_video=lambda t, m, lvl="info", link="", is_fav=False: (
+            NOTIFICATION_CENTER.push(
+                title=t, message=m, category="youtube", level=lvl, show_popup=True, windows_balloon=True, link=link
+            )
+            if is_fav
+            else None
         )
     )
     MAIL_MANAGER.start(

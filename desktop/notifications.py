@@ -85,7 +85,21 @@ class NotificationCenter:
             if self._path.exists():
                 raw = json.loads(self._path.read_text(encoding="utf-8"))
                 if isinstance(raw, list):
-                    return raw[:60]
+                    # Prune legacy non-favorite YouTube channel notifications so only ★ favorite channels stay in the bell
+                    cleaned = [
+                        it for it in raw[:60]
+                        if not (
+                            isinstance(it, dict)
+                            and it.get("category") == "youtube"
+                            and not str(it.get("title") or "").startswith("★")
+                        )
+                    ]
+                    if len(cleaned) != len(raw[:60]):
+                        try:
+                            self._path.write_text(json.dumps(cleaned, ensure_ascii=False, indent=2), encoding="utf-8")
+                        except Exception:
+                            pass
+                    return cleaned
         except Exception:
             pass
         return []

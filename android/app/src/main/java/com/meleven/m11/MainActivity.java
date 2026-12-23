@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.2");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.3");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -205,10 +205,73 @@ public class MainActivity extends Activity {
 
         loadOfflineStandalone();
 
+        // Silently pull latest mobile UI updates Over-The-Air (ZERO APK reinstall needed!)
+        triggerOtaCheck(false);
+
         // Quietly check saved PC host in background if Auto-Connect is ON
         if (autoConn && !activeHost.isEmpty()) {
             probeAndSwitchToPc(activeHost, true);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (OtaUpdateManager.shouldAutoCheck(this)) {
+            triggerOtaCheck(false);
+        }
+    }
+
+    private int getApkVersionCode() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception ignored) {
+            return 93;
+        }
+    }
+
+    private String getApkVersionName() {
+        try {
+            String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return vn != null ? vn : "9.3";
+        } catch (Exception ignored) {
+            return "9.3";
+        }
+    }
+
+    private void triggerOtaCheck(boolean manual) {
+        OtaUpdateManager.checkAndApplyAsync(
+                this,
+                mainHandler,
+                getApkVersionCode(),
+                getApkVersionName(),
+                manual,
+                new OtaUpdateManager.Callback() {
+                    @Override
+                    public void onOtaApplied(String newVersion, String notes) {
+                        String toastMsg = "✨ Meleven otomatik güncellendi (v" + newVersion + ")!";
+                        Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
+                        String curUrl = webView != null ? webView.getUrl() : "";
+                        // If currently viewing local standalone mobile UI, reload seamlessly to apply immediately!
+                        if (curUrl == null || curUrl.startsWith("file://")) {
+                            loadOfflineStandalone();
+                        } else {
+                            String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('applied','"
+                                    + jsEscape(toastMsg) + "','" + jsEscape(newVersion) + "');}";
+                            webView.evaluateJavascript(js, null);
+                        }
+                    }
+
+                    @Override
+                    public void onOtaStatus(String state, String msg, String currentVersion) {
+                        if (webView != null) {
+                            String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('"
+                                    + jsEscape(state) + "','" + jsEscape(msg) + "','" + jsEscape(currentVersion) + "');}";
+                            webView.evaluateJavascript(js, null);
+                        }
+                    }
+                }
+        );
     }
 
     @Override
@@ -229,7 +292,8 @@ public class MainActivity extends Activity {
     }
 
     private void loadOfflineStandalone() {
-        webView.loadUrl(OFFLINE_URL);
+        String otaUrl = OtaUpdateManager.ensureSeeded(this, getApkVersionCode(), getApkVersionName());
+        webView.loadUrl(otaUrl);
     }
 
     private String normalizeHostOnly(String raw) {
@@ -722,6 +786,16 @@ public class MainActivity extends Activity {
                     webView.evaluateJavascript(js, null);
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void checkOtaNow() {
+            mainHandler.post(() -> triggerOtaCheck(true));
+        }
+
+        @JavascriptInterface
+        public String getOtaVersion() {
+            return OtaUpdateManager.getCurrentUiVersion(MainActivity.this, getApkVersionName() + ".0");
         }
 
         @JavascriptInterface

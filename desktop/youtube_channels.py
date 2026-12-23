@@ -312,14 +312,13 @@ class YouTubeChannelTracker:
                         if vid not in self._seen_ids:
                             self._seen_ids.add(vid)
                             dirty_seen = True
-                            if notify and v.get("ageHours", 999) <= MAX_VIDEO_NOTIFY_AGE_HOURS and self._on_new_video:
-                                prefix = "★ Favori Video" if is_fav else "▶ Yeni Video"
+                            if notify and is_fav and v.get("ageHours", 999) <= MAX_VIDEO_NOTIFY_AGE_HOURS and self._on_new_video:
                                 self._on_new_video(
-                                    f"{prefix}: {v['channelName']}",
+                                    f"★ Favori Video: {v['channelName']}",
                                     f"{v['title']} ({v['timeAgo']})",
                                     "info",
                                     v["link"],
-                                    is_fav,
+                                    True,
                                 )
             if dirty_seen:
                 self._save_seen()
