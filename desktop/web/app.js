@@ -6278,6 +6278,53 @@ async function boot() {
   setInterval(fastMetricsLoop, 150);
   setInterval(liveSecondLoop, 1000);
   setInterval(() => { pollHotplugAndSystem(); loadLolAutoAccept(); }, 2500);
+  bindPcAppUpdater();
+  setTimeout(() => checkPcAppUpdate(false), 4000);
+  setInterval(() => checkPcAppUpdate(false), 30 * 60 * 1000);
+}
+
+let _pcLatestUpdateVer = "";
+async function checkPcAppUpdate(force = false) {
+  try {
+    const d = await apiGet(`/api/app/update-check${force ? "?force=1" : ""}`);
+    const btn = $("btnTopAppUpdate");
+    if (!btn) return;
+    if (d && d.ok && d.updateAvailable) {
+      _pcLatestUpdateVer = d.latestVersion || "";
+      btn.textContent = _pcLatestUpdateVer ? `⬆ Yeni Sürümü Yükle (v${_pcLatestUpdateVer})` : "⬆ Yeni Sürümü Yükle";
+      btn.title = d.notes ? `${d.notes} — Tek tıkla yükle ve yeniden başlat` : "Yeni Sürümü Tek Tıkla Yükle";
+      btn.classList.remove("hidden");
+    } else {
+      btn.classList.add("hidden");
+    }
+  } catch {}
+}
+
+function bindPcAppUpdater() {
+  const btn = $("btnTopAppUpdate");
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const prevTxt = btn.textContent;
+    btn.textContent = "⬇️ Yükleniyor...";
+    setStatus("Yeni sürüm indiriliyor ve kuruluyor...");
+    try {
+      const r = await apiPost("/api/app/self-update", {});
+      if (r && r.ok) {
+        btn.textContent = "♻️ Yeniden başlatılıyor...";
+        setStatus(r.message || "Yeni sürüm yüklendi — yeniden başlatılıyor...");
+      } else {
+        btn.disabled = false;
+        btn.textContent = prevTxt;
+        setStatus((r && r.error) || "Güncelleme başarısız oldu.");
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = prevTxt;
+      setStatus("Güncelleme sırasında bağlantı hatası oluştu.");
+    }
+  });
 }
 
 boot();

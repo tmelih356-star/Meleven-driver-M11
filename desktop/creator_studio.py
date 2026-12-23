@@ -142,21 +142,30 @@ def _fetch_x_public_stats(handle: str) -> dict[str, Any] | None:
         return None
     url = f"https://x.com/{urllib.parse.quote(h)}"
     res: dict[str, Any] = {}
-    try:
-        api = f"https://cdn.syndication.twimg.com/widgets/followbutton/info.json?screen_names={urllib.parse.quote(h)}"
-        req = urllib.request.Request(api, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-        with urllib.request.urlopen(req, timeout=7.5) as resp:
-            arr = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        if isinstance(arr, list) and arr and isinstance(arr[0], dict):
-            u = arr[0]
-            res = {
-                "name": str(u.get("name") or f"@{h}"),
-                "followers": int(u.get("followers_count") or 0),
-                "url": url,
-            }
-    except Exception:
-        pass
-    # Also try public X timeline syndication embed for recent likes/reposts/replies
+    # Primary reliable source: FxTwitter public user API (returns exact live follower count & profile name)
+    fx_api = f"https://api.fxtwitter.com/{urllib.parse.quote(h)}"
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                fx_api,
+                headers={"User-Agent": "MelevenM11/9.3", "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            u = data.get("user") if isinstance(data, dict) else None
+            if isinstance(u, dict):
+                # Note: u["likes"] on X user objects is outgoing likes given by the user, NOT received likes
+                res = {
+                    "name": str(u.get("name") or f"@{h}"),
+                    "followers": int(u.get("followers") or 0),
+                    "url": str(u.get("url") or url),
+                    "avatar": str(u.get("avatar_url") or ""),
+                }
+                break
+        except Exception:
+            if attempt == 0:
+                time.sleep(0.6)
+    # Optional secondary enrichment: public X timeline syndication embed for received likes/reposts/replies
     try:
         t_url = f"https://syndication.twitter.com/srv/timeline-profile/screen-name/{urllib.parse.quote(h)}"
         req2 = urllib.request.Request(t_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
@@ -211,8 +220,8 @@ class CreatorStudioManager:
         self._stop.set()
 
     def _auto_collect_loop(self) -> None:
-        # Initial quiet delay so startup stays snappy, then collect every 30 minutes
-        if self._stop.wait(45.0):
+        # Quick initial auto-collect after startup, then every 30 minutes
+        if self._stop.wait(6.0):
             return
         while not self._stop.is_set():
             try:
@@ -470,7 +479,7 @@ class CreatorStudioManager:
                 old_r = int(acc.get("reposts") or 0)
                 if fetched.get("name"):
                     acc["name"] = fetched["name"]
-                if fetched.get("followers"):
+                if fetched.get("followers") is not None:
                     acc["followers"] = int(fetched["followers"])
                 if fetched.get("views"):
                     acc["views"] = int(fetched["views"])
@@ -487,23 +496,35 @@ class CreatorStudioManager:
                     "likes": acc.get("likes", 0), "comments": acc.get("comments", 0), "reposts": acc.get("reposts", 0),
                 }
                 hist = acc.setdefault("history", [])
-                if hist and hist[-1].get("date") == today:
+                initial_sync = (old_f == 0 and acc["followers"] > 0)
+                if initial_sync and len(hist) == 1 and int(hist[0].get("followers") or 0) == 0:
+                    hist[0]["followers"] = acc["followers"]
+                elif hist and hist[-1].get("date") == today:
                     hist[-1] = pt
                 else:
                     hist.append(pt)
                     acc["history"] = hist[-365:]
 
-                diffs = []
-                if acc["followers"] > old_f:
-                    diffs.append(f"+{acc['followers'] - old_f} takipçi")
-                if acc.get("likes", 0) > old_l:
-                    diffs.append(f"+{acc['likes'] - old_l} beğeni")
-                if acc.get("comments", 0) > old_c:
-                    diffs.append(f"+{acc['comments'] - old_c} yorum")
-                if acc.get("reposts", 0) > old_r:
-                    diffs.append(f"+{acc['reposts'] - old_r} repost")
-                if diffs:
-                    self._push_activity_unlocked(plat, acc["name"], "update", "Oto-tarama: " + " · ".join(diffs))
+                if initial_sync:
+                    self._push_activity_unlocked(
+                        plat,
+                        acc["name"],
+                        "follow",
+                        f"İlk canlı senkronizasyon: {acc['followers']:,} takipçi (bundan sonraki değişimler otomatik takip edilecek)",
+                    )
+                else:
+                    diffs = []
+                    if acc["followers"] != old_f:
+                        f_diff = acc["followers"] - old_f
+                        diffs.append(f"{f_diff:+d} takipçi")
+                    if acc.get("likes", 0) > old_l:
+                        diffs.append(f"+{acc['likes'] - old_l} beğeni")
+                    if acc.get("comments", 0) > old_c:
+                        diffs.append(f"+{acc['comments'] - old_c} yorum")
+                    if acc.get("reposts", 0) > old_r:
+                        diffs.append(f"+{acc['reposts'] - old_r} repost")
+                    if diffs:
+                        self._push_activity_unlocked(plat, acc["name"], "update", "Oto-tarama: " + " · ".join(diffs))
                 for rp in (fetched.get("recentPosts") or [])[:2]:
                     summary = f"\"{rp['text'][:70]}\" — ❤️ {rp['likes']} · 🔁 {rp['reposts']} · 💬 {rp['comments']}"
                     if not any(x.get("message") == summary for x in self._activity[:15]):

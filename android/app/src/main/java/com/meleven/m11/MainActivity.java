@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private String activeHost = "";
     private String activeRemoteHost = "";
+    private String pendingApkUrl = OtaUpdateManager.DEFAULT_APK_URL;
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean scanning = new AtomicBoolean(false);
@@ -110,7 +111,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.3");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/10.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -226,17 +227,64 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 93;
+            return 100;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "9.3";
+            return vn != null ? vn : "10.0";
         } catch (Exception ignored) {
-            return "9.3";
+            return "10.0";
         }
+    }
+
+    private OtaUpdateManager.Callback makeOtaCallback() {
+        return new OtaUpdateManager.Callback() {
+            @Override
+            public void onOtaApplied(String newVersion, String notes) {
+                String toastMsg = "✨ Meleven otomatik güncellendi (v" + newVersion + ")!";
+                Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
+                String curUrl = webView != null ? webView.getUrl() : "";
+                // If currently viewing local standalone mobile UI, reload seamlessly to apply immediately!
+                if (curUrl == null || curUrl.startsWith("file://")) {
+                    loadOfflineStandalone();
+                } else {
+                    String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('applied','"
+                            + jsEscape(toastMsg) + "','" + jsEscape(newVersion) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+
+            @Override
+            public void onOtaStatus(String state, String msg, String currentVersion) {
+                if (webView != null) {
+                    String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('"
+                            + jsEscape(state) + "','" + jsEscape(msg) + "','" + jsEscape(currentVersion) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+
+            @Override
+            public void onUpdateAvailable(String kind, String remoteVersion, String apkUrl, String notes) {
+                if (apkUrl != null && !apkUrl.isEmpty()) pendingApkUrl = apkUrl;
+                if (webView != null) {
+                    String js = "if(window.onAndroidUpdateBadge){window.onAndroidUpdateBadge('"
+                            + jsEscape(kind) + "','" + jsEscape(remoteVersion) + "','" + jsEscape(notes) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+
+            @Override
+            public void onApkDownloadProgress(int percent, String msg) {
+                if (webView != null) {
+                    String js = "if(window.onAndroidApkProgress){window.onAndroidApkProgress("
+                            + percent + ",'" + jsEscape(msg) + "');}";
+                    webView.evaluateJavascript(js, null);
+                }
+            }
+        };
     }
 
     private void triggerOtaCheck(boolean manual) {
@@ -246,31 +294,7 @@ public class MainActivity extends Activity {
                 getApkVersionCode(),
                 getApkVersionName(),
                 manual,
-                new OtaUpdateManager.Callback() {
-                    @Override
-                    public void onOtaApplied(String newVersion, String notes) {
-                        String toastMsg = "✨ Meleven otomatik güncellendi (v" + newVersion + ")!";
-                        Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
-                        String curUrl = webView != null ? webView.getUrl() : "";
-                        // If currently viewing local standalone mobile UI, reload seamlessly to apply immediately!
-                        if (curUrl == null || curUrl.startsWith("file://")) {
-                            loadOfflineStandalone();
-                        } else {
-                            String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('applied','"
-                                    + jsEscape(toastMsg) + "','" + jsEscape(newVersion) + "');}";
-                            webView.evaluateJavascript(js, null);
-                        }
-                    }
-
-                    @Override
-                    public void onOtaStatus(String state, String msg, String currentVersion) {
-                        if (webView != null) {
-                            String js = "if(window.onAndroidOtaStatus){window.onAndroidOtaStatus('"
-                                    + jsEscape(state) + "','" + jsEscape(msg) + "','" + jsEscape(currentVersion) + "');}";
-                            webView.evaluateJavascript(js, null);
-                        }
-                    }
-                }
+                makeOtaCallback()
         );
     }
 
@@ -796,6 +820,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getOtaVersion() {
             return OtaUpdateManager.getCurrentUiVersion(MainActivity.this, getApkVersionName() + ".0");
+        }
+
+        @JavascriptInterface
+        public void installLatestApkNow() {
+            mainHandler.post(() -> OtaUpdateManager.downloadAndInstallApkAsync(
+                    MainActivity.this, mainHandler, pendingApkUrl, makeOtaCallback()
+            ));
         }
 
         @JavascriptInterface

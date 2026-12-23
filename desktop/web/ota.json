@@ -1,6 +1,7 @@
 {
-  "uiVersion": "9.3.0",
-  "minApkCode": 93,
+  "uiVersion": "10.0.0",
+  "minApkCode": 100,
+  "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Otomatik indirmesiz OTA güncelleme motoru aktif!"
+  "notes": "Köşede tek tıkla 'Yeni Sürümü Yükle' güncelleme butonu (PC + Mobil)!"
 }

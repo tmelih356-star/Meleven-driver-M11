@@ -65,6 +65,17 @@
       cursor: pointer; box-shadow: 0 0 14px rgba(0, 230, 100, 0.35); transition: transform 0.14s;
     }
     .dl-top-btn:active { transform: scale(0.94); }
+    .upd-top-btn {
+      border: 1px solid rgba(0, 230, 100, 0.7); background: linear-gradient(135deg, #00e664, #00b850);
+      color: #03150a; font-size: 10.6px; font-weight: 900; padding: 5px 10px; border-radius: 999px;
+      cursor: pointer; white-space: nowrap; box-shadow: 0 0 14px rgba(0, 230, 100, 0.45);
+      animation: updBtnPulse 2.2s ease-in-out infinite; transition: transform 0.14s;
+    }
+    .upd-top-btn:active { transform: scale(0.94); }
+    @keyframes updBtnPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(0, 230, 100, 0.35); }
+      50% { box-shadow: 0 0 22px rgba(0, 230, 100, 0.8); }
+    }
 
     /* FLOATING TOAST NOTIFICATION */
     .status-bar {
@@ -770,6 +781,7 @@
       </div>
     </div>
     <div class="top-right">
+      <button id="btnMobTopUpdate" class="upd-top-btn hidden" onclick="triggerMobOneClickUpdate()" title="Yeni Sürümü Tek Tıkla Yükle">⬆ Yeni Sürüm</button>
       <button id="btnMobTopEdit" class="mob-edit-top-btn" onclick="toggleMobEditMode()" title="Mobil Menüyü Düzenle">🧩</button>
       <button id="btnTopRemoteScreen" class="rs-top-btn hidden" onclick="openRemoteScreen()" title="Canlı PC Ekranı & Fare">🖥️ Ekran</button>
       <button id="btnTopQuickDl" class="dl-top-btn hidden" onclick="triggerDirectDownload()">⬇ İndir</button>
@@ -5769,6 +5781,46 @@
       }
     }
 
+    let mobPendingUpdateKind = "";
+    let mobPendingUpdateVer = "";
+    window.onAndroidUpdateBadge = function(kind, ver, notes) {
+      mobPendingUpdateKind = kind || "apk";
+      mobPendingUpdateVer = ver || "";
+      const btn = $("btnMobTopUpdate");
+      if (btn) {
+        btn.textContent = ver ? `⬆ v${ver} Yükle` : "⬆ Yeni Sürüm";
+        btn.classList.remove("hidden");
+      }
+      if (ver) say(`⬆ Yeni sürüm hazır (v${ver}) — köşedeki butona dokunup tek tıkla yükle!`);
+    };
+    window.onAndroidApkProgress = function(pct, msg) {
+      const btn = $("btnMobTopUpdate");
+      if (pct < 0) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = mobPendingUpdateVer ? `⬆ v${mobPendingUpdateVer} Yükle` : "⬆ Yeni Sürüm";
+        }
+        if (msg) say(msg);
+        return;
+      }
+      if (btn) {
+        btn.classList.remove("hidden");
+        btn.disabled = pct < 100;
+        btn.textContent = pct >= 100 ? "✅ Kuruluyor..." : `⬇️ %${pct}`;
+      }
+      const box = $("mobUpdResult");
+      if (box && msg) box.innerHTML = `<span style="color:var(--green);font-weight:800;">${esc(msg)}</span>`;
+    };
+    function triggerMobOneClickUpdate() {
+      if (mobPendingUpdateKind === "apk" && window.M11Android && window.M11Android.installLatestApkNow) {
+        const btn = $("btnMobTopUpdate");
+        if (btn) { btn.disabled = true; btn.textContent = "⬇️ İndiriliyor..."; }
+        window.M11Android.installLatestApkNow();
+        return;
+      }
+      checkMobOtaNow();
+    }
+
     async function checkGithubApkUpdate() {
       const box = $("mobUpdResult");
       if (box) box.textContent = "GitHub'dan son sürüm kontrol ediliyor...";
@@ -5779,10 +5831,13 @@
         const apk = (rel.assets || []).find(a => (a.name || "").endsWith(".apk"));
         const dt = rel.published_at ? new Date(rel.published_at).toLocaleDateString("tr-TR") : "";
         if (apk && apk.browser_download_url) {
+          const canInApp = !!(window.M11Android && window.M11Android.installLatestApkNow);
           if (box) {
             box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(0,230,100,0.12);border:1px solid rgba(0,230,100,0.4);">
               <span style="color:var(--green);font-weight:800;">✨ Son APK hazır${dt ? ` (${dt})` : ""}</span>
-              <a class="btn primary sm" href="${esc(apk.browser_download_url)}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;">⬇ İndir</a>
+              ${canInApp
+                ? `<button type="button" class="btn primary sm" style="padding:5px 10px;" onclick="window.M11Android.installLatestApkNow()">⬆ Yükle</button>`
+                : `<a class="btn primary sm" href="${esc(apk.browser_download_url)}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;">⬇ İndir</a>`}
             </div>`;
           }
           say("✨ Güncel APK bulundu!");

@@ -1,15 +1,20 @@
 package com.meleven.m11;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
+import android.provider.Settings;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -18,18 +23,23 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Zero-Install Automatic Over-The-Air (OTA) UI Updater for Meleven driver (M11).
+ * Zero-Install Automatic Over-The-Air (OTA) UI Updater + 1-Click In-App APK Installer for Meleven driver (M11).
  * - Keeps a local writable copy of mobile.html & static assets in filesDir/ota/ so the app starts
  *   instantly offline with zero network delay and preserves all localStorage data seamlessly.
  * - Silently checks GitHub ota.json in the background on launch & resume. Whenever a newer mobile UI
  *   version is published, downloads mobile.html safely, validates it, atomically swaps it, and
  *   reloads WebView — ZERO APK download or reinstall required!
+ * - When a newer native APK is required (minApkCode > currentApkCode), surfaces a 1-click corner
+ *   "Yeni Sürümü Yükle" pill that downloads the APK inside the app with live % progress and launches
+ *   Android's native PackageInstaller directly.
  */
 public class OtaUpdateManager {
 
     public interface Callback {
         void onOtaApplied(String newVersion, String notes);
         void onOtaStatus(String state, String msg, String currentVersion);
+        void onUpdateAvailable(String kind, String remoteVersion, String apkUrl, String notes);
+        void onApkDownloadProgress(int percent, String msg);
     }
 
     private static final String PREFS = "meleven_ota_prefs";
@@ -41,12 +51,15 @@ public class OtaUpdateManager {
             "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json";
     private static final String FALLBACK_MOBILE_URL =
             "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html";
+    public static final String DEFAULT_APK_URL =
+            "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk";
 
     private static final String[] STATIC_ASSETS = new String[]{
             "icon-192.png", "icon-512.png", "monster-logo.svg", "manifest.json"
     };
 
     private static volatile boolean checking = false;
+    private static volatile boolean downloadingApk = false;
 
     public static File getOtaDir(Context ctx) {
         File dir = new File(ctx.getFilesDir(), "ota");
@@ -57,7 +70,7 @@ public class OtaUpdateManager {
     public static String getCurrentUiVersion(Context ctx, String fallbackVer) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String v = sp.getString(KEY_UI_VER, "");
-        return (v != null && !v.isEmpty()) ? v : (fallbackVer != null ? fallbackVer : "9.3.0");
+        return (v != null && !v.isEmpty()) ? v : (fallbackVer != null ? fallbackVer : "10.0.0");
     }
 
     /**
@@ -83,7 +96,7 @@ public class OtaUpdateManager {
                 copyAssetQuietly(am, "mobile.html", htmlFile);
                 sp.edit()
                         .putInt(KEY_SEEDED_APK, apkVersionCode)
-                        .putString(KEY_UI_VER, (apkVersionName != null ? apkVersionName : "9.3") + ".0")
+                        .putString(KEY_UI_VER, (apkVersionName != null ? apkVersionName : "10.0") + ".0")
                         .apply();
             }
             if (htmlFile.exists() && htmlFile.length() > 20000) {
@@ -126,6 +139,8 @@ public class OtaUpdateManager {
                 int minApk = manifest.optInt("minApkCode", 0);
                 String mobileUrl = manifest.optString("mobileUrl", FALLBACK_MOBILE_URL).trim();
                 if (mobileUrl.isEmpty()) mobileUrl = FALLBACK_MOBILE_URL;
+                String apkUrl = manifest.optString("apkUrl", DEFAULT_APK_URL).trim();
+                if (apkUrl.isEmpty()) apkUrl = DEFAULT_APK_URL;
                 String notes = manifest.optString("notes", "").trim();
 
                 if (remoteVer.isEmpty()) {
@@ -135,11 +150,15 @@ public class OtaUpdateManager {
                     return;
                 }
 
-                // If a rare native Java/Android system update requires a newer APK, inform politely
+                // If a native Java/Android system update requires a newer APK, show the 1-click corner pill!
                 if (minApk > currentApkCode) {
                     if (cb != null) {
-                        String msg = "📦 Yeni sistem motoru mevcut (v" + remoteVer + ") — Sistem APK Kontrol'den indirebilirsin.";
-                        mainHandler.post(() -> cb.onOtaStatus("apk_needed", msg, curVer));
+                        String finalApkUrl = apkUrl;
+                        String msg = "⬆ Yeni sürüm hazır (v" + remoteVer + ") — köşedeki butona dokunup tek tıkla yükle!";
+                        mainHandler.post(() -> {
+                            cb.onUpdateAvailable("apk", remoteVer, finalApkUrl, notes);
+                            cb.onOtaStatus("apk_needed", msg, curVer);
+                        });
                     }
                     return;
                 }
@@ -193,6 +212,127 @@ public class OtaUpdateManager {
         }).start();
     }
 
+    public static void downloadAndInstallApkAsync(
+            Context ctx,
+            Handler mainHandler,
+            String rawApkUrl,
+            Callback cb
+    ) {
+        if (downloadingApk) return;
+        downloadingApk = true;
+        final String startUrl = (rawApkUrl != null && !rawApkUrl.trim().isEmpty()) ? rawApkUrl.trim() : DEFAULT_APK_URL;
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            File tmp = null;
+            try {
+                File updDir = new File(ctx.getCacheDir(), "updates");
+                if (!updDir.exists()) updDir.mkdirs();
+                tmp = new File(updDir, "Meleven-M11.apk.tmp");
+                File apk = new File(updDir, "Meleven-M11.apk");
+                if (tmp.exists()) tmp.delete();
+
+                String curUrl = startUrl;
+                for (int hop = 0; hop < 5; hop++) {
+                    conn = (HttpURLConnection) new URL(curUrl).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(90000);
+                    conn.setRequestProperty("User-Agent", "MelevenM11-Updater/10.0");
+                    int code = conn.getResponseCode();
+                    if (code >= 300 && code < 400) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        if (loc == null || loc.isEmpty()) throw new RuntimeException("Yönlendirme adresi boş.");
+                        curUrl = loc;
+                        continue;
+                    }
+                    if (code >= 400) throw new RuntimeException("HTTP " + code);
+                    break;
+                }
+                if (conn == null) throw new RuntimeException("APK sunucusuna bağlanılamadı.");
+
+                long total = conn.getContentLengthLong();
+                long written = 0L;
+                long lastUi = 0L;
+                try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        written += n;
+                        long now = System.currentTimeMillis();
+                        if (cb != null && (now - lastUi > 350)) {
+                            lastUi = now;
+                            int pct = total > 0 ? (int) Math.min(99, (written * 100L) / total) : 50;
+                            String msg = total > 0 ? ("⬇️ %" + pct) : ("⬇️ " + (written / 1024) + " KB");
+                            mainHandler.post(() -> cb.onApkDownloadProgress(pct, msg));
+                        }
+                    }
+                    out.flush();
+                }
+
+                // Validate APK size & ZIP/PK magic header
+                if (tmp.length() <= 50000) {
+                    throw new RuntimeException("İndirilen APK eksik veya bozuk.");
+                }
+                byte[] magic = new byte[2];
+                try (FileInputStream fis = new FileInputStream(tmp)) {
+                    if (fis.read(magic) != 2 || magic[0] != 0x50 || magic[1] != 0x4B) {
+                        throw new RuntimeException("Geçersiz APK dosyası.");
+                    }
+                }
+
+                if (apk.exists()) apk.delete();
+                if (!tmp.renameTo(apk)) {
+                    try (FileInputStream in = new FileInputStream(tmp); FileOutputStream out = new FileOutputStream(apk)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        out.flush();
+                    }
+                    tmp.delete();
+                }
+
+                if (cb != null) {
+                    mainHandler.post(() -> cb.onApkDownloadProgress(100, "✅ Kurulum açılıyor..."));
+                }
+
+                mainHandler.post(() -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+                            Toast.makeText(ctx, "Bir kerelik 'Bu kaynaktan izin ver'i aç, sonra tekrar dokun!", Toast.LENGTH_LONG).show();
+                            Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                            perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            ctx.startActivity(perm);
+                            return;
+                        }
+                        Uri contentUri = Uri.parse("content://" + ctx.getPackageName() + ".apkprovider/Meleven-M11.apk");
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        ctx.startActivity(install);
+                    } catch (Exception ex) {
+                        String em = "Kurulum açılamadı: " + (ex.getMessage() != null ? ex.getMessage() : "Hata");
+                        Toast.makeText(ctx, em, Toast.LENGTH_LONG).show();
+                        if (cb != null) cb.onApkDownloadProgress(-1, em);
+                    }
+                });
+            } catch (Exception e) {
+                if (tmp != null && tmp.exists()) tmp.delete();
+                String em = "APK indirilemedi: " + (e.getMessage() != null ? e.getMessage() : "Hata");
+                mainHandler.post(() -> {
+                    Toast.makeText(ctx, em, Toast.LENGTH_LONG).show();
+                    if (cb != null) cb.onApkDownloadProgress(-1, em);
+                });
+            } finally {
+                if (conn != null) conn.disconnect();
+                downloadingApk = false;
+            }
+        }).start();
+    }
+
     private static boolean isValidMobileHtml(String html) {
         if (html == null || html.length() < 30000) return false;
         String lowHead = html.substring(0, Math.min(200, html.length())).toLowerCase();
@@ -221,7 +361,7 @@ public class OtaUpdateManager {
             c.setConnectTimeout(7000);
             c.setReadTimeout(readTimeoutMs);
             c.setRequestProperty("Cache-Control", "no-cache");
-            c.setRequestProperty("User-Agent", "MelevenM11-OTA/9.3");
+            c.setRequestProperty("User-Agent", "MelevenM11-OTA/10.0");
             int code = c.getResponseCode();
             if (code != 200) throw new RuntimeException("HTTP " + code);
             StringBuilder sb = new StringBuilder();

@@ -10,10 +10,14 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import webbrowser
+import zipfile
 from typing import Any
 
 from creator_studio import CREATOR_STUDIO
@@ -107,7 +111,123 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "9.3"
+BASE_DIR = Path(__file__).resolve().parent
+APP_VERSION = "10.0"
+_PC_UPD_LOCK = threading.Lock()
+_PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
+_PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
+_PC_REPO_ZIP_URL = "https://github.com/tmelih356-star/Meleven-driver-M11/archive/refs/heads/main.zip"
+
+
+def _ver_tuple(v: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for tok in str(v or "").strip().lstrip("vV").split("."):
+        try:
+            parts.append(int("".join(ch for ch in tok if ch.isdigit()) or "0"))
+        except Exception:
+            parts.append(0)
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts or [0])
+
+
+def check_pc_app_update(force: bool = False) -> dict[str, Any]:
+    global _PC_UPD_CACHE
+    now = time.monotonic()
+    with _PC_UPD_LOCK:
+        if not force and _PC_UPD_CACHE and (now - _PC_UPD_CACHE[0]) < 600.0:
+            return dict(_PC_UPD_CACHE[1])
+    result: dict[str, Any] = {
+        "ok": False,
+        "currentVersion": APP_VERSION,
+        "latestVersion": APP_VERSION,
+        "updateAvailable": False,
+        "notes": "",
+    }
+    try:
+        url = f"{_PC_OTA_MANIFEST_URL}?t={int(time.time())}"
+        req = urllib.request.Request(url, headers={"User-Agent": f"MelevenM11/{APP_VERSION}", "Cache-Control": "no-cache"})
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        latest = str(data.get("uiVersion") or "").strip() or APP_VERSION
+        result = {
+            "ok": True,
+            "currentVersion": APP_VERSION,
+            "latestVersion": latest,
+            "updateAvailable": _ver_tuple(latest) > _ver_tuple(APP_VERSION),
+            "notes": str(data.get("notes") or "").strip(),
+        }
+    except Exception as exc:
+        result["error"] = str(exc)
+    with _PC_UPD_LOCK:
+        _PC_UPD_CACHE = (now, dict(result))
+    return result
+
+
+def _relaunch_self() -> None:
+    try:
+        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve())], cwd=str(BASE_DIR), creationflags=flags)
+    except Exception:
+        pass
+    os._exit(0)
+
+
+def perform_pc_self_update() -> dict[str, Any]:
+    repo_root = BASE_DIR.parent
+    updated_via_git = False
+    # Fast path: clean git checkout can fast-forward directly
+    if (repo_root / ".git").exists():
+        try:
+            st = subprocess.run(
+                ["git", "-C", str(repo_root), "status", "--porcelain"],
+                capture_output=True, text=True, timeout=6.0,
+            )
+            if st.returncode == 0 and not (st.stdout or "").strip():
+                pr = subprocess.run(
+                    ["git", "-C", str(repo_root), "pull", "--ff-only", "origin", "main"],
+                    capture_output=True, text=True, timeout=30.0,
+                )
+                if pr.returncode == 0:
+                    updated_via_git = True
+        except Exception:
+            pass
+
+    if not updated_via_git:
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                td_path = Path(td)
+                zip_path = td_path / "update.zip"
+                req = urllib.request.Request(_PC_REPO_ZIP_URL, headers={"User-Agent": f"MelevenM11/{APP_VERSION}"})
+                with urllib.request.urlopen(req, timeout=45.0) as resp:
+                    zip_path.write_bytes(resp.read())
+                with zipfile.ZipFile(zip_path, "r") as zf:
+                    zf.extractall(td_path / "ext")
+                desktop_src = next((td_path / "ext").glob("*/desktop"), None)
+                if not desktop_src or not (desktop_src / "main.py").is_file():
+                    return {"ok": False, "error": "Güncelleme paketi doğrulanamadı."}
+                for src_item in desktop_src.rglob("*"):
+                    rel = src_item.relative_to(desktop_src)
+                    if any(part in (".data", "__pycache__") for part in rel.parts):
+                        continue
+                    dst_item = BASE_DIR / rel
+                    if src_item.is_dir():
+                        dst_item.mkdir(parents=True, exist_ok=True)
+                    else:
+                        dst_item.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src_item, dst_item)
+        except Exception as exc:
+            return {"ok": False, "error": f"Güncelleme indirilemedi: {exc}"}
+
+    if not (BASE_DIR / "main.py").is_file():
+        return {"ok": False, "error": "main.py bulunamadı, yeniden başlatma iptal edildi."}
+
+    threading.Timer(1.2, _relaunch_self).start()
+    return {
+        "ok": True,
+        "restarting": True,
+        "message": "Yeni sürüm yüklendi — Meleven driver yeniden başlatılıyor...",
+    }
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
@@ -438,6 +558,11 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/creator":
             per = (qs.get("period") or ["month"])[0]
             self._send_json(CREATOR_STUDIO.get_snapshot(period=per))
+            return
+
+        if path == "/api/app/update-check":
+            force_upd = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(check_pc_app_update(force=force_upd))
             return
 
         if path == "/api/transit":
@@ -1256,6 +1381,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/creator/delete":
             self._send_json(CREATOR_STUDIO.delete_account(str(data.get("id", ""))))
+            return
+
+        if path == "/api/app/self-update":
+            self._send_json(perform_pc_self_update())
             return
 
         # Turkish City Transit Cards (#5 — Tokart, Istanbulkart, etc.)
