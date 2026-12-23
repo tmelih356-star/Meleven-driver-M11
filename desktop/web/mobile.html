@@ -21,12 +21,14 @@
       --danger: #ff4d6d; --warn: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html { background: #040706; min-height: 100%; }
     body {
       background: radial-gradient(circle at 50% -40px, rgba(0, 230, 100, 0.17) 0%, rgba(0, 230, 100, 0.04) 30%, #040706 62%);
       background-color: var(--bg); background-attachment: fixed; color: var(--text);
       padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(98px + env(safe-area-inset-bottom, 0px));
       max-width: 500px; margin: 0 auto; overscroll-behavior-y: contain;
     }
+    body.has-custom-bg { background: transparent !important; background-color: transparent !important; }
 
     /* STICKY FROSTED GLASS HEADER */
     .top {
@@ -874,13 +876,10 @@
         <button id="btnCepHam" class="cep-ham" type="button" onclick="toggleCepRail()" title="Menüyü Genişlet / Daralt">
           <span>☰</span><span class="cep-lbl">CEP MENÜSÜ</span>
         </button>
-        <button id="phBtn-notebook" class="cep-btn active" type="button" onclick="switchPhoneSub('notebook')" title="Defter"><span class="cep-ico">📓</span><span class="cep-lbl">Defter</span></button>
-        <button id="phBtn-missing" class="cep-btn" type="button" onclick="switchPhoneSub('missing')" title="Eksikler"><span class="cep-ico">🛒</span><span class="cep-lbl">Eksikler</span></button>
-        <button id="phBtn-transit" class="cep-btn" type="button" onclick="switchPhoneSub('transit')" title="Ulaşım Kartları"><span class="cep-ico">🚌</span><span class="cep-lbl">Kartlar</span></button>
+        <button id="phBtn-hub" class="cep-btn active" type="button" onclick="switchPhoneSub('hub')" title="Notlar, Plan &amp; Eksikler"><span class="cep-ico">📋</span><span class="cep-lbl">Not &amp; Plan</span></button>
+        <button id="phBtn-sports" class="cep-btn" type="button" onclick="switchPhoneSub('sports')" title="Canlı Skor &amp; Spor"><span class="cep-ico">⚽</span><span class="cep-lbl">Spor</span></button>
         <button id="phBtn-watch" class="cep-btn" type="button" onclick="switchPhoneSub('watch')" title="Akıllı Saat"><span class="cep-ico">⌚</span><span class="cep-lbl">Saat</span></button>
-        <button id="phBtn-plan" class="cep-btn" type="button" onclick="switchPhoneSub('plan')" title="Planlayıcı"><span class="cep-ico">📅</span><span class="cep-lbl">Plan</span></button>
         <button id="phBtn-dl" class="cep-btn" type="button" onclick="switchPhoneSub('dl')" title="Video/Resim İndir"><span class="cep-ico">⬇️</span><span class="cep-lbl">İndir</span></button>
-        <button id="phBtn-notes" class="cep-btn" type="button" onclick="switchPhoneSub('notes')" title="Görevler"><span class="cep-ico">📝</span><span class="cep-lbl">Görevler</span></button>
         <button id="phBtn-pomo" class="cep-btn" type="button" onclick="switchPhoneSub('pomo')" title="Odak"><span class="cep-ico">🍅</span><span class="cep-lbl">Odak</span></button>
         <button id="phBtn-habits" class="cep-btn" type="button" onclick="switchPhoneSub('habits')" title="Alışkanlık"><span class="cep-ico">💧</span><span class="cep-lbl">Alışkanlık</span></button>
         <button id="phBtn-wallet" class="cep-btn" type="button" onclick="switchPhoneSub('wallet')" title="Cüzdan"><span class="cep-ico">💸</span><span class="cep-lbl">Cüzdan</span></button>
@@ -888,65 +887,155 @@
       </aside>
       <div class="cep-content">
 
-    <!-- PHONE SUB 0A: DÜZ DEFTERİM (OFFLINE + PC TWO-WAY SYNC!) -->
-    <div id="phSub-notebook">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">📓 DEFTERİM (PC + MOBİL SENKRON)</div>
-          <button class="btn primary sm" onclick="addMobNotebookPage()">+ Başlık</button>
-        </div>
-        <div id="mobNbStrip" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
-        <div class="row" style="gap:6px;margin-bottom:8px;">
-          <input id="mobNbTitle" class="inp" type="text" placeholder="Sayfa başlığı..." style="flex:1;font-weight:800;" oninput="scheduleMobNbSave()" />
-          <button class="btn danger sm" onclick="delMobNotebookPage()" title="Sayfayı Sil">🗑</button>
-        </div>
-        <textarea id="mobNbContent" class="inp" rows="9" placeholder="İstediğin notları düz defter gibi yaz... İnternetsiz çalışır, PC'ye bağlanınca otomatik eşitlenir." style="resize:vertical;line-height:1.55;font-family:inherit;" oninput="scheduleMobNbSave()"></textarea>
-        <div id="mobNbSyncStatus" style="font-size:10.5px;color:var(--muted);margin-top:6px;">Cihazda kayıtlı · PC bağlanınca anında senkron olur</div>
+    <!-- UNIFIED HUB: DEFTER + HIZLI NOT + PLANLAYICI + EKSİKLER (#3, #2, #7) -->
+    <div id="phSub-hub">
+      <div class="grid3" style="margin-bottom:9px;">
+        <button id="hubBtn-notes" class="btn sm primary" onclick="switchHubPane('notes')">📓 Notlar</button>
+        <button id="hubBtn-plan" class="btn sm" onclick="switchHubPane('plan')">📅 Plan</button>
+        <button id="hubBtn-missing" class="btn sm" onclick="switchHubPane('missing')">🛒 Eksikler</button>
       </div>
-    </div>
 
-    <!-- PHONE SUB 0B: EKSİKLER LİSTESİ (100% OFFLINE + PC INSTANT SYNC!) -->
-    <div id="phSub-missing" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">🛒 EKSİKLER LİSTESİ</div>
-          <span id="mobMiCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 eksik</span>
-        </div>
-        <div class="row" style="gap:6px;margin-bottom:10px;">
-          <input id="mobMiText" class="inp" type="text" placeholder="Eksik ekle (Süt, Kablo, Kalem...)" style="flex:1;" />
-          <input id="mobMiQty" class="inp" type="text" placeholder="Adet" style="width:68px;" />
-          <button class="btn primary sm" style="padding:9px 12px;" onclick="addMobMissing()">+ Ekle</button>
-        </div>
-        <div id="mobMiList"></div>
-      </div>
-    </div>
-
-    <!-- PHONE SUB 0B2: ULAŞIM KARTLARI (TOKART, İSTANBULKART VB. — OFFLINE + PC SENKRON!) -->
-    <div id="phSub-transit" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">🚌 ULAŞIM KARTLARI (TOKART VB.)</div>
-          <button class="btn primary sm" onclick="$('mobTrForm').classList.toggle('hidden')">+ Kart Ekle</button>
-        </div>
-        <div id="mobTrForm" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:10px;">
-          <select id="mobTrTpl" class="m-sel" style="margin-bottom:7px;">
-            <option value="tokart">🚌 Tokart (Tokat)</option>
-            <option value="istanbulkart">🚇 İstanbulkart</option>
-            <option value="ankarakart">🚆 AnkaraKart</option>
-            <option value="izmirim">🚊 İzmirim Kart</option>
-            <option value="kentkart">🚌 KentKart</option>
-            <option value="bursakart">🚌 BursaKart</option>
-            <option value="antalyakart">🚌 AntalyaKart</option>
-            <option value="custom">✨ Özel Ulaşım Kartı</option>
-          </select>
-          <input id="mobTrName" class="inp" type="text" placeholder="Kart adı (örn: Öğrenci Tokart)" style="margin-bottom:7px;" />
-          <div class="grid2" style="margin-bottom:7px;">
-            <input id="mobTrBal" class="inp" type="number" inputmode="decimal" placeholder="Bakiye (₺)" value="100" />
-            <input id="mobTrFare" class="inp" type="number" inputmode="decimal" placeholder="1 Biniş (₺)" value="16" />
+      <!-- HUB PANE 1: DEFTERİM + HIZLI NOTLAR -->
+      <div id="hubPane-notes">
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="kicker" style="margin:0;">📓 DEFTERİM (PC + MOBİL SENKRON)</div>
+            <button class="btn primary sm" onclick="addMobNotebookPage()">+ Başlık</button>
           </div>
-          <button class="btn primary sm" style="width:100%;" onclick="addMobTransitCard()">💾 Kartı Kaydet</button>
+          <div id="mobNbStrip" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <input id="mobNbTitle" class="inp" type="text" placeholder="Sayfa başlığı..." style="flex:1;font-weight:800;" oninput="scheduleMobNbSave()" />
+            <button class="btn danger sm" onclick="delMobNotebookPage()" title="Sayfayı Sil">🗑</button>
+          </div>
+          <textarea id="mobNbContent" class="inp" rows="6" placeholder="İstediğin notları düz defter gibi yaz... İnternetsiz çalışır, PC'ye bağlanınca otomatik eşitlenir." style="resize:vertical;line-height:1.55;font-family:inherit;" oninput="scheduleMobNbSave()"></textarea>
+          <div id="mobNbSyncStatus" style="font-size:10px;color:var(--muted);margin-top:5px;">Cihazda kayıtlı · PC bağlanınca senkron olur</div>
         </div>
-        <div id="mobTrList"></div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="kicker" style="margin:0;">📝 HIZLI NOTLAR &amp; YAPILACAKLAR</div>
+            <span id="phNoteCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 kayıt</span>
+          </div>
+          <textarea id="phNoteInp" class="inp" rows="2" placeholder="Hızlı not, ders hatırlatması veya yapılacak yaz..." style="resize:none;margin-bottom:8px;font-family:inherit;"></textarea>
+          <div class="row" style="gap:6px;margin-bottom:9px;">
+            <select id="phNoteTag" class="m-sel" style="flex:1;">
+              <option value="💡 Genel">💡 Genel</option>
+              <option value="🔥 Acil">🔥 Acil</option>
+              <option value="📚 Ders">📚 Ders</option>
+              <option value="🛒 Alışveriş">🛒 Alışveriş</option>
+              <option value="🎮 Oyun">🎮 Oyun</option>
+            </select>
+            <button class="btn primary sm" style="padding:9px 14px;" onclick="addPhoneNote()">+ Ekle</button>
+          </div>
+          <div class="grid3" style="margin-bottom:8px;">
+            <button id="phNFlt-all" class="btn sm active" onclick="setPhNoteFilter('all')">Tümü</button>
+            <button id="phNFlt-open" class="btn sm" onclick="setPhNoteFilter('open')">Bekleyen</button>
+            <button id="phNFlt-done" class="btn sm" onclick="setPhNoteFilter('done')">Tamamlanan</button>
+          </div>
+          <div id="phNoteList"></div>
+        </div>
+      </div>
+
+      <!-- HUB PANE 2: GÜNLÜK PLANLAYICI (24-SAAT + GERÇEK ANDROID BİLDİRİMİ! #2, #7) -->
+      <div id="hubPane-plan" class="hidden">
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="kicker" style="margin:0;">📅 PLANLAYICI &amp; TELEFON BİLDİRİMİ</div>
+            <span id="mobPlanCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 plan</span>
+          </div>
+          <input id="mobPlanTitle" class="inp" type="text" placeholder="Plan yaz (Spor, Ders, İlaç, Sınav...)" style="margin-bottom:7px;" />
+          <div class="row" style="gap:6px;margin-bottom:7px;">
+            <input id="mobPlanDate" class="inp" type="date" style="flex:1;" title="Tarih (boş = her gün)" />
+            <select id="mobPlanHr" class="m-sel" style="width:64px;text-align:center;" title="Saat (00-23)"></select>
+            <strong style="color:var(--green);">:</strong>
+            <select id="mobPlanMin" class="m-sel" style="width:64px;text-align:center;" title="Dakika (00-59)"></select>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="btn sm" style="padding:4px 8px;font-size:10.5px;" onclick="setMobPlanTime(9,0)">09:00</button>
+            <button class="btn sm" style="padding:4px 8px;font-size:10.5px;" onclick="setMobPlanTime(14,0)">14:00</button>
+            <button class="btn sm" style="padding:4px 8px;font-size:10.5px;" onclick="setMobPlanTime(19,0)">19:00</button>
+            <button class="btn sm" style="padding:4px 8px;font-size:10.5px;" onclick="setMobPlanTime(21,0)">21:00</button>
+            <button class="btn sm" style="padding:4px 8px;font-size:10.5px;" onclick="setMobPlanTime(23,0)">23:00</button>
+          </div>
+          <div class="row" style="gap:6px;margin-bottom:9px;">
+            <select id="mobPlanTarget" class="m-sel" style="flex:1;">
+              <option value="both">🖥️+📱 PC &amp; Mobil Bildir</option>
+              <option value="mobile">📱 Sadece Mobil Bildir</option>
+              <option value="pc">🖥️ Sadece PC Bildir</option>
+              <option value="none">🔕 Bildirimsiz</option>
+            </select>
+            <button class="btn primary sm" style="padding:9px 13px;" onclick="addMobPlan()">+ Ekle</button>
+          </div>
+          <button class="btn sm" style="width:100%;margin-bottom:10px;" onclick="openPhoneSystemNotifSettings()">🔔 Telefonun Bildirim Ayarlarını Aç</button>
+          <div id="mobPlanList"></div>
+        </div>
+      </div>
+
+      <!-- HUB PANE 3: EKSİKLER LİSTESİ (100% OFFLINE + PC SENKRON!) -->
+      <div id="hubPane-missing" class="hidden">
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="kicker" style="margin:0;">🛒 EKSİKLER LİSTESİ</div>
+            <span id="mobMiCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 eksik</span>
+          </div>
+          <div class="row" style="gap:6px;margin-bottom:10px;">
+            <input id="mobMiText" class="inp" type="text" placeholder="Eksik ekle (Süt, Kablo, Kalem...)" style="flex:1;" />
+            <input id="mobMiQty" class="inp" type="text" placeholder="Adet" style="width:66px;" />
+            <button class="btn primary sm" style="padding:9px 12px;" onclick="addMobMissing()">+ Ekle</button>
+          </div>
+          <div id="mobMiList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHONE SUB SPORTS: MACKOLİK / SOFASCORE CANLI SKOR & E-SPOR (#6) -->
+    <div id="phSub-sports" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div class="kicker" style="margin:0;">⚽ CANLI SKOR &amp; SPOR</div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn sm" style="padding:5px 8px;" onclick="$('mobSpCustForm').classList.toggle('hidden')">+ Ekle</button>
+            <button class="btn primary sm" style="padding:5px 9px;" onclick="loadMobSports(true)">↻</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">
+          <button class="mob-nb-chip active mob-sp-cat" data-cat="all" onclick="setMobSpCat('all',this)">🔥 Tümü</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="live" onclick="setMobSpCat('live',this)">🔴 Canlı</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="favorites" onclick="setMobSpCat('favorites',this)">⭐ Fav</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="football" onclick="setMobSpCat('football',this)">⚽ Futbol</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="basketball" onclick="setMobSpCat('basketball',this)">🏀 NBA</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="esports" onclick="setMobSpCat('esports',this)">🎮 E-Spor</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="tennis" onclick="setMobSpCat('tennis',this)">🎾 Tenis</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="motorsport" onclick="setMobSpCat('motorsport',this)">🏎️ F1</button>
+          <button class="mob-nb-chip mob-sp-cat" data-cat="mma" onclick="setMobSpCat('mma',this)">🥊 MMA</button>
+        </div>
+
+        <div class="row" style="gap:5px;margin-bottom:8px;">
+          <input id="mobSpFavInp" class="inp" type="text" placeholder="Favori takım ekle (GS, FB, T1...)" style="flex:1;padding:7px 9px;font-size:12px;" />
+          <button class="btn sm" onclick="addMobSpFavTeam()">⭐</button>
+        </div>
+
+        <div id="mobSpCustForm" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:9px;">
+          <select id="mobSpCustCat" class="m-sel" style="margin-bottom:6px;">
+            <option value="esports">🎮 E-Spor (Valorant, CS2, LoL...)</option>
+            <option value="football">⚽ Futbol</option>
+            <option value="basketball">🏀 Basketbol</option>
+            <option value="tennis">🎾 Tenis</option>
+            <option value="other">🏅 Diğer Spor (Voleybol, Boks vb.)</option>
+          </select>
+          <input id="mobSpCustLg" class="inp" type="text" placeholder="Lig / Turnuva (örn: VCT, ESL CS2)" style="margin-bottom:6px;" />
+          <div class="grid2" style="margin-bottom:6px;">
+            <input id="mobSpCustH" class="inp" type="text" placeholder="1. Takım" />
+            <input id="mobSpCustA" class="inp" type="text" placeholder="2. Takım" />
+          </div>
+          <div class="row" style="gap:6px;">
+            <input id="mobSpCustSt" class="inp" type="text" placeholder="Saat / Canlı" style="flex:1;" />
+            <button class="btn primary sm" onclick="addMobSpCustom()">💾 Ekle</button>
+          </div>
+        </div>
+
+        <div id="mobSpDetailBox" class="hidden" style="padding:10px;border-radius:12px;background:rgba(0,230,100,0.08);border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;font-size:11.5px;line-height:1.5;"></div>
+        <div id="mobSpList" style="font-size:12px;color:var(--muted);">Canlı maçlar yükleniyor...</div>
       </div>
     </div>
 
@@ -978,31 +1067,6 @@
       </div>
     </div>
 
-    <!-- PHONE SUB 0C: GÜNLÜK PLANLAYICI & HEDEFLİ BİLDİRİM (#20) -->
-    <div id="phSub-plan" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">📅 GÜNLÜK PLANLAYICI</div>
-          <span id="mobPlanCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 plan</span>
-        </div>
-        <input id="mobPlanTitle" class="inp" type="text" placeholder="Plan yaz (Spor, Ders, Sınav...)" style="margin-bottom:7px;" />
-        <div class="row" style="gap:6px;margin-bottom:7px;">
-          <input id="mobPlanDate" class="inp" type="date" style="flex:1;" title="Tarih (boş = her gün)" />
-          <input id="mobPlanTime" class="inp" type="time" value="18:00" style="width:94px;" />
-        </div>
-        <div class="row" style="gap:6px;margin-bottom:10px;">
-          <select id="mobPlanTarget" class="m-sel" style="flex:1;">
-            <option value="both">🖥️+📱 PC &amp; Mobil Bildir</option>
-            <option value="mobile">📱 Sadece Mobil Bildir</option>
-            <option value="pc">🖥️ Sadece PC Bildir</option>
-            <option value="none">🔕 Bildirimsiz</option>
-          </select>
-          <button class="btn primary sm" style="padding:9px 13px;" onclick="addMobPlan()">+ Ekle</button>
-        </div>
-        <div id="mobPlanList"></div>
-      </div>
-    </div>
-
     <!-- PHONE SUB 0D: LINK ILE VIDEO / SES / RESIM INDIRICI (#4, #7) -->
     <div id="phSub-dl" class="hidden">
       <div class="card">
@@ -1016,33 +1080,6 @@
           <button class="btn sm" onclick="startMobMediaDl('image')">🖼️ Resim İndir</button>
         </div>
         <div id="mobDlList" style="font-size:11.5px;color:var(--muted);">İndirilen dosyalar burada listelenir.</div>
-      </div>
-    </div>
-
-    <!-- PHONE SUB 1: NOTES & TO-DO CHECKLIST -->
-    <div id="phSub-notes" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">📝 HIZLI NOTLAR &amp; YAPILACAKLAR</div>
-          <span id="phNoteCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 kayıt</span>
-        </div>
-        <textarea id="phNoteInp" class="inp" rows="2" placeholder="Not, ders hatırlatması veya yapılacak yaz..." style="resize:none;margin-bottom:8px;font-family:inherit;"></textarea>
-        <div class="row" style="gap:6px;margin-bottom:10px;">
-          <select id="phNoteTag" class="m-sel" style="flex:1;">
-            <option value="💡 Genel">💡 Genel</option>
-            <option value="🔥 Acil">🔥 Acil</option>
-            <option value="📚 Ders">📚 Ders</option>
-            <option value="🛒 Alışveriş">🛒 Alışveriş</option>
-            <option value="🎮 Oyun">🎮 Oyun</option>
-          </select>
-          <button class="btn primary sm" style="padding:9px 14px;" onclick="addPhoneNote()">+ Ekle</button>
-        </div>
-        <div class="grid3" style="margin-bottom:9px;">
-          <button id="phNFlt-all" class="btn sm active" onclick="setPhNoteFilter('all')">Tümü</button>
-          <button id="phNFlt-open" class="btn sm" onclick="setPhNoteFilter('open')">Bekleyen</button>
-          <button id="phNFlt-done" class="btn sm" onclick="setPhNoteFilter('done')">Tamamlanan</button>
-        </div>
-        <div id="phNoteList"></div>
       </div>
     </div>
 
@@ -1762,6 +1799,18 @@
     </div>
 
     <div class="card">
+      <div class="kicker">🌐 KAYITLI PC'LERİM &amp; İNTERNETTEN UZAKTAN BAĞLANTI</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.45;margin-bottom:9px;">
+        Bağlandığın bilgisayarlar otomatik kaydedilir. Farklı Wi-Fi veya mobil verideyken bile kayıtlı PC'ni internet üzerinden bulup bağlanabilirsin!
+      </div>
+      <div id="mobSavedPcsList" style="margin-bottom:9px;"></div>
+      <div class="row" style="gap:6px;">
+        <input id="mobRemCodeInp" class="inp" type="text" placeholder="PC Eşleştirme Kodunu yapıştır..." style="flex:1;font-size:11.5px;" />
+        <button class="btn primary sm" onclick="importSavedPcCode()">+ Kaydet</button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="kicker">🎨 MOBİL TEMA RENGİ &amp; ARKA PLAN RESMİ</div>
       <div class="row" style="margin-bottom:10px;">
         <span style="font-size:12px;font-weight:800;">Vurgu Rengi (Palet)</span>
@@ -1780,16 +1829,21 @@
     </div>
 
     <div class="card">
-      <div class="row" style="margin-bottom:8px;">
-        <div class="kicker" style="margin:0;">🧩 MOBİL SEKME SIRASI &amp; DÜZENİ</div>
-        <button class="btn sm" onclick="resetMobTabOrder()">↺ Sıfırla</button>
+      <div class="kicker">💻 PC KURULUMU &amp; UYGULAMA GÜNCELLEME</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.45;margin-bottom:10px;">
+        Bilgisayarında henüz Meleven driver yüklü değilse aşağıdaki indirme sitesini PC'ye gönderip kurabilir veya mobil uygulamanın yeni sürümünü tek dokunuşla kontrol edebilirsin.
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Alt menüdeki sekmelerin sırasını istediğin gibi ayarla:</div>
-      <div id="mobTabOrderEditor"></div>
+      <div class="grid2" style="margin-bottom:8px;">
+        <a class="btn primary sm" href="https://tmelih356-star.github.io/Meleven-driver-M11/" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">🌐 İndirme Sitesini Aç</a>
+        <button class="btn sm" onclick="sharePcDownloadLink()">📤 PC'ye Link Gönder</button>
+      </div>
+      <div class="grid2">
+        <a class="btn sm" href="https://github.com/tmelih356-star/Meleven-driver-M11/archive/refs/heads/main.zip" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">💻 Windows PC İndir</a>
+        <button id="btnCheckApkUpd" class="btn sm" onclick="checkGithubApkUpdate()">🔄 Güncelleme Kontrol</button>
+      </div>
+      <div id="mobUpdResult" style="font-size:11px;color:var(--muted);margin-top:8px;"></div>
     </div>
   </section>
-
-  <!-- FULL-SCREEN PHONE FLASHLIGHT / READING LIGHT OVERLAY -->
   <div id="phoneLightOverlay" class="ph-light-overlay hidden">
     <div class="ph-light-dock">
       <button class="btn sm" onclick="setPhLightColor('#ffffff')">🔦 Beyaz</button>
@@ -1955,10 +2009,14 @@
       document.querySelectorAll(".mob-pane").forEach(p => p.classList.toggle("hidden", p.id !== `pane-${tab}`));
       document.querySelectorAll(".mob-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       $("mobSubTitle").textContent = TAB_DEFS[tab]?.sub || "Mobil Kontrol Merkezi";
+      if (tab === "system") { loadMobCustomTimers(); loadMobWeather(); poll(true); }
+      if (tab === "devices") { loadMobDevices(false); poll(true); }
+      if (tab === "monster") { poll(true); }
       if (tab === "games") { loadLolChampions(); pollLolChampSelect(false); }
       if (tab === "apps") { renderMobAppsInstant($("mobAppSearch").value); loadMobileApps(); loadMobUsage(); }
       if (tab === "series") { loadMobSeries(); loadMobYt(); }
       if (tab === "mail") loadMobMail();
+      if (tab === "connect") renderSavedPcs();
       updateLolBanner(!!(lolCsState && lolCsState.inChampSelect));
     }
 
@@ -2397,7 +2455,6 @@
     const MOB_SERVICES = [
       { ico: "📓", title: "Defterim (Başlıklı Düz Defter)", sub: "İstediğin başlığı aç, not al (PC + Mobil senkron)", cat: "Cep", standalone: true, kw: "defter baslik sayfa not yazma cep", go: () => { switchMobTab("phone"); switchPhoneSub("notebook"); return "phSub-notebook"; } },
       { ico: "🛒", title: "Eksikler Listesi (İnternetsiz)", sub: "Offline çalışır, PC bağlanınca anında eşitlenir", cat: "Cep", standalone: true, kw: "eksikler eksik alisveris market liste offline cep", go: () => { switchMobTab("phone"); switchPhoneSub("missing"); return "phSub-missing"; } },
-      { ico: "🚌", title: "Tokart & Ulaşım Kartları", sub: "Tokart, İstanbulkart, AnkaraKart bakiye ve biniş takibi", cat: "Cep", standalone: true, kw: "tokart istanbulkart ankarakart izmirim kentkart ulasim otobus kart bakiye", go: () => { switchMobTab("phone"); switchPhoneSub("transit"); return "phSub-transit"; } },
       { ico: "⌚", title: "Akıllı Saat, Samsung Watch 6 & Wearable", sub: "Galaxy Wearable aç, Bluetooth bağla, manuel saat modeli ekle", cat: "Cep", standalone: true, kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { switchMobTab("phone"); switchPhoneSub("watch"); return "phSub-watch"; } },
       { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutinler (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Cep", standalone: true, kw: "planlayici gunluk plan saat hatirlatici bildirim rutin cep", go: () => { switchMobTab("phone"); switchPhoneSub("plan"); return "phSub-plan"; } },
       { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X video/ses/resim indir", cat: "Cep", standalone: true, kw: "video indir resim indir mp4 mp3 savefrom link medya", go: () => { switchMobTab("phone"); switchPhoneSub("dl"); return "phSub-dl"; } },
@@ -3880,19 +3937,31 @@
       } catch {}
     }
 
-    async function poll() {
-      if (!mobManualWantConnect) {
+    let pollTickCounter = 0;
+    async function poll(forceFull = false) {
+      if (document.hidden && !forceFull) return;
+      if (!mobManualWantConnect || isOfflineAssetMode) {
         setPcConnectedState(false);
         return;
       }
+      pollTickCounter++;
+      const needTelemetry = forceFull || activeTab === "system" || activeTab === "monster" || activeTab === "devices";
+      // When sitting in standalone Cep/Connect/Mail/Series tabs, send lightweight heartbeat only every 2nd tick (10s) to save PC CPU!
+      if (!needTelemetry && (pollTickCounter % 2 !== 0)) return;
       try {
-        const [hb, tray, mon, sp, ms] = await Promise.all([
-          post("/api/phone/heartbeat", { token: pairToken }),
-          get("/api/system/tray?full=0"),
-          get("/api/monster/status?full=0"),
-          get("/api/spotify/state"),
-          get("/api/mouse/macros/status"),
-        ]);
+        const hb = await post("/api/phone/heartbeat", { token: pairToken });
+        if (hb.remoteBundle && hb.remoteBundle.deviceId) {
+          savePcBundleToLocal(hb.remoteBundle);
+        }
+        let tray = null, mon = null, sp = null, ms = null;
+        if (needTelemetry) {
+          [tray, mon, sp, ms] = await Promise.all([
+            get("/api/system/tray?full=0"),
+            (activeTab === "system" || activeTab === "monster") ? get("/api/monster/status?full=0") : Promise.resolve(null),
+            activeTab === "system" ? get("/api/spotify/state") : Promise.resolve(null),
+            activeTab === "devices" ? get("/api/mouse/macros/status") : Promise.resolve(null),
+          ]);
+        }
         if (typeof hb.autoConnect === "boolean") {
           mobAutoConnect = hb.autoConnect;
           localStorage.setItem("m11_mob_autoconn", mobAutoConnect ? "1" : "0");
@@ -3925,48 +3994,52 @@
           }
         });
 
-        const cpuPct = Math.max(0, Math.min(100, Number(tray.cpu ?? 0)));
-        const gpuTemp = mon.gpu?.available ? Number(mon.gpu.tempC ?? 0) : 0;
-        const batPct = Math.max(0, Math.min(100, Number(tray.battery?.percent ?? 0)));
-        $("mCpu").textContent = `${cpuPct}%`;
-        $("mGpu").textContent = mon.gpu?.available ? `${gpuTemp}°C` : "--";
-        $("mBat").textContent = `${tray.battery?.percent ?? "--"}%`;
-        if ($("barCpu")) $("barCpu").style.width = `${cpuPct}%`;
-        if ($("barGpu")) {
-          $("barGpu").style.width = `${Math.min(100, Math.round(gpuTemp))}%`;
-          $("barGpu").style.background = gpuTemp >= 84 ? "#ff4d6d" : (gpuTemp >= 72 ? "#f59e0b" : "var(--green)");
-        }
-        if ($("barBat")) {
-          $("barBat").style.width = `${batPct}%`;
-          $("barBat").style.background = batPct <= 20 ? "#ff4d6d" : "var(--green)";
-        }
-        const ltActive = !!tray.lockTimer?.active;
-        const ltAct = tray.lockTimer?.action === "shutdown" ? "shutdown" : "lock";
-        lastActiveTimerAction = ltAct;
-        const ltTxt = ltActive ? tray.lockTimer.formatted : "00:00";
-        $("mTimer").textContent = ltTxt;
-        $("mLockBig").textContent = ltTxt;
-        if ($("mTimerLbl")) $("mTimerLbl").textContent = ltActive ? (ltAct === "shutdown" ? "⏻ KAPAT" : "🔒 KİLİT") : "SÜRE";
-        if ($("barTimer")) {
-          $("barTimer").style.opacity = ltActive ? "1" : "0.25";
-          $("barTimer").style.background = (ltActive && ltAct === "shutdown") ? "#ff4d6d" : "var(--green)";
-        }
-        if ($("mBtnCancelLockTimer")) {
-          $("mBtnCancelLockTimer").classList.toggle("hidden", !ltActive);
-          $("mBtnCancelLockTimer").textContent = ltAct === "shutdown" ? "⛔ PC Kapatmayı İptal Et" : "⛔ Ekran Kilidini İptal Et";
-        }
+        if (tray) {
+          const cpuPct = Math.max(0, Math.min(100, Number(tray.cpu ?? 0)));
+          const gpuTemp = mon?.gpu?.available ? Number(mon.gpu.tempC ?? 0) : 0;
+          const batPct = Math.max(0, Math.min(100, Number(tray.battery?.percent ?? 0)));
+          $("mCpu").textContent = `${cpuPct}%`;
+          if (mon) $("mGpu").textContent = mon.gpu?.available ? `${gpuTemp}°C` : "--";
+          $("mBat").textContent = `${tray.battery?.percent ?? "--"}%`;
+          if ($("barCpu")) $("barCpu").style.width = `${cpuPct}%`;
+          if (mon && $("barGpu")) {
+            $("barGpu").style.width = `${Math.min(100, Math.round(gpuTemp))}%`;
+            $("barGpu").style.background = gpuTemp >= 84 ? "#ff4d6d" : (gpuTemp >= 72 ? "#f59e0b" : "var(--green)");
+          }
+          if ($("barBat")) {
+            $("barBat").style.width = `${batPct}%`;
+            $("barBat").style.background = batPct <= 20 ? "#ff4d6d" : "var(--green)";
+          }
+          const ltActive = !!tray.lockTimer?.active;
+          const ltAct = tray.lockTimer?.action === "shutdown" ? "shutdown" : "lock";
+          lastActiveTimerAction = ltAct;
+          const ltTxt = ltActive ? tray.lockTimer.formatted : "00:00";
+          $("mTimer").textContent = ltTxt;
+          $("mLockBig").textContent = ltTxt;
+          if ($("mTimerLbl")) $("mTimerLbl").textContent = ltActive ? (ltAct === "shutdown" ? "⏻ KAPAT" : "🔒 KİLİT") : "SÜRE";
+          if ($("barTimer")) {
+            $("barTimer").style.opacity = ltActive ? "1" : "0.25";
+            $("barTimer").style.background = (ltActive && ltAct === "shutdown") ? "#ff4d6d" : "var(--green)";
+          }
+          if ($("mBtnCancelLockTimer")) {
+            $("mBtnCancelLockTimer").classList.toggle("hidden", !ltActive);
+            $("mBtnCancelLockTimer").textContent = ltAct === "shutdown" ? "⛔ PC Kapatmayı İptal Et" : "⛔ Ekran Kilidini İptal Et";
+          }
 
-        if (tray.masterAudio && !tray.masterAudio.error) {
-          lastMasterMuted = !!tray.masterAudio.muted;
-          if (document.activeElement !== $("slVol")) { $("slVol").value = tray.masterAudio.volume; $("volLbl").textContent = tray.masterAudio.volume + "%"; }
+          if (tray.masterAudio && !tray.masterAudio.error) {
+            lastMasterMuted = !!tray.masterAudio.muted;
+            if (document.activeElement !== $("slVol")) { $("slVol").value = tray.masterAudio.volume; $("volLbl").textContent = tray.masterAudio.volume + "%"; }
+          }
+          if (tray.brightness !== null && tray.brightness !== undefined && document.activeElement !== $("slBr")) {
+            $("slBr").value = tray.brightness; $("brLbl").textContent = tray.brightness + "%";
+          }
         }
-        if (tray.brightness !== null && tray.brightness !== undefined && document.activeElement !== $("slBr")) {
-          $("slBr").value = tray.brightness; $("brLbl").textContent = tray.brightness + "%";
-        }
-        document.querySelectorAll(".fan-b").forEach(b => b.classList.toggle("active", b.dataset.f === mon.fan?.mode));
-        if ($("mobFanTelemetry")) {
-          const rpm = mon.fan?.cpuFanRpm ? ` · CPU Fan ${mon.fan.cpuFanRpm} RPM` : "";
-          $("mobFanTelemetry").textContent = `RTX 4050: ${mon.gpu?.tempC ?? "--"}°C · Yük %${mon.gpu?.utilPct ?? 0}${rpm}`;
+        if (mon) {
+          document.querySelectorAll(".fan-b").forEach(b => b.classList.toggle("active", b.dataset.f === mon.fan?.mode));
+          if ($("mobFanTelemetry")) {
+            const rpm = mon.fan?.cpuFanRpm ? ` · CPU Fan ${mon.fan.cpuFanRpm} RPM` : "";
+            $("mobFanTelemetry").textContent = `RTX 4050: ${mon.gpu?.tempC ?? "--"}°C · Yük %${mon.gpu?.utilPct ?? 0}${rpm}`;
+          }
         }
         if (ms?.rapidFire) {
           lastRfOn = !!ms.rapidFire.enabled;
@@ -3992,11 +4065,15 @@
         }
         if (Array.isArray(hb.plannerAlerts) && hb.plannerAlerts.length) {
           hb.plannerAlerts.forEach(al => {
-            phBeep();
-            say(`📅 PLAN VAKTİ (${al.time}): ${al.title}`);
+            if (window.M11Android && window.M11Android.showOsNotification) {
+              window.M11Android.showOsNotification(`📅 Plan Vakti (${al.time})`, al.title, Math.floor(Math.random() * 50000) + 100);
+            } else {
+              phBeep();
+              say(`📅 PLAN VAKTİ (${al.time}): ${al.title}`);
+            }
           });
         }
-        renderSp(sp);
+        if (sp) renderSp(sp);
       } catch {
         setPcConnectedState(false);
       }
@@ -4070,7 +4147,8 @@
     }
 
     // --- STANDALONE PHONE TOOLS ENGINE (100% LOCAL & OFFLINE READY!) ---
-    let phSub = "notebook";
+    let phSub = "hub";
+    let hubPane = "notes";
     let phNoteFilter = "all";
     const phTodayKey = () => new Date().toISOString().slice(0, 10);
     const phMonthKey = () => new Date().toISOString().slice(0, 7);
@@ -4084,23 +4162,213 @@
       else rail.classList.toggle("expanded", !!force);
     }
 
+    function switchHubPane(pane) {
+      hubPane = pane;
+      ["notes", "plan", "missing"].forEach(k => {
+        $(`hubPane-${k}`)?.classList.toggle("hidden", k !== pane);
+        const btn = $(`hubBtn-${k}`);
+        if (btn) btn.classList.toggle("primary", k === pane);
+      });
+      if (pane === "notes") { renderMobNotebooks(); renderPhNotes(); }
+      if (pane === "plan") loadMobPlanner();
+      if (pane === "missing") renderMobMissing();
+    }
+
     function switchPhoneSub(sub) {
+      // Backwards-compatibility aliases for unified hub!
+      if (sub === "notebook" || sub === "notes") { sub = "hub"; switchHubPane("notes"); }
+      else if (sub === "plan") { sub = "hub"; switchHubPane("plan"); }
+      else if (sub === "missing") { sub = "hub"; switchHubPane("missing"); }
       phSub = sub;
       $("cepRail")?.classList.remove("expanded");
-      ["notebook", "missing", "transit", "watch", "plan", "dl", "notes", "pomo", "habits", "wallet", "tools"].forEach(k => {
+      ["hub", "sports", "watch", "dl", "pomo", "habits", "wallet", "tools"].forEach(k => {
         $(`phSub-${k}`)?.classList.toggle("hidden", k !== sub);
         $(`phBtn-${k}`)?.classList.toggle("active", k === sub);
       });
-      if (sub === "notebook") renderMobNotebooks();
-      if (sub === "missing") renderMobMissing();
-      if (sub === "transit") loadMobTransit();
+      if (sub === "hub") switchHubPane(hubPane);
+      if (sub === "sports") loadMobSports(false);
       if (sub === "watch") loadMobWatch();
-      if (sub === "plan") loadMobPlanner();
       if (sub === "dl") loadMobMediaStatus();
-      if (sub === "notes") renderPhNotes();
       if (sub === "habits") { renderPhWater(); renderPhHabits(); }
       if (sub === "wallet") renderPhExpenses();
       if (sub === "tools" && ($("phPwdOut")?.textContent || "—") === "—") genPhPassword();
+    }
+
+    // ===== MOBILE LIVE SPORTS CENTER (MACKOLİK / SOFASCORE — WORKS EVEN WITHOUT PC! #6) =====
+    let mobSpCat = "all";
+    let mobSpMatches = [];
+    let mobSpFavTeams = phLoad("m11_mob_sp_fav_teams", []);
+    let mobSpFavMatches = phLoad("m11_mob_sp_fav_matches", []);
+    let mobSpCustom = phLoad("m11_mob_sp_custom", []);
+
+    function setMobSpCat(cat, btn) {
+      mobSpCat = cat;
+      document.querySelectorAll(".mob-sp-cat").forEach(b => b.classList.toggle("active", b === btn));
+      loadMobSports(false);
+    }
+
+    async function fetchStandaloneEspnSports(cat) {
+      const specs = [
+        { k: "tur.1", s: "soccer", c: "football", n: "Süper Lig", i: "🇹🇷" },
+        { k: "uefa.champions", s: "soccer", c: "football", n: "Şampiyonlar Ligi", i: "🏆" },
+        { k: "eng.1", s: "soccer", c: "football", n: "Premier Lig", i: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
+        { k: "nba", s: "basketball", c: "basketball", n: "NBA", i: "🏀" },
+        { k: "atp", s: "tennis", c: "tennis", n: "ATP Tenis", i: "🎾" },
+        { k: "f1", s: "racing", c: "motorsport", n: "Formula 1", i: "🏎️" },
+        { k: "ufc", s: "mma", c: "mma", n: "UFC / MMA", i: "🥊" },
+      ].filter(x => cat === "all" || cat === "live" || cat === "favorites" || x.c === cat);
+      const out = [];
+      await Promise.all(specs.map(async (sp) => {
+        try {
+          const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sp.s}/${sp.k}/scoreboard`);
+          if (!r.ok) return;
+          const d = await r.json();
+          (d.events || []).slice(0, 12).forEach(ev => {
+            const comp = (ev.competitions || [])[0]; if (!comp) return;
+            const st = comp.status?.type || {};
+            const state = String(st.state || "pre").toLowerCase();
+            const cs = comp.competitors || [];
+            const h = cs.find(x => x.homeAway === "home") || cs[0] || {};
+            const a = cs.find(x => x.homeAway === "away") || cs[1] || {};
+            out.push({
+              id: `espn_${sp.k}_${ev.id}`, eventId: ev.id, sport: sp.s, leagueKey: sp.k, leagueName: sp.n, leagueIcon: sp.i, cat: sp.c,
+              homeName: h.team?.shortDisplayName || h.athlete?.displayName || ev.shortName || "Ev",
+              awayName: a.team?.shortDisplayName || a.athlete?.displayName || "",
+              homeLogo: h.team?.logo || "", awayLogo: a.team?.logo || "",
+              homeScore: state === "pre" ? "-" : String(h.score ?? "-"),
+              awayScore: state === "pre" ? "-" : String(a.score ?? "-"),
+              isLive: state === "in", state,
+              statusLabel: state === "pre" ? new Date(ev.date).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : (st.shortDetail || "MS"),
+              venue: comp.venue?.fullName || "", canFetchDetail: true,
+            });
+          });
+        } catch {}
+      }));
+      if (cat === "all" || cat === "live" || cat === "favorites" || cat === "esports") {
+        try {
+          const r = await fetch("https://esports-api.lolesports.com/persisted/gw/getSchedule?hl=tr-TR", { headers: { "x-api-key": "0TvQnueqKa5mxJntVWt0w4LpLfEkrV1Ta8rQBb9Z" } });
+          if (r.ok) {
+            const d = await r.json();
+            const evs = d?.data?.schedule?.events || [];
+            evs.filter(e => e.state === "inProgress" || e.state === "unstarted").slice(0, 12).forEach(e => {
+              const ts = e.match?.teams || []; if (ts.length < 2) return;
+              const live = e.state === "inProgress";
+              out.push({
+                id: `lol_${e.match?.id || e.startTime}`, leagueName: `LoL · ${e.league?.name || "Esports"}`, leagueIcon: "⚔️", cat: "esports",
+                homeName: ts[0].name || ts[0].code, awayName: ts[1].name || ts[1].code,
+                homeLogo: ts[0].image || "", awayLogo: ts[1].image || "",
+                homeScore: live ? String(ts[0].result?.gameWins ?? 0) : "-", awayScore: live ? String(ts[1].result?.gameWins ?? 0) : "-",
+                isLive: live, state: live ? "in" : "pre", statusLabel: live ? "● CANLI" : new Date(e.startTime).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+              });
+            });
+          }
+        } catch {}
+      }
+      return out;
+    }
+
+    async function loadMobSports(force = false) {
+      const box = $("mobSpList");
+      if (box && !mobSpMatches.length) box.textContent = "Canlı skorlar çekiliyor...";
+      let list = [];
+      if (pcConnected) {
+        try {
+          const d = await get(`/api/sports?cat=${encodeURIComponent(mobSpCat)}&force=${force ? "1" : "0"}`);
+          if (d && Array.isArray(d.matches)) { list = d.matches; mobSpFavTeams = d.favoriteTeams || mobSpFavTeams; }
+        } catch {}
+      }
+      if (!list.length) {
+        const direct = await fetchStandaloneEspnSports(mobSpCat);
+        list = [...mobSpCustom.filter(c => mobSpCat === "all" || mobSpCat === "live" || mobSpCat === "favorites" || c.cat === mobSpCat), ...direct];
+        list.forEach(m => {
+          const nm = `${m.homeName} ${m.awayName} ${m.leagueName}`.toLowerCase();
+          m.isFavorite = mobSpFavMatches.includes(m.id) || mobSpFavTeams.some(t => nm.includes(t.toLowerCase()));
+        });
+        if (mobSpCat === "live") list = list.filter(m => m.isLive);
+        if (mobSpCat === "favorites") list = list.filter(m => m.isFavorite);
+        list.sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0) || (b.isLive ? 1 : 0) - (a.isLive ? 1 : 0));
+      }
+      mobSpMatches = list;
+      renderMobSports();
+    }
+
+    function renderMobSports() {
+      const box = $("mobSpList"); if (!box) return;
+      if (!mobSpMatches.length) {
+        box.innerHTML = `<div style="text-align:center;padding:12px;">Bu kategoride şu an maç yok — <strong>+ Ekle</strong> ile istediğin sporu ekleyebilirsin!</div>`;
+        return;
+      }
+      box.innerHTML = mobSpMatches.slice(0, 35).map(m => `
+        <div onclick="openMobSpDetail('${esc(m.id)}')" style="padding:9px 10px;border-radius:12px;margin-bottom:7px;background:#07100c;border:1px solid ${m.isLive ? "rgba(255,77,109,0.6)" : (m.isFavorite ? "rgba(250,204,21,0.55)" : "#1b3024")};">
+          <div class="row" style="margin-bottom:5px;">
+            <span style="font-size:10px;color:var(--muted);font-weight:800;">${m.leagueIcon || "🏅"} ${esc(m.leagueName)}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:10px;font-weight:900;color:${m.isLive ? "#ff6b7a" : "var(--green)"};">${esc(m.statusLabel)}</span>
+              <button class="btn sm" style="padding:2px 6px;font-size:11px;" onclick="event.stopPropagation();toggleMobSpFav('${esc(m.id)}')">${m.isFavorite ? "⭐" : "☆"}</button>
+            </div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <span style="flex:1;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.homeName)}</span>
+            <strong style="padding:2px 8px;border-radius:7px;background:#0d1a14;color:${m.isLive ? "#ff6b7a" : "#fff"};font-size:13px;">${esc(m.homeScore)} : ${esc(m.awayScore)}</strong>
+            <span style="flex:1;font-size:12px;font-weight:800;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.awayName)}</span>
+          </div>
+        </div>`).join("");
+    }
+
+    async function toggleMobSpFav(id) {
+      if (pcConnected) { try { await post("/api/sports/favorite-match", { id }); } catch {} }
+      if (mobSpFavMatches.includes(id)) mobSpFavMatches = mobSpFavMatches.filter(x => x !== id);
+      else mobSpFavMatches.push(id);
+      phSave("m11_mob_sp_fav_matches", mobSpFavMatches);
+      loadMobSports(false);
+    }
+    async function addMobSpFavTeam() {
+      const t = ($("mobSpFavInp")?.value || "").trim();
+      if (!t) return;
+      $("mobSpFavInp").value = "";
+      if (pcConnected) { try { await post("/api/sports/favorite-team", { action: "add", team: t }); } catch {} }
+      if (!mobSpFavTeams.includes(t)) { mobSpFavTeams.push(t); phSave("m11_mob_sp_fav_teams", mobSpFavTeams); }
+      say(`⭐ '${t}' favorilere eklendi!`);
+      loadMobSports(false);
+    }
+    async function addMobSpCustom() {
+      const h = ($("mobSpCustH")?.value || "").trim();
+      if (!h) { say("Takım adı yaz!"); return; }
+      const item = {
+        id: `cust_${Date.now()}`, cat: $("mobSpCustCat")?.value || "esports",
+        leagueName: ($("mobSpCustLg")?.value || "Özel Spor").trim(), leagueIcon: "🏅",
+        homeName: h, awayName: ($("mobSpCustA")?.value || "Turnuva").trim(),
+        homeScore: "-", awayScore: "-", statusLabel: ($("mobSpCustSt")?.value || "Yaklaşan").trim(),
+        isLive: ($("mobSpCustSt")?.value || "").toLowerCase().includes("canlı"), isCustom: true,
+      };
+      if (pcConnected) { try { await post("/api/sports/custom-match", { cat: item.cat, sportName: item.leagueName, homeName: item.homeName, awayName: item.awayName, statusLabel: item.statusLabel }); } catch {} }
+      mobSpCustom.unshift(item); phSave("m11_mob_sp_custom", mobSpCustom);
+      $("mobSpCustForm")?.classList.add("hidden");
+      $("mobSpCustH").value = ""; $("mobSpCustA").value = "";
+      say("🏅 Maç takibe eklendi!");
+      loadMobSports(false);
+    }
+    async function openMobSpDetail(id) {
+      const m = mobSpMatches.find(x => x.id === id);
+      const box = $("mobSpDetailBox"); if (!m || !box) return;
+      box.classList.remove("hidden");
+      let html = `<div class="row" style="margin-bottom:5px;"><strong>${esc(m.homeName)} ${esc(m.homeScore)}-${esc(m.awayScore)} ${esc(m.awayName)}</strong><button class="btn sm" style="padding:2px 7px;" onclick="$('mobSpDetailBox').classList.add('hidden')">✕</button></div>`;
+      html += `<div style="color:var(--muted);">${esc(m.leagueName)} · ${esc(m.statusLabel)}${m.venue ? ` · ${esc(m.venue)}` : ""}</div>`;
+      box.innerHTML = html;
+      if (m.canFetchDetail && m.eventId && m.sport && m.leagueKey) {
+        try {
+          const url = pcConnected
+            ? `/api/sports/detail?sport=${encodeURIComponent(m.sport)}&league=${encodeURIComponent(m.leagueKey)}&eventId=${encodeURIComponent(m.eventId)}`
+            : `https://site.api.espn.com/apis/site/v2/sports/${encodeURIComponent(m.sport)}/${encodeURIComponent(m.leagueKey)}/summary?event=${encodeURIComponent(m.eventId)}`;
+          const r = await fetch(url);
+          const det = await r.json();
+          const stats = det.stats || [];
+          if (stats.length) {
+            html += `<div style="margin-top:6px;">` + stats.slice(0, 6).map(s => `<div class="row" style="font-size:11px;"><strong>${esc(s.home)}</strong><span style="color:var(--muted);">${esc(s.label)}</span><strong>${esc(s.away)}</strong></div>`).join("") + `</div>`;
+            box.innerHTML = html;
+          }
+        } catch {}
+      }
     }
 
     // 0B3) AKILLI KOL SAATİ (SAMSUNG WATCH 6 + MANUEL MODEL + GALAXY WEARABLE + BLUETOOTH!)
@@ -4188,43 +4456,6 @@
           </div>
           <button class="btn sm danger" style="padding:4px 7px;" onclick="delMobWatch('${esc(w.id)}')">✕</button>
         </div>`).join("");
-    }
-
-    // MOBİL SEKME SIRASI DÜZENLEYİCİ (#14)
-    function renderMobTabOrderEditor() {
-      const box = $("mobTabOrderEditor"); if (!box) return;
-      const ord = lastServerTabOrder.slice();
-      box.innerHTML = ord.map((k, idx) => {
-        const def = TAB_DEFS[k]; if (!def) return "";
-        return `
-          <div class="ph-item-row" style="align-items:center;padding:6px 9px;margin-bottom:5px;">
-            <span style="flex:1;font-size:12px;font-weight:800;">${def.lbl}</span>
-            <button class="btn sm" style="padding:3px 8px;" ${idx === 0 ? "disabled" : ""} onclick="moveMobTabOrd(${idx},-1)">▲</button>
-            <button class="btn sm" style="padding:3px 8px;" ${idx === ord.length - 1 ? "disabled" : ""} onclick="moveMobTabOrd(${idx},1)">▼</button>
-          </div>`;
-      }).join("");
-    }
-    function moveMobTabOrd(idx, delta) {
-      const a = lastServerTabOrder.slice();
-      const nxt = idx + delta;
-      if (nxt < 0 || nxt >= a.length) return;
-      [a[idx], a[nxt]] = [a[nxt], a[idx]];
-      lastServerTabOrder = a;
-      localStorage.setItem("m11_mob_tab_order", JSON.stringify(a));
-      lastTabSig = "";
-      renderBottomTabs(a, lastServerTabEnabled);
-      renderMobTabOrderEditor();
-      if (pcConnected) post("/api/settings", { phoneTabsOrder: a }).catch(() => {});
-    }
-    function resetMobTabOrder() {
-      const def = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"];
-      lastServerTabOrder = def;
-      localStorage.removeItem("m11_mob_tab_order");
-      lastTabSig = "";
-      renderBottomTabs(def, lastServerTabEnabled);
-      renderMobTabOrderEditor();
-      if (pcConnected) post("/api/settings", { phoneTabsOrder: def }).catch(() => {});
-      say("Mobil sekme sırası sıfırlandı!");
     }
 
     // 0B2) MOBİL ULAŞIM KARTLARI (TOKART, İSTANBULKART VB. — OFFLINE + PC SYNC)
@@ -4321,9 +4552,52 @@
       }).join("");
     }
 
-    // 0C) GÜNLÜK PLANLAYICI (MOBILE + OFFLINE FALLBACK + LIVE ALERTS!)
+    // 0C) GÜNLÜK PLANLAYICI (24-SAAT + GERÇEK ANDROID OS BİLDİRİMİ & ALARMMANAGER! #2, #7)
     let mobPlanCache = phLoad("m11_mob_planner", []);
+    function initMobPlan24hSelects() {
+      const hr = $("mobPlanHr"), mn = $("mobPlanMin");
+      if (hr && !hr.options.length) {
+        for (let i = 0; i < 24; i++) {
+          const v = String(i).padStart(2, "0");
+          hr.add(new Option(v, v));
+        }
+        hr.value = "20";
+      }
+      if (mn && !mn.options.length) {
+        for (let i = 0; i < 60; i++) {
+          const v = String(i).padStart(2, "0");
+          mn.add(new Option(v, v));
+        }
+        mn.value = "00";
+      }
+    }
+    function setMobPlanTime(h, m) {
+      initMobPlan24hSelects();
+      if ($("mobPlanHr")) $("mobPlanHr").value = String(h).padStart(2, "0");
+      if ($("mobPlanMin")) $("mobPlanMin").value = String(m).padStart(2, "0");
+    }
+    function openPhoneSystemNotifSettings() {
+      if (window.M11Android && window.M11Android.openSystemNotificationSettings) {
+        window.M11Android.openSystemNotificationSettings();
+      } else {
+        say("Telefon Ayarları → Uygulamalar → Meleven M11 → Bildirimler yolundan açıp kapatabilirsin.");
+      }
+    }
+    function syncAllNativePlanAlarms(items) {
+      if (!window.M11Android || !window.M11Android.schedulePlanAlarm) return;
+      (items || []).forEach(p => {
+        try {
+          const wantMob = (p.notifyTarget === "mobile" || p.notifyTarget === "both") && !p.doneToday;
+          if (wantMob && p.time) {
+            window.M11Android.schedulePlanAlarm(String(p.id), String(p.title || "Plan Vakti"), String(p.date || ""), String(p.time));
+          } else if (window.M11Android.cancelPlanAlarm) {
+            window.M11Android.cancelPlanAlarm(String(p.id));
+          }
+        } catch {}
+      });
+    }
     async function loadMobPlanner() {
+      initMobPlan24hSelects();
       if (pcConnected) {
         try {
           const r = await get("/api/planner");
@@ -4331,6 +4605,7 @@
         } catch {}
       }
       renderMobPlanner();
+      syncAllNativePlanAlarms(mobPlanCache);
     }
     function fmtMobPlanDate(d) {
       if (!d || d.length !== 10) return "Her Gün";
@@ -4341,30 +4616,41 @@
       const title = ($("mobPlanTitle")?.value || "").trim();
       if (!title) { say("Plan başlığı yaz!"); return; }
       const date = $("mobPlanDate")?.value || "";
-      const time = $("mobPlanTime")?.value || "18:00";
+      const time = `${$("mobPlanHr")?.value || "20"}:${$("mobPlanMin")?.value || "00"}`;
       const notifyTarget = $("mobPlanTarget")?.value || "both";
       $("mobPlanTitle").value = "";
       if ($("mobPlanDate")) $("mobPlanDate").value = "";
       if (pcConnected) {
         const r = await post("/api/planner/save", { title, date, time, notifyTarget });
-        if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); say(r.message || "Plan eklendi!"); return; }
+        if (r && r.ok) {
+          mobPlanCache = r.items || [];
+          phSave("m11_mob_planner", mobPlanCache);
+          renderMobPlanner();
+          syncAllNativePlanAlarms(mobPlanCache);
+          say(r.message || "Plan eklendi!");
+          return;
+        }
       }
-      mobPlanCache.push({ id: `pl_${Date.now()}`, title, date, dateLabel: fmtMobPlanDate(date), time, notifyTarget, notifyLabel: notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil")), doneToday: false });
+      const newPlan = { id: `pl_${Date.now()}`, title, date, dateLabel: fmtMobPlanDate(date), time, notifyTarget, notifyLabel: notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil")), doneToday: false };
+      mobPlanCache.push(newPlan);
       phSave("m11_mob_planner", mobPlanCache);
       renderMobPlanner();
-      say("📅 Plan telefona eklendi!");
+      syncAllNativePlanAlarms(mobPlanCache);
+      say(`📅 Plan kaydedildi (${time}) — telefon bildirimi kuruldu!`);
     }
     async function toggleMobPlan(id) {
       if (pcConnected) {
         const r = await post("/api/planner/toggle", { id });
-        if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); return; }
+        if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); syncAllNativePlanAlarms(mobPlanCache); return; }
       }
       const it = mobPlanCache.find(x => x.id === id);
       if (it) it.doneToday = !it.doneToday;
       phSave("m11_mob_planner", mobPlanCache);
       renderMobPlanner();
+      syncAllNativePlanAlarms(mobPlanCache);
     }
     async function delMobPlan(id) {
+      if (window.M11Android && window.M11Android.cancelPlanAlarm) { try { window.M11Android.cancelPlanAlarm(String(id)); } catch {} }
       if (pcConnected) {
         const r = await post("/api/planner/delete", { id });
         if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); return; }
@@ -4683,6 +4969,45 @@
       say(mobAutoConnect ? "⚡ Otomatik PC bağlantısı AÇIK" : "Manuel bağlantı modu seçildi");
     }
 
+    async function sharePcDownloadLink() {
+      const url = "https://tmelih356-star.github.io/Meleven-driver-M11/";
+      const txt = "Meleven driver (M11) — Windows PC & Android indirme sayfası:";
+      if (navigator.share) {
+        try { await navigator.share({ title: "Meleven driver (M11)", text: txt, url }); return; } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        say("📋 İndirme sitesi linki kopyalandı — PC'ye gönderebilirsin!");
+      } catch {
+        prompt("PC'de açmak için bu linki kopyala:", url);
+      }
+    }
+
+    async function checkGithubApkUpdate() {
+      const box = $("mobUpdResult");
+      if (box) box.textContent = "GitHub'dan son sürüm kontrol ediliyor...";
+      try {
+        const res = await fetch("https://api.github.com/repos/tmelih356-star/Meleven-driver-M11/releases/latest");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rel = await res.json();
+        const apk = (rel.assets || []).find(a => (a.name || "").endsWith(".apk"));
+        const dt = rel.published_at ? new Date(rel.published_at).toLocaleDateString("tr-TR") : "";
+        if (apk && apk.browser_download_url) {
+          if (box) {
+            box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(0,230,100,0.12);border:1px solid rgba(0,230,100,0.4);">
+              <span style="color:var(--green);font-weight:800;">✨ Son APK hazır${dt ? ` (${dt})` : ""}</span>
+              <a class="btn primary sm" href="${esc(apk.browser_download_url)}" target="_blank" rel="noopener" style="text-decoration:none;padding:5px 10px;">⬇ İndir</a>
+            </div>`;
+          }
+          say("✨ Güncel APK bulundu!");
+        } else {
+          if (box) box.textContent = "Henüz yeni yayınlanmış APK bulunamadı.";
+        }
+      } catch {
+        if (box) box.textContent = "Güncelleme kontrolü için internet bağlantısı gerekir.";
+      }
+    }
+
     function openMobServerPicker() {
       if (window.M11Android && window.M11Android.scanLanForPc) {
         scanMobPcWifi();
@@ -4700,16 +5025,119 @@
       if (saveLocal) localStorage.setItem("m11_mob_custom_accent", c);
     }
 
+    // ===== SAVED PC DEVICES & REMOTE INTERNET DISCOVERY (#8) =====
+    let savedPcsCache = phLoad("m11_saved_pcs", []);
+    function savePcBundleToLocal(b) {
+      if (!b || !b.deviceId) return;
+      const idx = savedPcsCache.findIndex(x => x.deviceId === b.deviceId);
+      const entry = {
+        deviceId: b.deviceId,
+        deviceName: b.deviceName || "Meleven PC",
+        lanIp: b.lanIp || "",
+        port: b.port || 47110,
+        remoteUrl: b.remoteUrl || (idx >= 0 ? savedPcsCache[idx].remoteUrl : ""),
+        beaconChannel: b.beaconChannel || "",
+        remoteSecret: b.remoteSecret || "",
+      };
+      if (idx >= 0) savedPcsCache[idx] = entry;
+      else savedPcsCache.unshift(entry);
+      phSave("m11_saved_pcs", savedPcsCache);
+      renderSavedPcs();
+    }
+    function importSavedPcCode() {
+      const raw = ($("mobRemCodeInp")?.value || "").trim();
+      if (!raw) { say("PC'deki Eşleştirme Kodunu yapıştır!"); return; }
+      try {
+        const norm = raw.replace(/-/g, "+").replace(/_/g, "/");
+        const parsed = JSON.parse(atob(norm));
+        if (!parsed.deviceId) throw new Error("Geçersiz kod");
+        savePcBundleToLocal(parsed);
+        $("mobRemCodeInp").value = "";
+        say(`✓ ${parsed.deviceName || parsed.deviceId} kaydedildi! Artık internetten bağlanabilirsin.`);
+      } catch {
+        say("Geçersiz eşleştirme kodu!");
+      }
+    }
+    function delSavedPc(id) {
+      savedPcsCache = savedPcsCache.filter(x => x.deviceId !== id);
+      phSave("m11_saved_pcs", savedPcsCache);
+      renderSavedPcs();
+    }
+    async function connectSavedPc(id) {
+      const pc = savedPcsCache.find(x => x.deviceId === id);
+      if (!pc) return;
+      say(`🌐 ${pc.deviceName} aranıyor (Wi-Fi / İnternet)...`);
+      // 1) Try discovering fresh remote tunnel URL via signed private beacon
+      let foundRemote = pc.remoteUrl || "";
+      if (pc.beaconChannel) {
+        try {
+          const res = await fetch(`https://ntfy.sh/${encodeURIComponent(pc.beaconChannel)}/json?poll=1`);
+          if (res.ok) {
+            const txt = await res.text();
+            const lines = txt.trim().split("\n").filter(Boolean);
+            for (let i = lines.length - 1; i >= 0; i--) {
+              try {
+                const env = JSON.parse(lines[i]);
+                if (env.message) {
+                  const p = JSON.parse(env.message);
+                  if (p.remoteUrl && p.deviceId === pc.deviceId) {
+                    foundRemote = p.remoteUrl;
+                    pc.remoteUrl = foundRemote;
+                    if (p.lanIp) pc.lanIp = p.lanIp;
+                    phSave("m11_saved_pcs", savedPcsCache);
+                    break;
+                  }
+                }
+              } catch {}
+            }
+          }
+        } catch {}
+      }
+      // 2) Prefer native APK bridge for seamless HTTPS remote or LAN connection!
+      if (foundRemote) {
+        const target = `${foundRemote.replace(/\/$/, "")}/mobile?rkey=${encodeURIComponent(pc.remoteSecret || "")}`;
+        if (window.M11Android && window.M11Android.connectToRemoteUrl) {
+          window.M11Android.connectToRemoteUrl(target, pc.lanIp || "");
+        } else {
+          location.href = target;
+        }
+        return;
+      }
+      if (pc.lanIp && window.M11Android && window.M11Android.connectToPc) {
+        window.M11Android.connectToPc(pc.lanIp);
+        return;
+      }
+      say("PC'de '🌐 Uzaktan Bağlantıyı Aç' butonunun aktif olduğundan emin ol!");
+    }
+    function renderSavedPcs() {
+      const box = $("mobSavedPcsList"); if (!box) return;
+      if (!savedPcsCache.length) {
+        box.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:4px 0;">Henüz kayıtlı PC yok — Wi-Fi'dan 1 kez bağlandığında veya aşağıya PC Eşleştirme Kodunu girdiğinde otomatik kaydedilir.</div>`;
+        return;
+      }
+      box.innerHTML = savedPcsCache.map(p => `
+        <div class="ph-item-row" style="align-items:center;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:900;">💻 ${esc(p.deviceName)}</div>
+            <div style="font-size:10px;color:var(--muted);">${esc(p.deviceId)}${p.lanIp ? ` · ${esc(p.lanIp)}` : ""}</div>
+          </div>
+          <button class="btn primary sm" onclick="connectSavedPc('${esc(p.deviceId)}')">🌐 Bağlan</button>
+          <button class="btn danger sm" style="padding:5px 8px;" onclick="delSavedPc('${esc(p.deviceId)}')">✕</button>
+        </div>`).join("");
+    }
+
     function applyMobBgLayer(img, op = 78, bl = 4) {
       const l = $("mobBgLayer"), d = $("mobBgDim");
       if (!l || !d) return;
       if (img) {
+        document.body.classList.add("has-custom-bg");
         l.style.backgroundImage = `url("${img}")`;
         l.classList.remove("hidden");
         d.style.background = `rgba(5, 8, 6, ${(Number(op) / 100).toFixed(2)})`;
         d.style.backdropFilter = `blur(${Number(bl)}px)`;
         d.style.webkitBackdropFilter = `blur(${Number(bl)}px)`;
       } else {
+        document.body.classList.remove("has-custom-bg");
         l.style.backgroundImage = "";
         l.classList.add("hidden");
       }
@@ -4982,11 +5410,14 @@
     const savedMobBg = localStorage.getItem("m11_mob_custom_bg");
     if (savedMobBg) applyMobBgLayer(savedMobBg, 74, 3);
     activeTab = "phone";
+    initMobPlan24hSelects();
     renderBottomTabs(["phone", "connect"], {});
     renderMobNotebooks();
     renderMobMissing();
+    renderMobPlanner();
+    syncAllNativePlanAlarms(mobPlanCache);
     renderMobWatch();
-    renderMobTabOrderEditor();
+    renderSavedPcs();
     renderPhNotes();
     renderPhPomo();
     renderPhWater();
@@ -4994,24 +5425,13 @@
     renderPhExpenses();
     genPhPassword();
     initPwa();
-    poll();
-    setInterval(syncMobNotesWithPc, 6000);
-    loadMobCustomTimers();
-    loadMobDevices(false);
-    loadMobWeather();
-    preloadMobApps();
-    loadMobileApps();
-    loadMobUsage();
-    loadMobSeries();
-    loadMobYt();
-    loadMobStudy();
-    loadMobDeals();
-    loadMobMail();
-    setInterval(poll, 2000);
-    setInterval(loadMobCustomTimers, 10000);
-    setInterval(() => { if (activeTab === "apps") { loadMobileApps(); loadMobUsage(); } }, 6000);
-    setInterval(loadMobWeather, 120000);
-    setInterval(checkLiveAppUpdate, 30000);
+    poll(true);
+    // Low-CPU smart intervals: pause when backgrounded & only poll active PC tab!
+    setInterval(() => poll(false), 5000);
+    setInterval(() => { if (!document.hidden && pcConnected && activeTab === "system") loadMobCustomTimers(); }, 15000);
+    setInterval(() => { if (!document.hidden && pcConnected && activeTab === "apps") { loadMobileApps(); loadMobUsage(); } }, 12000);
+    setInterval(() => { if (!document.hidden && pcConnected && activeTab === "system") loadMobWeather(); }, 180000);
+    setInterval(() => { if (!document.hidden && pcConnected) checkLiveAppUpdate(); }, 60000);
   </script>
 </body>
 </html>

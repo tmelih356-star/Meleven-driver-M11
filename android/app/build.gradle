@@ -10,16 +10,31 @@ android {
         applicationId 'com.meleven.m11'
         minSdk 24
         targetSdk 34
-        versionCode 64
-        versionName '6.4'
+        versionCode 70
+        versionName '7.0'
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("MELEVEN_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("MELEVEN_KEYSTORE_PASS")
+                keyAlias System.getenv("MELEVEN_KEY_ALIAS")
+                keyPassword System.getenv("MELEVEN_KEY_PASS")
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            // Uses debug signing key by default so the APK installs directly on Android devices
-            // without requiring a private Play Store keystore secret during open-source builds.
-            signingConfig signingConfigs.debug
+            def ksPath = System.getenv("MELEVEN_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
         }
     }
 

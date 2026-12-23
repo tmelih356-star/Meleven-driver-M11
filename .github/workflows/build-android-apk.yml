@@ -34,8 +34,18 @@ jobs:
           cp desktop/web/icon-192.png android/app/src/main/assets/icon-192.png
           cp desktop/web/monster-logo.svg android/app/src/main/assets/monster-logo.svg
 
+      - name: Decode Persistent APK Signing Keystore
+        if: ${{ secrets.MELEVEN_KEYSTORE_B64 != '' }}
+        run: |
+          echo "${{ secrets.MELEVEN_KEYSTORE_B64 }}" | base64 -d > android/app/meleven-release.jks
+
       - name: Build Android APK
         working-directory: android
+        env:
+          MELEVEN_KEYSTORE_PATH: ${{ secrets.MELEVEN_KEYSTORE_B64 != '' && 'meleven-release.jks' || '' }}
+          MELEVEN_KEYSTORE_PASS: ${{ secrets.MELEVEN_KEYSTORE_PASS }}
+          MELEVEN_KEY_ALIAS: ${{ secrets.MELEVEN_KEY_ALIAS }}
+          MELEVEN_KEY_PASS: ${{ secrets.MELEVEN_KEY_PASS }}
         run: gradle assembleRelease --no-daemon
 
       - name: Prepare Meleven-M11.apk

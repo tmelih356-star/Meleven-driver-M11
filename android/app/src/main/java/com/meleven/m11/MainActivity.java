@@ -2,20 +2,26 @@ package com.meleven.m11;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -30,6 +36,7 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.URL;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.concurrent.ExecutorService;
@@ -38,22 +45,28 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Meleven driver (M11) v6.4 — Offline-First Native Android Companion App
+ * Meleven driver (M11) v7.0 — Offline-First Native Android Companion App
  * - Launches IMMEDIATELY into the standalone offline mobile UI (Cep + Baglan) with ZERO blocking connection screen!
- * - Silently probes saved PC IP in the background when Auto-Connect is ON; seamlessly switches to live PC server if reachable.
- * - If PC is offline or unreachable, stays cleanly in standalone offline mobile mode without any error overlay.
- * - Supports Android intent:// URIs (Galaxy Wearable, Tokart, Istanbulkart) & native DownloadManager saves.
+ * - Native Android OS Heads-Up Notifications (NotificationChannel + 1-time POST_NOTIFICATIONS prompt + AlarmManager)
+ * - Native WebChromeClient File Chooser (so Mobile Background Image & photo uploads work directly from Android Gallery!)
+ * - Supports both Local Wi-Fi LAN discovery AND Remote Internet HTTPS Tunnels (trycloudflare.com / custom)
+ * - Supports Android intent:// URIs & native DownloadManager saves
  */
 public class MainActivity extends Activity {
 
     private static final String PREFS = "meleven_m11_prefs";
     private static final String KEY_HOST = "pc_host";
     private static final String KEY_AUTO_CONN = "auto_connect";
+    private static final String KEY_ASKED_NOTIF = "asked_notif_perm_v7";
     private static final int DEFAULT_PORT = 47110;
+    private static final int REQ_FILE_CHOOSER = 2001;
+    private static final int REQ_NOTIF_PERM = 1001;
     private static final String OFFLINE_URL = "file:///android_asset/mobile.html";
 
     private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
     private String activeHost = "";
+    private String activeRemoteHost = "";
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean scanning = new AtomicBoolean(false);
@@ -62,6 +75,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Create system notification channel immediately so it shows up in Android Settings -> Apps -> Meleven M11 -> Notifications
+        PlanAlarmReceiver.ensureChannel(this);
+
+        // Ask Android 13+ notification permission ONCE on first launch (never asks again!)
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 33 && !sp.getBoolean(KEY_ASKED_NOTIF, false)) {
+            sp.edit().putBoolean(KEY_ASKED_NOTIF, true).apply();
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF_PERM);
+            }
+        }
 
         FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.parseColor("#050806"));
@@ -79,10 +104,36 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/6.4");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/7.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
-        webView.setWebChromeClient(new WebChromeClient());
+
+        // Enable Android Gallery / File Picker for <input type="file"> (fixes mobile background image selection!)
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = cb;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    String[] types = params != null ? params.getAcceptTypes() : null;
+                    if (types != null && types.length > 0 && types[0] != null && !types[0].isEmpty()) {
+                        intent.setType(types[0]);
+                    } else {
+                        intent.setType("*/*");
+                    }
+                    startActivityForResult(Intent.createChooser(intent, "Dosya / Resim Seç"), REQ_FILE_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+        });
 
         // Native DownloadManager hook so downloaded videos/audio/images save straight to Downloads/Gallery!
         webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
@@ -132,8 +183,10 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 String host = uri.getHost();
-                if (host != null && !activeHost.isEmpty() && activeHost.contains(host)) {
-                    return false;
+                if (host != null) {
+                    if (!activeHost.isEmpty() && activeHost.contains(host)) return false;
+                    if (!activeRemoteHost.isEmpty() && activeRemoteHost.equalsIgnoreCase(host)) return false;
+                    if (host.endsWith(".trycloudflare.com") && urlStr.contains("/mobile")) return false;
                 }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -157,8 +210,7 @@ public class MainActivity extends Activity {
         rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Always start immediately in the clean standalone offline mobile UI (NEVER show a blocking error screen!)
-        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        // Always start immediately in the clean standalone offline mobile UI
         activeHost = sp.getString(KEY_HOST, "").trim();
         boolean autoConn = sp.getBoolean(KEY_AUTO_CONN, true);
 
@@ -167,6 +219,23 @@ public class MainActivity extends Activity {
         // Quietly check saved PC host in background if Auto-Connect is ON
         if (autoConn && !activeHost.isEmpty()) {
             probeAndSwitchToPc(activeHost, true);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (filePathCallback == null) return;
+            Uri[] results = null;
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                Uri uri = data.getData();
+                if (uri != null) {
+                    results = new Uri[]{uri};
+                }
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
         }
     }
 
@@ -204,6 +273,22 @@ public class MainActivity extends Activity {
                 "if(window.onAndroidPcStatus){window.onAndroidPcStatus(" + ok + ",'" + safe + "');}", null));
     }
 
+    private boolean isUrlReachable(String checkUrl, int timeoutMs) {
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(checkUrl);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setRequestMethod("GET");
+            return conn.getResponseCode() == 200;
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private void probeAndSwitchToPc(String rawHost, boolean silent) {
         String clean = normalizeHostOnly(rawHost);
         if (clean.isEmpty()) {
@@ -211,19 +296,7 @@ public class MainActivity extends Activity {
             return;
         }
         new Thread(() -> {
-            HttpURLConnection conn = null;
-            boolean ok = false;
-            try {
-                URL u = new URL(normalizeVersionUrl(clean));
-                conn = (HttpURLConnection) u.openConnection();
-                conn.setConnectTimeout(1200);
-                conn.setReadTimeout(1200);
-                conn.setRequestMethod("GET");
-                ok = (conn.getResponseCode() == 200);
-            } catch (Exception ignored) {
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
+            boolean ok = isUrlReachable(normalizeVersionUrl(clean), 1100);
             if (ok) {
                 activeHost = clean;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, clean).apply();
@@ -235,6 +308,37 @@ public class MainActivity extends Activity {
             } else if (!silent) {
                 notifyJsStatus(false, "PC bulunamadı (" + clean + ") — PC açık ve aynı Wi-Fi'da mı?");
             }
+        }).start();
+    }
+
+    private void connectRemoteSmart(String remoteUrl, String lanIp) {
+        new Thread(() -> {
+            // 1) Fast check LAN IP first if at home
+            if (lanIp != null && !lanIp.trim().isEmpty()) {
+                String cleanLan = normalizeHostOnly(lanIp);
+                if (isUrlReachable(normalizeVersionUrl(cleanLan), 850)) {
+                    activeHost = cleanLan;
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, cleanLan).apply();
+                    String lanTarget = normalizeMobileUrl(cleanLan);
+                    mainHandler.post(() -> {
+                        Toast.makeText(MainActivity.this, "Ev Wi-Fi üzerinden bağlanıldı!", Toast.LENGTH_SHORT).show();
+                        webView.clearCache(true);
+                        webView.loadUrl(lanTarget);
+                    });
+                    return;
+                }
+            }
+            // 2) Connect over Internet HTTPS tunnel!
+            try {
+                Uri u = Uri.parse(remoteUrl);
+                if (u.getHost() != null) activeRemoteHost = u.getHost();
+            } catch (Exception ignored) {
+            }
+            mainHandler.post(() -> {
+                Toast.makeText(MainActivity.this, "🌐 İnternet üzerinden PC'ye bağlanılıyor...", Toast.LENGTH_SHORT).show();
+                webView.clearCache(true);
+                webView.loadUrl(remoteUrl);
+            });
         }).start();
     }
 
@@ -278,28 +382,17 @@ public class MainActivity extends Activity {
             final String ip = prefix + i;
             pool.execute(() -> {
                 if (found.get()) return;
-                HttpURLConnection conn = null;
-                try {
-                    URL u = new URL("http://" + ip + ":" + DEFAULT_PORT + "/api/version");
-                    conn = (HttpURLConnection) u.openConnection();
-                    conn.setConnectTimeout(420);
-                    conn.setReadTimeout(420);
-                    conn.setRequestMethod("GET");
-                    if (conn.getResponseCode() == 200) {
-                        if (found.compareAndSet(false, true)) {
-                            activeHost = ip;
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, ip).apply();
-                            mainHandler.post(() -> {
-                                scanning.set(false);
-                                Toast.makeText(MainActivity.this, "Meleven PC bulundu: " + ip, Toast.LENGTH_SHORT).show();
-                                webView.clearCache(true);
-                                webView.loadUrl(normalizeMobileUrl(ip));
-                            });
-                        }
+                if (isUrlReachable("http://" + ip + ":" + DEFAULT_PORT + "/api/version", 420)) {
+                    if (found.compareAndSet(false, true)) {
+                        activeHost = ip;
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, ip).apply();
+                        mainHandler.post(() -> {
+                            scanning.set(false);
+                            Toast.makeText(MainActivity.this, "Meleven PC bulundu: " + ip, Toast.LENGTH_SHORT).show();
+                            webView.clearCache(true);
+                            webView.loadUrl(normalizeMobileUrl(ip));
+                        });
                     }
-                } catch (Exception ignored) {
-                } finally {
-                    if (conn != null) conn.disconnect();
                 }
             });
         }
@@ -315,6 +408,69 @@ public class MainActivity extends Activity {
                 notifyJsStatus(false, "Wi-Fi'da açık PC bulunamadı — Bağımsız Mobil Modda devam ediliyor.");
             }
         }).start();
+    }
+
+    private void scheduleNativeAlarm(String planId, String title, String dateIso, String timeHm) {
+        if (planId == null || planId.isEmpty() || timeHm == null || !timeHm.contains(":")) return;
+        try {
+            String[] hm = timeHm.split(":");
+            int hour = Integer.parseInt(hm[0].trim());
+            int minute = Integer.parseInt(hm[1].trim());
+            Calendar cal = Calendar.getInstance();
+            boolean isDaily = (dateIso == null || dateIso.trim().length() != 10);
+            if (!isDaily) {
+                String[] ymd = dateIso.trim().split("-");
+                cal.set(Calendar.YEAR, Integer.parseInt(ymd[0]));
+                cal.set(Calendar.MONTH, Integer.parseInt(ymd[1]) - 1);
+                cal.set(Calendar.DAY_OF_MONTH, Integer.parseInt(ymd[2]));
+                cal.set(Calendar.HOUR_OF_DAY, hour);
+                cal.set(Calendar.MINUTE, minute);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                if (cal.getTimeInMillis() <= System.currentTimeMillis()) return;
+            } else {
+                cal.set(Calendar.HOUR_OF_DAY, hour);
+                cal.set(Calendar.MINUTE, minute);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
+                    cal.add(Calendar.DAY_OF_YEAR, 1);
+                }
+            }
+
+            Intent intent = new Intent(this, PlanAlarmReceiver.class);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, planId);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_IS_DAILY, isDaily);
+
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getBroadcast(this, Math.abs(planId.hashCode()), intent, flags);
+
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void cancelNativeAlarm(String planId) {
+        if (planId == null || planId.isEmpty()) return;
+        try {
+            Intent intent = new Intent(this, PlanAlarmReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getBroadcast(this, Math.abs(planId.hashCode()), intent, flags);
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (am != null) am.cancel(pi);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -354,6 +510,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void connectToRemoteUrl(String remoteUrl, String lanIp) {
+            connectRemoteSmart(remoteUrl, lanIp);
+        }
+
+        @JavascriptInterface
         public void scanLanForPc() {
             startLanScanInBackground();
         }
@@ -366,6 +527,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openServerSettings() {
             startLanScanInBackground();
+        }
+
+        @JavascriptInterface
+        public void showOsNotification(String title, String body, int id) {
+            PlanAlarmReceiver.postOsNotification(MainActivity.this, title, body, id);
+        }
+
+        @JavascriptInterface
+        public void schedulePlanAlarm(String planId, String title, String dateIso, String timeHm) {
+            scheduleNativeAlarm(planId, title, dateIso, timeHm);
+        }
+
+        @JavascriptInterface
+        public void cancelPlanAlarm(String planId) {
+            cancelNativeAlarm(planId);
+        }
+
+        @JavascriptInterface
+        public void openSystemNotificationSettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent intent = new Intent();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 }

@@ -28,7 +28,9 @@ from lol_auto_accept import LOL_AUTO_ACCEPT
 from mail_client import MAIL_MANAGER
 from media_downloader import MEDIA_DOWNLOADER
 from notes_sync import NOTES_SYNC
+from remote_access import REMOTE_ACCESS
 from smartwatch_manager import SMARTWATCH
+from sports_tracker import SPORTS_TRACKER
 from spotify_desktop_widget import DESKTOP_SPOTIFY_WIDGET
 from subscriptions_tracker import SUBSCRIPTIONS
 from transit_cards import TRANSIT_CARDS
@@ -105,10 +107,24 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "6.4"
+APP_VERSION = "7.0"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()
+API_CACHE_LOCK = threading.Lock()
+API_TTL_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def _cached_api(key: str, ttl_sec: float, fn: Any) -> Any:
+    now = time.monotonic()
+    with API_CACHE_LOCK:
+        hit = API_TTL_CACHE.get(key)
+        if hit and (now - hit[0]) < ttl_sec:
+            return hit[1]
+    val = fn()
+    with API_CACHE_LOCK:
+        API_TTL_CACHE[key] = (time.monotonic(), val)
+    return val
 PROFILES_CACHE: list[dict[str, Any]] = []
 KBD_MACROS_CACHE: list[dict[str, Any]] = []
 ACTIVE_SERVER: ThreadingHTTPServer | None = None
@@ -146,10 +162,40 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
+    def _is_remote_tunnel_req(self) -> bool:
+        if self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For"):
+            return True
+        host = (self.headers.get("Host") or "").split(":")[0].lower()
+        if not host or host in ("127.0.0.1", "localhost"):
+            return False
+        if host.startswith(("192.168.", "10.", "172.", "100.")):
+            return False
+        return True
+
+    def _extract_remote_key(self, qs: dict[str, list[str]]) -> tuple[str, bool]:
+        qkey = (qs.get("rkey") or [""])[0].strip()
+        if qkey:
+            return qkey, True
+        hkey = (self.headers.get("X-M11-RKey") or "").strip()
+        if hkey:
+            return hkey, False
+        raw_cookie = self.headers.get("Cookie") or ""
+        for part in raw_cookie.split(";"):
+            part = part.strip()
+            if part.startswith("m11_rkey="):
+                return part.split("=", 1)[1].strip(), False
+        return "", False
+
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
+        rkey, rkey_from_qs = self._extract_remote_key(qs)
+        if self._is_remote_tunnel_req() and path not in ("/api/health", "/icon-192.png", "/monster-logo.svg", "/manifest.json"):
+            if not REMOTE_ACCESS.verify_remote_key(rkey):
+                self._send_json({"ok": False, "error": "Yetkisiz uzaktan erişim — eşleştirilmiş cihaz anahtarı gerekli."}, status=403)
+                return
+        self._set_rkey_cookie = rkey if (rkey_from_qs and REMOTE_ACCESS.verify_remote_key(rkey)) else ""
 
         if path == "/api/health":
             self._send_json({"ok": True, "app": "Meleven driver (M11)", "version": "5.1"})
@@ -229,11 +275,18 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(get_touchpad_settings())
             return
 
-        # Windows System Tray & Quick Settings
+        # Windows System Tray & Quick Settings (TTL-cached to keep PC CPU ultra-low!)
         if path == "/api/system/tray":
             full = (qs.get("full") or ["0"])[0] == "1"
-            snap = get_system_tray_snapshot(include_slow=full)
-            snap["masterAudio"] = get_audio_device_state("")
+            if full:
+                snap = get_system_tray_snapshot(include_slow=True)
+                snap["masterAudio"] = get_audio_device_state("")
+            else:
+                def _build_tray() -> dict[str, Any]:
+                    s = get_system_tray_snapshot(include_slow=False)
+                    s["masterAudio"] = get_audio_device_state("")
+                    return s
+                snap = _cached_api("sys_tray_fast", 3.5, _build_tray)
             self._send_json(snap)
             return
 
@@ -249,9 +302,9 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(LOCK_TIMER.get_status())
             return
 
-        # Spotify corner mini-controller
+        # Spotify corner mini-controller (TTL-cached to prevent CPU spikes)
         if path == "/api/spotify/state":
-            self._send_json(get_spotify_state())
+            self._send_json(_cached_api("spotify_state", 2.5, get_spotify_state))
             return
 
         # Application screen time / usage tracker (day | week | month)
@@ -399,6 +452,25 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(CUSTOM_DRIVERS.get_snapshot())
             return
 
+        # Live Sports & Esports Center (Mackolik / SofaScore style)
+        if path == "/api/sports":
+            cat = (qs.get("cat") or ["all"])[0]
+            force = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(SPORTS_TRACKER.get_scoreboard(category=cat, force=force))
+            return
+
+        if path == "/api/sports/detail":
+            sp = (qs.get("sport") or [""])[0]
+            lg = (qs.get("league") or [""])[0]
+            ev = (qs.get("eventId") or [""])[0]
+            self._send_json(SPORTS_TRACKER.get_match_detail(sp, lg, ev))
+            return
+
+        # Internet Remote Access & Saved Device Discovery
+        if path == "/api/remote-access":
+            self._send_json(REMOTE_ACCESS.get_status(ACTIVE_PORT))
+            return
+
         if path == "/api/remote/frame.jpg":
             try:
                 w = int((qs.get("w") or ["960"])[0])
@@ -505,10 +577,13 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(NOTIFICATION_CENTER.get_snapshot())
             return
 
-        # Monster Abra A5 V20.4 Control & GPU Telemetry
+        # Monster Abra A5 V20.4 Control & GPU Telemetry (TTL-cached to avoid nvidia-smi CPU spikes!)
         if path == "/api/monster/status":
             full = (qs.get("full") or ["0"])[0] == "1"
-            self._send_json(get_monster_snapshot(include_drivers=full))
+            if full:
+                self._send_json(get_monster_snapshot(include_drivers=True))
+            else:
+                self._send_json(_cached_api("monster_fast", 5.0, lambda: get_monster_snapshot(include_drivers=False)))
             return
 
         # Phone Remote Control info & Direct Mobile App Auto-Download
@@ -648,11 +723,20 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime_hdr)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
+        if getattr(self, "_set_rkey_cookie", ""):
+            self.send_header("Set-Cookie", f"m11_rkey={self._set_rkey_cookie}; Path=/; SameSite=Lax; HttpOnly")
         self.end_headers()
         self.wfile.write(content)
 
     def do_POST(self) -> None:
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        if self._is_remote_tunnel_req():
+            rkey, _ = self._extract_remote_key(qs)
+            if not REMOTE_ACCESS.verify_remote_key(rkey):
+                self._send_json({"ok": False, "error": "Yetkisiz uzaktan erişim."}, status=403)
+                return
         data = self._read_json()
 
         # Mouse
@@ -1376,7 +1460,46 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             hb = PHONE_REMOTE.phone_heartbeat(ua, str(data.get("token", "")))
             hb["lol"] = LOL_AUTO_ACCEPT.get_status()
             hb["plannerAlerts"] = DAILY_PLANNER.pop_mobile_alerts()
+            hb["remoteBundle"] = REMOTE_ACCESS.get_pairing_bundle(ACTIVE_PORT)
             self._send_json(hb)
+            return
+
+        # Live Sports & Esports Actions
+        if path == "/api/sports/toggle-league":
+            self._send_json(SPORTS_TRACKER.toggle_league(str(data.get("key", ""))))
+            return
+
+        if path == "/api/sports/favorite-match":
+            self._send_json(SPORTS_TRACKER.toggle_favorite_match(str(data.get("id", ""))))
+            return
+
+        if path == "/api/sports/favorite-team":
+            act = str(data.get("action", "add"))
+            if act == "remove":
+                self._send_json(SPORTS_TRACKER.remove_favorite_team(str(data.get("team", ""))))
+            else:
+                self._send_json(SPORTS_TRACKER.add_favorite_team(str(data.get("team", ""))))
+            return
+
+        if path == "/api/sports/custom-match":
+            self._send_json(SPORTS_TRACKER.add_custom_match(data))
+            return
+
+        if path == "/api/sports/delete-custom":
+            self._send_json(SPORTS_TRACKER.delete_custom_match(str(data.get("id", ""))))
+            return
+
+        # Internet Remote Access Controls
+        if path == "/api/remote-access/start":
+            self._send_json(REMOTE_ACCESS.start_tunnel(ACTIVE_PORT))
+            return
+
+        if path == "/api/remote-access/stop":
+            self._send_json(REMOTE_ACCESS.stop_tunnel())
+            return
+
+        if path == "/api/remote-access/prefs":
+            self._send_json(REMOTE_ACCESS.save_prefs(data))
             return
 
         if path == "/api/phone/pair":
@@ -1628,6 +1751,8 @@ def main() -> None:
             windows_balloon=True,
         )
     )
+    if REMOTE_ACCESS.get_status(ACTIVE_PORT).get("autoStart"):
+        REMOTE_ACCESS.start_tunnel(ACTIVE_PORT)
     KICK_TRACKER.start(
         on_live=lambda title, msg, link="": NOTIFICATION_CENTER.push(
             title=title,

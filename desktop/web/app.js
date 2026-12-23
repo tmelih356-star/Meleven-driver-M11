@@ -477,7 +477,7 @@ function renderRichHardwareInspector(containerId, d, extraMeta = []) {
 
 // --- VIEW NAVIGATION & SYSTEM / USAGE / SERIES / SETTINGS / PHONE WORKSPACES ---
 const ALL_WORKSPACES = [
-  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
+  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "sportsWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
   "mouseWorkspace", "touchpadWorkspace", "keyboardWorkspace",
   "audioWorkspace", "cameraWorkspace", "otherWorkspace", "customDriverWorkspace",
 ];
@@ -498,6 +498,7 @@ function clearSidebarNavSelection() {
   if ($("btnSidebarNotes")) $("btnSidebarNotes").classList.remove("selected");
   if ($("btnSidebarTools")) $("btnSidebarTools").classList.remove("selected");
   if ($("btnSidebarCreator")) $("btnSidebarCreator").classList.remove("selected");
+  if ($("btnSidebarSports")) $("btnSidebarSports").classList.remove("selected");
   $("btnOpenSystemTray").classList.remove("active");
   if ($("btnOpenSettings")) $("btnOpenSettings").classList.remove("active");
   if ($("btnOpenPhoneModal")) $("btnOpenPhoneModal").classList.remove("active");
@@ -557,6 +558,18 @@ function openCreatorWorkspace() {
   loadCreatorStudio();
 }
 
+function openSportsWorkspace() {
+  stopCameraStream();
+  state.activeView = "sports";
+  clearSidebarNavSelection();
+  if ($("btnSidebarSports")) $("btnSidebarSports").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("sportsWorkspace")?.classList.remove("hidden");
+  updateBrandSubtitle();
+  loadPcSports(false);
+}
+
 function openDevicesWorkspace() {
   stopCameraStream();
   state.activeView = "device";
@@ -589,6 +602,7 @@ function openPhoneWorkspace() {
   $("phoneWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadPhoneWorkspaceData();
+  loadRemoteAccessStatus();
 }
 
 function openMonsterWorkspace() {
@@ -1706,8 +1720,7 @@ async function loadAppSettings() {
     if (s.pcNavEnabled) state.pcNavEnabled = s.pcNavEnabled;
     applyPcNavLayout();
     const showSp = s.showSpotify !== false;
-    if ($("chkSetShowSpotify")) $("chkSetShowSpotify").checked = showSp;
-    if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.toggle("hidden", !showSp);
+    setSpotifyWidgetVisible(showSp, false);
     if ($("chkSetAutostart")) $("chkSetAutostart").checked = !!s.autostart;
     if ($("selSetBrowser")) $("selSetBrowser").value = s.browser || "opera";
     if ($("btnLangTR")) $("btnLangTR").className = `btn ${state.lang === "tr" ? "btn-primary" : "btn-ghost"} btn-xs`;
@@ -2086,13 +2099,30 @@ async function submitLockCancelPassword() {
   }
 }
 
-// --- MAGNETIC CORNER-SNAPPING + RESIZABLE FLOATING SPOTIFY CONTROLLER ---
+function setSpotifyWidgetVisible(show, saveToServer = true) {
+  const vis = !!show;
+  state.spotifyVisible = vis;
+  if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.toggle("hidden", !vis);
+  if ($("chkSetShowSpotify")) $("chkSetShowSpotify").checked = vis;
+  const sysBtn = $("btnSysSpotifyToggle");
+  if (sysBtn) {
+    sysBtn.textContent = vis ? "🎵 Kısayolu Gizle" : "🎵 Kısayolu Aç";
+    sysBtn.classList.toggle("btn-primary", !vis);
+    sysBtn.classList.toggle("btn-ghost", vis);
+  }
+  if (saveToServer) {
+    apiPost("/api/settings", { showSpotify: vis }).catch(() => {});
+  }
+}
+
+// --- FREELY DRAGGABLE & LOCKABLE IN-APP SPOTIFY CONTROLLER ---
 function initDraggableSpotifyWidget() {
   const el = $("spotifyCornerWidget");
   const handle = $("spDragHandle");
   const resizer = $("spResizeHandle");
   const sizeBtn = $("btnSpSize");
   const lockBtn = $("btnSpLock");
+  const hideBtn = $("btnSpHide");
   if (!el || !handle) return;
 
   const applySpLockUI = (locked) => {
@@ -2100,52 +2130,58 @@ function initDraggableSpotifyWidget() {
     el.classList.toggle("sp-locked", state.spLocked);
     if (lockBtn) {
       lockBtn.textContent = state.spLocked ? "🔒" : "🔓";
-      lockBtn.title = "Kilidi Aç: Tüm Masaüstünde Her Yerde Gezdir (Kapatınca Uygulamaya Geri Döner)";
+      lockBtn.title = state.spLocked
+        ? "Kilitli (Açmak ve serbestçe her yere taşımak için tıkla)"
+        : "Serbest Mod (İstediğin yere sürükle, sabitlemek için kilitle)";
     }
     try { localStorage.setItem("meleven_spotify_locked", state.spLocked ? "1" : "0"); } catch {}
   };
   try { applySpLockUI(localStorage.getItem("meleven_spotify_locked") === "1"); } catch {}
   if (lockBtn) {
-    lockBtn.addEventListener("click", async (e) => {
+    lockBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      // Unified single Spotify widget (#3): clicking unlock floats this exact widget freely across the entire Windows desktop!
-      await floatUnifiedSpotifyToDesktop(true);
+      applySpLockUI(!state.spLocked);
+      setStatus(state.spLocked
+        ? "🔒 Spotify kutusu mevcut yerine sabitlendi."
+        : "🔓 Spotify kilidi açıldı — artık ekranın istediğin her yerine taşıyabilirsin!");
+    });
+  }
+  if (hideBtn) {
+    hideBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSpotifyWidgetVisible(false, true);
+      setStatus("Spotify kısayolu gizlendi — Sistem'deki '🎵 Kısayolu Aç' butonundan geri açabilirsin.");
     });
   }
 
-  const pad = 12, topMin = 66, bottomMin = 40;
-  const getCornerCoords = (corner) => {
-    const maxL = Math.max(pad, window.innerWidth - el.offsetWidth - pad);
-    const maxT = Math.max(topMin, window.innerHeight - el.offsetHeight - bottomMin);
-    if (corner === "tl") return { x: pad, y: topMin };
-    if (corner === "tr") return { x: maxL, y: topMin };
-    if (corner === "bl") return { x: pad, y: maxT };
-    return { x: maxL, y: maxT }; // "br"
+  const pad = 8, topMin = 8, bottomMin = 8;
+  const clampPos = (x, y) => {
+    const maxL = Math.max(pad, window.innerWidth - (el.offsetWidth || 260) - pad);
+    const maxT = Math.max(topMin, window.innerHeight - (el.offsetHeight || 110) - bottomMin);
+    return {
+      x: Math.max(pad, Math.min(maxL, Math.round(x))),
+      y: Math.max(topMin, Math.min(maxT, Math.round(y))),
+    };
   };
 
-  const placeAt = (x, y, animate = false) => {
+  const placeAt = (x, y, animate = false, save = false) => {
+    const pos = clampPos(x, y);
+    state.spPos = pos;
     el.classList.toggle("snapping", animate);
-    el.style.left = `${Math.round(x)}px`;
-    el.style.top = `${Math.round(y)}px`;
+    el.style.left = `${pos.x}px`;
+    el.style.top = `${pos.y}px`;
     el.style.right = "auto";
     el.style.bottom = "auto";
+    if (save) {
+      try { localStorage.setItem("meleven_spotify_pos", JSON.stringify(pos)); } catch {}
+    }
     if (animate) setTimeout(() => el.classList.remove("snapping"), 250);
   };
 
-  const snapToCorner = (corner, animate = true) => {
-    state.spCorner = corner || "br";
-    const c = getCornerCoords(state.spCorner);
-    placeAt(c.x, c.y, animate);
-    try { localStorage.setItem("meleven_spotify_corner", state.spCorner); } catch {}
-  };
-
-  const snapToNearestCorner = (rect) => {
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const isLeft = cx < window.innerWidth / 2;
-    const isTop = cy < window.innerHeight / 2;
-    const corner = isTop ? (isLeft ? "tl" : "tr") : (isLeft ? "bl" : "br");
-    snapToCorner(corner, true);
+  const placeDefaultCorner = (animate = false) => {
+    const x = Math.max(12, window.innerWidth - (el.offsetWidth || 260) - 14);
+    const y = Math.max(66, window.innerHeight - (el.offsetHeight || 110) - 42);
+    placeAt(x, y, animate, true);
   };
 
   const applySpSize = (mode, customW = null) => {
@@ -2161,18 +2197,24 @@ function initDraggableSpotifyWidget() {
       if (sizeBtn) sizeBtn.textContent = mode === "sm" ? "S" : mode === "lg" ? "L" : "M";
     }
     try { localStorage.setItem("meleven_spotify_size", JSON.stringify({ mode, customW })); } catch {}
-    requestAnimationFrame(() => snapToCorner(state.spCorner, false));
+    requestAnimationFrame(() => {
+      if (state.spPos) placeAt(state.spPos.x, state.spPos.y, false, false);
+      else placeDefaultCorner(false);
+    });
   };
 
-  // Restore saved size & corner cleanly
+  // Restore saved size & free x/y position cleanly
   try {
-    const savedCorner = localStorage.getItem("meleven_spotify_corner");
-    if (savedCorner && ["tl", "tr", "bl", "br"].includes(savedCorner)) state.spCorner = savedCorner;
+    const savedPos = JSON.parse(localStorage.getItem("meleven_spotify_pos") || "null");
+    if (savedPos && Number.isFinite(savedPos.x) && Number.isFinite(savedPos.y)) {
+      state.spPos = savedPos;
+    }
     const savedSz = JSON.parse(localStorage.getItem("meleven_spotify_size") || "null");
     if (savedSz) applySpSize(savedSz.mode || "md", savedSz.customW || null);
-    else snapToCorner(state.spCorner, false);
+    else if (state.spPos) placeAt(state.spPos.x, state.spPos.y, false, false);
+    else placeDefaultCorner(false);
   } catch {
-    snapToCorner("br", false);
+    placeDefaultCorner(false);
   }
 
   if (sizeBtn) {
@@ -2213,11 +2255,7 @@ function initDraggableSpotifyWidget() {
 
   window.addEventListener("mousemove", (e) => {
     if (dragging) {
-      const maxL = Math.max(pad, window.innerWidth - el.offsetWidth - pad);
-      const maxT = Math.max(topMin, window.innerHeight - el.offsetHeight - bottomMin);
-      const x = Math.max(pad, Math.min(maxL, e.clientX - offX));
-      const y = Math.max(topMin, Math.min(maxT, e.clientY - offY));
-      placeAt(x, y, false);
+      placeAt(e.clientX - offX, e.clientY - offY, false, false);
     } else if (resizing) {
       const nw = Math.max(215, Math.min(410, resStartW + (e.clientX - resStartX)));
       el.style.width = `${Math.round(nw)}px`;
@@ -2228,7 +2266,8 @@ function initDraggableSpotifyWidget() {
     if (dragging) {
       dragging = false;
       el.classList.remove("dragging");
-      snapToNearestCorner(el.getBoundingClientRect());
+      const r = el.getBoundingClientRect();
+      placeAt(r.left, r.top, false, true);
     }
     if (resizing) {
       resizing = false;
@@ -2236,8 +2275,11 @@ function initDraggableSpotifyWidget() {
     }
   });
 
-  window.addEventListener("resize", () => snapToCorner(state.spCorner, false));
-  el._snapReset = () => { applySpSize("md", null); snapToCorner("br", true); };
+  window.addEventListener("resize", () => {
+    if (state.spPos) placeAt(state.spPos.x, state.spPos.y, false, false);
+    else placeDefaultCorner(false);
+  });
+  el._snapReset = () => { applySpSize("md", null); placeDefaultCorner(true); };
 }
 
 function renderSpotifyUI(sp) {
@@ -3198,6 +3240,7 @@ function bindEvents() {
   if ($("btnSidebarNotes")) $("btnSidebarNotes").addEventListener("click", openNotesWorkspace);
   if ($("btnSidebarTools")) $("btnSidebarTools").addEventListener("click", openToolsWorkspace);
   if ($("btnSidebarCreator")) $("btnSidebarCreator").addEventListener("click", openCreatorWorkspace);
+  if ($("btnSidebarSports")) $("btnSidebarSports").addEventListener("click", openSportsWorkspace);
 
   // Steam & Epic Games Deals Events
   document.querySelectorAll(".deals-flt").forEach((b) => b.addEventListener("click", () => {
@@ -3527,18 +3570,21 @@ function bindEvents() {
     await apiPost("/api/settings", { phoneAutoConnect: on });
     setStatus(on ? "📱 Telefon otomatik bağlantı AÇIK." : "📱 Telefon manuel bağlantı moduna alındı.");
   });
-  if ($("chkSetShowSpotify")) $("chkSetShowSpotify").addEventListener("change", async (e) => {
+  if ($("chkSetShowSpotify")) $("chkSetShowSpotify").addEventListener("change", (e) => {
     const show = e.target.checked;
-    $("spotifyCornerWidget").classList.toggle("hidden", !show);
-    await apiPost("/api/settings", { showSpotify: show });
-    setStatus(show ? "Yüzen Spotify paneli gösteriliyor." : "Yüzen Spotify paneli gizlendi.");
+    setSpotifyWidgetVisible(show, true);
+    setStatus(show ? "🎵 Spotify kısayolu açıldı." : "Spotify kısayolu gizlendi.");
+  });
+  if ($("btnSysSpotifyToggle")) $("btnSysSpotifyToggle").addEventListener("click", () => {
+    const next = !state.spotifyVisible;
+    setSpotifyWidgetVisible(next, true);
+    setStatus(next ? "🎵 Spotify kısayolu açıldı!" : "Spotify kısayolu gizlendi.");
   });
   if ($("btnResetSpPos")) $("btnResetSpPos").addEventListener("click", () => {
-    try { localStorage.removeItem("meleven_spotify_corner"); localStorage.removeItem("meleven_spotify_size"); } catch {}
+    try { localStorage.removeItem("meleven_spotify_pos"); localStorage.removeItem("meleven_spotify_corner"); localStorage.removeItem("meleven_spotify_size"); } catch {}
+    setSpotifyWidgetVisible(true, true);
     const el = $("spotifyCornerWidget");
-    el.classList.remove("hidden");
     if (typeof el._snapReset === "function") el._snapReset();
-    if ($("chkSetShowSpotify")) $("chkSetShowSpotify").checked = true;
     setStatus("Spotify kutusu sağ alt köşeye ve orta boyuta sıfırlandı.");
   });
   if ($("chkSetAutostart")) $("chkSetAutostart").addEventListener("change", async (e) => {
@@ -4231,6 +4277,7 @@ function bindEvents() {
   bindFaz2Tools();
   bindFaz3Modules();
   bindFaz4Modules();
+  bindV7SportsAndRemote();
 }
 
 // ==================== FAZ 4: LAYOUT CUSTOMIZER (#14), SMARTWATCH (#8), MANUAL DRIVERS (#11), AUTO-ADAPT (#12) ====================
@@ -4245,7 +4292,214 @@ const PC_NAV_META = {
   notes:   { btnId: "btnSidebarNotes",   label: "📓 Defter" },
   tools:   { btnId: "btnSidebarTools",   label: "⬇️ Araçlar" },
   creator: { btnId: "btnSidebarCreator", label: "📈 Üretici" },
+  sports:  { btnId: "btnSidebarSports",  label: "⚽ Spor" },
 };
+
+// ==================== v7.0 LIVE SPORTS (MACKOLİK/SOFASCORE) & REMOTE INTERNET ACCESS ====================
+let pcSportsCat = "all";
+let pcSportsCache = null;
+let remPollTmr = null;
+
+async function loadPcSports(force = false) {
+  try {
+    const d = await apiGet(`/api/sports?cat=${encodeURIComponent(pcSportsCat)}&force=${force ? "1" : "0"}`);
+    pcSportsCache = d;
+    renderPcSports(d);
+  } catch {}
+}
+
+function renderPcSports(d) {
+  if (!d) return;
+  if ($("spLiveCountBadge")) $("spLiveCountBadge").textContent = `${d.liveCount || 0} Canlı`;
+  if ($("spUpdatedAt")) $("spUpdatedAt").textContent = d.updatedAt || "--:--";
+
+  // Favorite teams chips
+  const chips = $("spFavTeamsChips");
+  if (chips) {
+    chips.innerHTML = (d.favoriteTeams || []).map((t) => `
+      <span class="badge-cat" style="display:inline-flex;align-items:center;gap:5px;">
+        ⭐ ${escapeHtml(t)}
+        <button type="button" data-sp-rm-team="${escapeHtml(t)}" style="background:none;border:none;color:#ff6b7a;cursor:pointer;font-weight:900;">✕</button>
+      </span>`).join("");
+    chips.querySelectorAll("[data-sp-rm-team]").forEach((b) => b.addEventListener("click", async () => {
+      await apiPost("/api/sports/favorite-team", { action: "remove", team: b.dataset.spRmTeam });
+      loadPcSports(false);
+    }));
+  }
+
+  // League catalog toggle buttons
+  const lgGrid = $("spLeagueGrid");
+  if (lgGrid && Array.isArray(d.catalog)) {
+    const enSet = new Set(d.enabledLeagues || []);
+    lgGrid.innerHTML = d.catalog.map((c) => {
+      const on = enSet.has(c.key);
+      return `<button type="button" class="btn btn-xs ${on ? "btn-primary" : "btn-ghost"}" data-sp-lg="${escapeHtml(c.key)}">${c.ico} ${escapeHtml(c.name)} ${on ? "✓" : "+"}</button>`;
+    }).join("");
+    lgGrid.querySelectorAll("[data-sp-lg]").forEach((b) => b.addEventListener("click", async () => {
+      const r = await apiPost("/api/sports/toggle-league", { key: b.dataset.spLg });
+      setStatus(r.message || "Güncellendi");
+      loadPcSports(true);
+    }));
+  }
+
+  const grid = $("spMatchesGrid");
+  if (!grid) return;
+  const list = d.matches || [];
+  if (!list.length) {
+    grid.innerHTML = `<div class="card text-muted" style="grid-column:1/-1;text-align:center;font-size:12px;">Bu kategoride şu an maç yok. Yukarıdan <strong>⚙️ Lig / Spor Seç</strong> veya <strong>+ Özel Maç/Spor</strong> ekleyebilirsin!</div>`;
+    return;
+  }
+  grid.innerHTML = list.map((m) => `
+    <div class="card sp-match-card" data-sp-open="${escapeHtml(m.id)}" style="cursor:pointer;padding:11px 13px;border-left:3px solid ${m.isLive ? "#ff4d6d" : (m.isFavorite ? "#facc15" : "var(--accent,#00e664)")};">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;">
+        <span style="font-size:10.5px;font-weight:800;color:var(--text-sec);">${m.leagueIcon || "🏅"} ${escapeHtml(m.leagueName)}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:10.5px;font-weight:900;color:${m.isLive ? "#ff4d6d" : "var(--accent,#00e664)"};">${escapeHtml(m.statusLabel)}</span>
+          <button type="button" class="btn btn-ghost btn-xs" data-sp-fav="${escapeHtml(m.id)}" title="Favoriye Ekle" style="padding:2px 6px;">${m.isFavorite ? "⭐" : "☆"}</button>
+          ${m.isCustom ? `<button type="button" class="btn btn-danger btn-xs" data-sp-del="${escapeHtml(m.id)}" style="padding:2px 6px;">✕</button>` : ""}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;">
+          ${m.homeLogo ? `<img src="${escapeHtml(m.homeLogo)}" alt="" style="width:20px;height:20px;object-fit:contain;" />` : ""}
+          <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.homeName)}</strong>
+        </div>
+        <div style="padding:3px 10px;border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.1);font-size:14px;font-weight:900;color:${m.isLive ? "#ff6b7a" : "#fff"};flex-shrink:0;">
+          ${escapeHtml(m.homeScore)} : ${escapeHtml(m.awayScore)}
+        </div>
+        <div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:7px;">
+          <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;">${escapeHtml(m.awayName)}</strong>
+          ${m.awayLogo ? `<img src="${escapeHtml(m.awayLogo)}" alt="" style="width:20px;height:20px;object-fit:contain;" />` : ""}
+        </div>
+      </div>
+      ${(m.events && m.events.length) ? `<div style="margin-top:6px;font-size:10px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.events.slice(-3).map((e) => `${e.isGoal ? "⚽" : (e.isRed ? "🟥" : "🟨")} ${escapeHtml(e.clock)} ${escapeHtml(e.player)}`).join(" · ")}</div>` : ""}
+    </div>`).join("");
+
+  grid.querySelectorAll("[data-sp-fav]").forEach((b) => b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const r = await apiPost("/api/sports/favorite-match", { id: b.dataset.spFav });
+    setStatus(r.message || "Güncellendi");
+    loadPcSports(false);
+  }));
+  grid.querySelectorAll("[data-sp-del]").forEach((b) => b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    await apiPost("/api/sports/delete-custom", { id: b.dataset.spDel });
+    loadPcSports(false);
+  }));
+  grid.querySelectorAll("[data-sp-open]").forEach((card) => card.addEventListener("click", async () => {
+    const m = list.find((x) => x.id === card.dataset.spOpen);
+    if (!m) return;
+    $("spDetailCard")?.classList.remove("hidden");
+    if ($("spDetailTitle")) $("spDetailTitle").textContent = `${m.leagueIcon || "⚽"} ${m.homeName} ${m.homeScore} - ${m.awayScore} ${m.awayName} (${m.statusLabel})`;
+    if ($("spDetailBody")) $("spDetailBody").innerHTML = `<div class="text-muted">Maç istatistikleri ve olayları yükleniyor...</div>`;
+    let html = `<div><strong>Lig:</strong> ${escapeHtml(m.leagueName)}${m.venue ? ` · <strong>Stadyum / Yer:</strong> ${escapeHtml(m.venue)}` : ""}</div>`;
+    if (m.canFetchDetail && m.eventId) {
+      const det = await apiGet(`/api/sports/detail?sport=${encodeURIComponent(m.sport)}&league=${encodeURIComponent(m.leagueKey)}&eventId=${encodeURIComponent(m.eventId)}`);
+      if (det && det.ok) {
+        if (det.stats && det.stats.length) {
+          html += `<div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:5px;">` + det.stats.map((s) =>
+            `<div style="display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,0.04);"><strong>${escapeHtml(s.home)}</strong><span class="text-muted">${escapeHtml(s.label)}</span><strong>${escapeHtml(s.away)}</strong></div>`
+          ).join("") + `</div>`;
+        }
+        if (det.keyEvents && det.keyEvents.length) {
+          html += `<div style="margin-top:8px;"><strong>Maç Olayları:</strong>` + det.keyEvents.map((e) =>
+            `<div>${e.isGoal ? "⚽" : "•"} <strong>${escapeHtml(e.clock)}</strong> ${escapeHtml(e.text || e.type)}</div>`
+          ).join("") + `</div>`;
+        }
+      }
+    } else if (m.events && m.events.length) {
+      html += `<div style="margin-top:6px;">` + m.events.map((e) => `<div>${e.isGoal ? "⚽" : "•"} ${escapeHtml(e.clock)} ${escapeHtml(e.player)} (${escapeHtml(e.type)})</div>`).join("") + `</div>`;
+    }
+    if ($("spDetailBody")) $("spDetailBody").innerHTML = html;
+    $("spDetailCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }));
+}
+
+let lastRemPairingCode = "";
+async function loadRemoteAccessStatus() {
+  try {
+    const r = await apiGet("/api/remote-access");
+    lastRemPairingCode = r.pairingCode || "";
+    if ($("remDevId")) $("remDevId").textContent = `${r.deviceName || "PC"} (${r.deviceId || "--"})`;
+    if ($("chkRemAutoStart")) $("chkRemAutoStart").checked = !!r.autoStart;
+    if ($("remStatusBadge")) {
+      const map = { active: "🟢 İnternet Tüneli Aktif", starting: "⏳ Başlatılıyor...", downloading: "⬇️ Araç İndiriliyor...", error: "⚠️ Hata", stopped: "⚪ Kapalı" };
+      $("remStatusBadge").textContent = map[r.status] || "⚪ Kapalı";
+      $("remStatusBadge").className = r.active ? "badge-ready" : "badge-cat";
+    }
+    if ($("remTunnelUrl")) {
+      $("remTunnelUrl").textContent = r.tunnelUrl || (r.error ? `Hata: ${r.error}` : "Kapalı — Aç tuşuna basınca güvenli internet tüneli kurulur");
+    }
+    if ((r.status === "starting" || r.status === "downloading") && !remPollTmr) {
+      remPollTmr = setInterval(loadRemoteAccessStatus, 2000);
+    } else if (r.status !== "starting" && r.status !== "downloading" && remPollTmr) {
+      clearInterval(remPollTmr); remPollTmr = null;
+    }
+  } catch {}
+}
+
+function bindV7SportsAndRemote() {
+  document.querySelectorAll(".sp-cat-btn").forEach((b) => b.addEventListener("click", () => {
+    pcSportsCat = b.dataset.cat || "all";
+    document.querySelectorAll(".sp-cat-btn").forEach((x) => {
+      x.classList.toggle("btn-primary", x === b);
+      x.classList.toggle("btn-ghost", x !== b);
+    });
+    loadPcSports(false);
+  }));
+  if ($("btnSpRefresh")) $("btnSpRefresh").addEventListener("click", () => { setStatus("Canlı skorlar yenileniyor..."); loadPcSports(true); });
+  if ($("btnSpToggleLeagues")) $("btnSpToggleLeagues").addEventListener("click", () => $("spLeaguePickerCard")?.classList.toggle("hidden"));
+  if ($("btnSpToggleCustom")) $("btnSpToggleCustom").addEventListener("click", () => $("spCustomMatchCard")?.classList.toggle("hidden"));
+  if ($("btnSpDetailClose")) $("btnSpDetailClose").addEventListener("click", () => $("spDetailCard")?.classList.add("hidden"));
+  if ($("btnSpAddFavTeam")) $("btnSpAddFavTeam").addEventListener("click", async () => {
+    const t = ($("inpSpFavTeam")?.value || "").trim();
+    if (!t) return;
+    $("inpSpFavTeam").value = "";
+    const r = await apiPost("/api/sports/favorite-team", { action: "add", team: t });
+    setStatus(r.message || "Takım eklendi");
+    loadPcSports(false);
+  });
+  if ($("btnSpCustSave")) $("btnSpCustSave").addEventListener("click", async () => {
+    const r = await apiPost("/api/sports/custom-match", {
+      cat: $("selSpCustCat")?.value || "esports",
+      sportName: $("inpSpCustLeague")?.value || "Özel Spor",
+      homeName: $("inpSpCustHome")?.value || "",
+      awayName: $("inpSpCustAway")?.value || "",
+      statusLabel: $("inpSpCustStatus")?.value || "Yaklaşan",
+    });
+    if (r.ok) {
+      $("inpSpCustHome").value = ""; $("inpSpCustAway").value = ""; $("inpSpCustStatus").value = "";
+      $("spCustomMatchCard")?.classList.add("hidden");
+      setStatus(r.message || "Eklendi!");
+      loadPcSports(false);
+    } else setStatus(r.error || "Hata");
+  });
+
+  if ($("btnRemStart")) $("btnRemStart").addEventListener("click", async () => {
+    setStatus("🌐 İnternetten uzaktan bağlantı tüneli başlatılıyor...");
+    const r = await apiPost("/api/remote-access/start", {});
+    setStatus(r.message || "Başlatıldı");
+    loadRemoteAccessStatus();
+  });
+  if ($("btnRemStop")) $("btnRemStop").addEventListener("click", async () => {
+    const r = await apiPost("/api/remote-access/stop", {});
+    setStatus(r.message || "Kapatıldı");
+    loadRemoteAccessStatus();
+  });
+  if ($("btnRemCopyCode")) $("btnRemCopyCode").addEventListener("click", async () => {
+    if (!lastRemPairingCode) await loadRemoteAccessStatus();
+    try {
+      await navigator.clipboard.writeText(lastRemPairingCode);
+      setStatus("📋 Uzaktan eşleştirme kodu kopyalandı! Telefondaki Bağlan → Uzaktan Cihaz Ekle'ye yapıştırabilirsin.");
+    } catch {
+      prompt("Bu kodu kopyalayıp telefona yapıştır:", lastRemPairingCode);
+    }
+  });
+  if ($("chkRemAutoStart")) $("chkRemAutoStart").addEventListener("change", async (e) => {
+    await apiPost("/api/remote-access/prefs", { autoStart: e.target.checked });
+    setStatus(e.target.checked ? "PC açılınca uzaktan bağlantı otomatik açılacak." : "Otomatik uzaktan bağlantı kapatıldı.");
+  });
+}
 
 function applyHostAutoAdapt(hp) {
   if (!hp) return;
@@ -4989,12 +5243,6 @@ function renderPcPlanner(items) {
 }
 
 function bindFaz2Tools() {
-  apiGet("/api/spotify/desktop-widget").then((r) => {
-    if (r?.open) {
-      desktopSpWidgetOpen = true;
-      if ($("spotifyCornerWidget")) $("spotifyCornerWidget").classList.add("hidden");
-    }
-  }).catch(() => {});
 
   if ($("btnMediaOpenFolder")) $("btnMediaOpenFolder").addEventListener("click", () => apiPost("/api/media/open-folder", {}));
   if ($("btnMediaInspect")) $("btnMediaInspect").addEventListener("click", async () => {
@@ -5497,9 +5745,10 @@ const PC_SERVICES = [
   { ico: "🟢", title: "Kick Canlı Yayın Takibi & Favoriler", sub: "Kick hesabı bağla, favori yayıncılar canlı olunca bildirim al", cat: "Sosyal Medya", kw: "kick canli yayin yayinci favori takip bildirim", go: () => { openSeriesWorkspace(); loadKickTracker(); return "kickChannelsGrid"; } },
   { ico: "💳", title: "Abonelik Takibi (Google Play & Kick)", sub: "Google hesabından otomatik abonelik ve yaklaşan ödeme uyarıları", cat: "Araçlar", kw: "abonelik play store google play kick odeme fatura yenileme", go: () => { openToolsWorkspace(); return "subListBox"; } },
   { ico: "📈", title: "İçerik Üretici Stüdyosu & Analiz", sub: "YouTube, TikTok, Instagram, Kick istatistikleri ve büyüme analizi", cat: "Üretici", kw: "icerik uretici analiz istatistik youtube tiktok instagram takipci abone begeni yorum", go: () => openCreatorWorkspace() },
-  { ico: "🚌", title: "Ulaşım Kartları (Tokart, İstanbulkart vb.)", sub: "Tokart ve diğer şehir kartları bakiye, biniş ve yükleme merkezi", cat: "Araçlar", kw: "tokart istanbulkart ankarakart izmirim kentkart ulasim kart bakiye otobus", go: () => { openToolsWorkspace(); return "pcTransitList"; } },
   { ico: "⌚", title: "Akıllı Kol Saati & Bluetooth", sub: "Samsung Galaxy Watch 6, manuel model ekleme ve Bluetooth bağlantısı", cat: "Ayarlar", kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { openSettingsWorkspace(); loadPcSmartwatches(false); return "pcWatchList"; } },
   { ico: "🔌", title: "Manuel Cihaz & Driver Ekleme", sub: "Kendi fare, klavye veya donanım sürücünü ekle ve tek tıkla aç", cat: "Ayarlar", kw: "manuel driver surucu cihaz ekle logitech razer donanim", go: () => { openSettingsWorkspace(); loadPcCustomDrivers(); return "manualDriverCard"; } },
+  { ico: "⚽", title: "Canlı Skor & Spor Merkezi", sub: "Mackolik / SofaScore tarzı Futbol, Basketbol, E-Spor, Tenis, F1 & MMA", cat: "Spor", kw: "spor mac futbol super lig sampiyonlar ligi nba espor lol dota tenis f1 mma mackolik sofascore", go: () => { openSportsWorkspace(); return "spMatchesGrid"; } },
+  { ico: "🌐", title: "İnternetten Uzaktan Bağlantı", sub: "Aynı Wi-Fi'da olmadan kayıtlı telefondan PC'ye internet üzerinden bağlan", cat: "Telefon", kw: "uzaktan internet tunel disaridan baglan cihaz kaydet cloudflare", go: () => { openPhoneWorkspace(); return "remInfoBox"; } },
   { ico: "🧩", title: "Fare ile Düzenleme Modu", sub: "Sol menüdeki sekmeleri fareyle sürükle-bırak ile sırala ve gizle", cat: "Ayarlar", kw: "duzen sira ozellestir menu yer degistir gizle goster surukle", go: () => { openSettingsWorkspace(); return "chkPcEditMode"; } },
   { ico: "🎮", title: "LoL & CS2 Oto Maç Kabul", sub: "LoL ve CS2 maç bulunca sessizce onayla", cat: "Sistem", kw: "lol cs2 cs go oto kabul mac kabul auto accept aram oyun", go: () => { openSystemWorkspace(); return "lolAutoAcceptCard"; } },
   { ico: "🌀", title: "Monster Fan Modları & 144Hz", sub: "Turbo / Oyun / Ofis / Sessiz fan, güç profili, batarya", cat: "Monster", kw: "monster abra fan turbo sessiz ofis oyun 144hz ekran pil sicaklik gpu", go: () => openMonsterWorkspace() },

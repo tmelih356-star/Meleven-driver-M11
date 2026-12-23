@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meleven driver (M11) — Windows PC &amp; Android İndir</title>
+  <meta name="description" content="Meleven driver (M11): Donanım Kontrol Merkezi, Monster Fan & RGB, LoL/CS2 Oto Kabul & ARAM, Canlı PC Ekran Kontrolü ve Bağımsız Mobil Uygulama." />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <style>
+    :root {
+      --bg: #040705;
+      --card: #0b120e;
+      --card2: #0f1914;
+      --border: #1a2d23;
+      --green: #00e664;
+      --green-soft: rgba(0, 230, 100, 0.14);
+      --text: #f3f9f5;
+      --muted: #8ea69a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    .glow {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 65% 45% at 50% -10%, rgba(0, 230, 100, 0.16), transparent 65%),
+        radial-gradient(ellipse 40% 35% at 88% 95%, rgba(0, 230, 100, 0.08), transparent 60%);
+    }
+    .wrap { position: relative; z-index: 1; max-width: 1020px; margin: 0 auto; padding: 24px 18px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 16px; border-radius: 16px;
+      background: rgba(10, 18, 13, 0.85); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); margin-bottom: 36px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--text); }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(0,230,100,0.45); }
+    .brand strong { font-size: 16px; font-weight: 900; letter-spacing: -0.2px; }
+    .brand span { color: var(--green); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      background: var(--green-soft); border: 1px solid rgba(0,230,100,0.38); color: var(--green);
+    }
+    .hero { text-align: center; padding: 18px 8px 34px; }
+    .hero-logo {
+      width: 92px; height: 92px; border-radius: 24px;
+      border: 2px solid rgba(0, 230, 100, 0.55);
+      box-shadow: 0 0 40px rgba(0, 230, 100, 0.28);
+      margin-bottom: 18px;
+    }
+    .hero h1 { font-size: clamp(28px, 5vw, 46px); font-weight: 900; letter-spacing: -0.8px; line-height: 1.12; margin-bottom: 12px; }
+    .hero h1 em { font-style: normal; color: var(--green); }
+    .hero p { max-width: 650px; margin: 0 auto 24px; color: var(--muted); font-size: 15.5px; }
+
+    .dl-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px; max-width: 760px; margin: 0 auto 18px;
+    }
+    .dl-card {
+      text-align: left; padding: 20px; border-radius: 18px;
+      background: linear-gradient(160deg, var(--card2), var(--card));
+      border: 1px solid var(--border);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .dl-card.recommended {
+      border-color: var(--green);
+      box-shadow: 0 0 28px rgba(0, 230, 100, 0.18);
+    }
+    .dl-card:hover { transform: translateY(-2px); border-color: rgba(0, 230, 100, 0.7); }
+    .dl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dl-title { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    .rec-tag {
+      display: none; font-size: 10px; font-weight: 900; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px; background: var(--green); color: #04150a;
+    }
+    .dl-card.recommended .rec-tag { display: inline-block; }
+    .dl-desc { font-size: 13px; color: var(--muted); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 18px; border-radius: 12px; font-size: 14.5px; font-weight: 900;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+      transition: 0.15s ease; width: 100%;
+    }
+    .btn-primary { background: var(--green); color: #04140a; border-color: var(--green); }
+    .btn-primary:hover { filter: brightness(1.08); box-shadow: 0 0 22px rgba(0,230,100,0.35); }
+    .btn-ghost { background: #0e1a14; color: var(--green); border-color: rgba(0,230,100,0.45); }
+    .btn-ghost:hover { background: #14281e; }
+    .sub-links { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+    .sub-links a { color: var(--green); text-decoration: none; font-weight: 700; }
+    .sub-links a:hover { text-decoration: underline; }
+
+    .sec-title { font-size: 21px; font-weight: 900; margin: 38px 0 14px; display: flex; align-items: center; gap: 8px; }
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+    .feat {
+      padding: 16px; border-radius: 15px; background: var(--card); border: 1px solid var(--border);
+    }
+    .feat-ico { font-size: 22px; margin-bottom: 6px; }
+    .feat h3 { font-size: 14.5px; font-weight: 800; margin-bottom: 5px; }
+    .feat p { font-size: 12.5px; color: var(--muted); }
+
+    .steps {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;
+    }
+    .step {
+      padding: 16px; border-radius: 15px; background: var(--card); border: 1px solid var(--border);
+    }
+    .step-num {
+      display: inline-flex; width: 26px; height: 26px; border-radius: 8px;
+      align-items: center; justify-content: center; font-weight: 900; font-size: 13px;
+      background: var(--green-soft); color: var(--green); border: 1px solid rgba(0,230,100,0.4);
+      margin-bottom: 8px;
+    }
+    .step h4 { font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+    .step p { font-size: 12.5px; color: var(--muted); }
+    code {
+      background: #07110c; border: 1px solid #1b3125; color: var(--green);
+      padding: 1px 6px; border-radius: 6px; font-size: 11.5px;
+    }
+
+    footer {
+      margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 12px; color: var(--muted);
+    }
+    footer a { color: var(--green); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#">
+        <img src="icon-192.png" alt="Meleven M11" />
+        <div><strong>Meleven <span>driver</span> (M11)</strong></div>
+      </a>
+      <span id="liveVerBadge" class="pill">● Güncel Sürüm Hazır</span>
+    </header>
+
+    <section class="hero">
+      <img src="icon-192.png" alt="Meleven driver M11 Logo" class="hero-logo" />
+      <h1>PC Donanım &amp; Akıllı Cep <em>Tek Merkezde</em></h1>
+      <p>
+        Windows bilgisayarının donanımlarını, fanlarını, RGB aydınlatmasını, oyun oto-kabulünü ve canlı ekranını kontrol et;
+        PC kapalıyken bile tamamen çevrimdışı çalışan bağımsız Android uygulamanı cebinde taşı.
+      </p>
+
+      <div class="dl-grid">
+        <div id="cardAndroid" class="dl-card">
+          <div>
+            <div class="dl-head">
+              <div class="dl-title">📱 Android Uygulaması</div>
+              <span class="rec-tag">Cihazın İçin</span>
+            </div>
+            <p class="dl-desc" style="margin-top:6px;">
+              PC'ye bağlı değilken bile Defter, Eksikler, Planlayıcı, Pomodoro, Cüzdan ve Araçlar ile bağımsız çalışır.
+              PC'ye bağlanınca canlı ekran, ses, fan, LoL/CS2 oto-kabul ve ARAM anında açılır!
+            </p>
+          </div>
+          <a id="btnDlApk" class="btn btn-primary" href="https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk">
+            ⬇ Android APK İndir (.apk)
+          </a>
+        </div>
+
+        <div id="cardWindows" class="dl-card">
+          <div>
+            <div class="dl-head">
+              <div class="dl-title">💻 Windows PC Uygulaması</div>
+              <span class="rec-tag">Cihazın İçin</span>
+            </div>
+            <p class="dl-desc" style="margin-top:6px;">
+              Windows 10/11 uyumlu tam donanım merkezi: Fare/Klavye/Kulaklık Stüdyosu, Manuel Driver Stüdyosu,
+              Monster EC Fan &amp; RGB, Video/Ses İndirici, GoodbyeDPI, Kick &amp; Abonelik Takibi.
+            </p>
+          </div>
+          <a id="btnDlPc" class="btn btn-ghost" href="https://github.com/tmelih356-star/Meleven-driver-M11/archive/refs/heads/main.zip">
+            ⬇ Windows PC İndir (.zip)
+          </a>
+        </div>
+      </div>
+
+      <div class="sub-links">
+        <span>Ücretsiz &amp; Açık Kaynak</span>
+        <span>•</span>
+        <a href="https://github.com/tmelih356-star/Meleven-driver-M11" target="_blank" rel="noopener">GitHub Deposu ↗</a>
+        <span>•</span>
+        <a href="https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest" target="_blank" rel="noopener">Tüm Sürüm Notları ↗</a>
+      </div>
+    </section>
+
+    <h2 class="sec-title">⚡ Öne Çıkan Özellikler</h2>
+    <div class="feat-grid">
+      <div class="feat">
+        <div class="feat-ico">🎛️</div>
+        <h3>Donanım &amp; Manuel Driver Stüdyosu</h3>
+        <p>Bağlı cihazları otomatik algılar; kendi fare, klavye veya kulaklık sürücülerini DPI, Hz, RGB ve profil arayüzüyle ekleyebilirsin.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">📱</div>
+        <h3>İnternetsiz Bağımsız Cep Modu</h3>
+        <p>PC kapalıyken bile çalışan Defter, Eksikler Listesi, Planlayıcı, Alışkanlık, Pomodoro, Cüzdan ve Araçlar — PC açılınca otomatik senkron!</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">🎮</div>
+        <h3>LoL &amp; CS2 Oto Kabul + ARAM</h3>
+        <p>Maç bulunca otomatik kabul eder; telefondan şampiyon seçimi, yasaklama, ARAM havuz değişimi ve favori kapma sunar.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">🖥️</div>
+        <h3>Canlı PC Ekranı &amp; Fare Kontrolü</h3>
+        <p>Telefondan bilgisayar ekranını canlı izle, dokunarak veya touchpad ile fareyi yönet, zamanlayıcıyla kilitle veya kapat.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">⬇️</div>
+        <h3>Link ile Video, Ses &amp; Resim İndir</h3>
+        <p>YouTube, Instagram, TikTok, X ve Kick linklerini tek tıkla MP4, ses veya görsel olarak doğrudan PC'ye ve telefona indir.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">🚀</div>
+        <h3>İzinsiz Fan, RGB &amp; Evrensel Uyum</h3>
+        <p>Tek seferlik kurulumla her açılışta izin sormadan Ofis/Oyun/Turbo fan kontrolü ve kurulduğu her Windows PC'ye oto-uyum.</p>
+      </div>
+    </div>
+
+    <h2 class="sec-title">🛠️ 3 Adımda Kurulum</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Telefona Kur (Android)</h4>
+        <p>Yukarıdan <strong>Android APK İndir</strong> butonuna dokun ve indirilen <code>Meleven-M11.apk</code> dosyasını kur. PC olmadan da anında kullanmaya başla!</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Windows PC'ye Kur</h4>
+        <p><strong>Windows PC İndir</strong> ile ZIP'i indirip klasöre çıkar, içindeki <code>run-m11-driver.bat</code> dosyasına çift tıkla (Python 3 yüklü olması yeterlidir).</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>Tek Tıkla Eşleştir</h4>
+        <p>Telefon ve PC aynı Wi-Fi'dayken (veya internetsiz telefon Hotspot'u ile) mobildeki <strong>🔗 Bağlan → 🔍 Wi-Fi Bul</strong> tuşuna bas!</p>
+      </div>
+    </div>
+
+    <footer>
+      <div>Meleven driver (M11) — Windows &amp; Android</div>
+      <div><a href="https://github.com/tmelih356-star/Meleven-driver-M11" target="_blank" rel="noopener">github.com/tmelih356-star/Meleven-driver-M11</a></div>
+    </footer>
+  </div>
+
+  <script>
+    (function() {
+      const ua = navigator.userAgent || "";
+      const isAndroid = /Android/i.test(ua);
+      const isWin = /Windows/i.test(ua);
+      const cAnd = document.getElementById("cardAndroid");
+      const cWin = document.getElementById("cardWindows");
+      if (isAndroid) {
+        cAnd.classList.add("recommended");
+      } else if (isWin) {
+        cWin.classList.add("recommended");
+        document.getElementById("btnDlPc").className = "btn btn-primary";
+        document.getElementById("btnDlApk").className = "btn btn-ghost";
+      } else {
+        cAnd.classList.add("recommended");
+      }
+
+      fetch("https://api.github.com/repos/tmelih356-star/Meleven-driver-M11/releases/latest")
+        .then(r => r.ok ? r.json() : null)
+        .then(rel => {
+          if (!rel) return;
+          const badge = document.getElementById("liveVerBadge");
+          const dt = rel.published_at ? new Date(rel.published_at).toLocaleDateString("tr-TR") : "";
+          badge.textContent = `● Canlı Sürüm${dt ? " · " + dt : ""}`;
+          const apk = (rel.assets || []).find(a => (a.name || "").endsWith(".apk"));
+          if (apk && apk.browser_download_url) {
+            document.getElementById("btnDlApk").href = apk.browser_download_url;
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
