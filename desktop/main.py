@@ -107,7 +107,7 @@ from win32_touchpad import (
 from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
-APP_VERSION = "9.0"
+APP_VERSION = "9.1"
 ENGINE = Win32Engine()
 LED_RUNNER = KeyboardLedEffectRunner()
 STATE_LOCK = threading.Lock()

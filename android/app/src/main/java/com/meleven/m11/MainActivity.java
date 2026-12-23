@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/9.1");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
