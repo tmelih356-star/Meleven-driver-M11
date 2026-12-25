@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -327,12 +328,15 @@ class MediaDownloaderService:
                             self._active_jobs[jid]["progress"] = 99
                             self._active_jobs[jid]["message"] = "Dosya hazırlanıyor..."
 
+            has_ff = bool(shutil.which("ffmpeg"))
             if mode == "audio":
                 ydl_fmt = "bestaudio[ext=m4a]/bestaudio/best"
             elif mode == "mp4_720":
                 ydl_fmt = "best[height<=720][ext=mp4][vcodec!=none][acodec!=none]/best[height<=720][ext=mp4]/best[height<=720]/best"
+            elif has_ff:
+                ydl_fmt = "best[ext=mp4][vcodec!=none][acodec!=none]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
             else:
-                ydl_fmt = "best[ext=mp4][vcodec!=none][acodec!=none]/best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best"
+                ydl_fmt = "best[ext=mp4][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/best[ext=mp4]/best"
 
             out_tmpl = str(out_dir / "%(title).75s-%(id)s.%(ext)s")
             opts = {
@@ -436,13 +440,24 @@ class MediaDownloaderService:
                         return p
         return None
 
-    def open_downloads_folder(self) -> dict[str, Any]:
+    def open_downloads_folder(self, item_id: str = "") -> dict[str, Any]:
         d = _download_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        target_file: Path | None = self.get_file_path(item_id) if item_id else None
         try:
-            os.startfile(str(d))
-            return {"ok": True, "path": str(d)}
-        except Exception as e:
-            return {"ok": False, "error": str(e)}
+            if target_file and target_file.is_file():
+                norm_f = os.path.normpath(str(target_file))
+                subprocess.Popen(["explorer.exe", f"/select,{norm_f}"])
+                return {"ok": True, "path": norm_f, "message": f"📂 Dosya klasörde gösterildi: {target_file.name}"}
+            norm_d = os.path.normpath(str(d))
+            subprocess.Popen(["explorer.exe", norm_d])
+            return {"ok": True, "path": norm_d, "message": f"📂 İndirilenler klasörü açıldı: {norm_d}"}
+        except Exception:
+            try:
+                os.startfile(str(d))
+                return {"ok": True, "path": str(d), "message": f"📂 Klasör açıldı: {d}"}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
 
 
 MEDIA_DOWNLOADER = MediaDownloaderService()

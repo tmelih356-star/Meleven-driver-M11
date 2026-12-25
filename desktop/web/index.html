@@ -1052,7 +1052,16 @@
                     <option value="sound">🔊 Sadece Ses</option>
                     <option value="silent">🔕 Sessiz</option>
                   </select>
+                  <select id="selPcPlanTone" class="dark-select">
+                    <option value="meleven">⚡ Meleven Dijital</option>
+                    <option value="crystal">💎 Kristal Çan</option>
+                    <option value="urgent">🚨 Güçlü Alarm</option>
+                    <option value="soft">🌊 Yumuşak Dalga</option>
+                    <option value="classic">🔔 Klasik Zil</option>
+                  </select>
+                  <button id="btnPcPlanTestTone" class="btn btn-ghost btn-xs" type="button" title="Seçili Sesi Dinle">🔊</button>
                   <button id="btnPcAddPlan" class="btn btn-primary btn-xs" type="button">+ Ekle</button>
+                  <button id="btnPcCancelPlanEdit" class="btn btn-ghost btn-xs hidden" type="button">Vazgeç</button>
                 </div>
                 <div id="pcPlanList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
               </div>
@@ -1168,6 +1177,14 @@
                   <button id="btnCrSave" class="btn btn-primary btn-xs" type="button">💾 Kaydet &amp; Oto-Çek</button>
                   <button id="btnCrCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
                 </div>
+              </div>
+
+              <div id="crReconnectBanner" class="card accent-card hidden" style="margin-bottom:14px;border-color:rgba(0,230,100,0.55);background:linear-gradient(135deg,rgba(0,230,100,0.14),rgba(7,14,10,0.96));">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                  <strong id="crRecTitle" style="font-size:13px;color:var(--accent,#00e664);">📡 İnternet Bağlandı — Çevrimdışı Rapor</strong>
+                  <button id="btnCrDismissRep" class="btn btn-ghost btn-xs" type="button">✓ Tamam</button>
+                </div>
+                <div id="crRecBody" style="font-size:12px;line-height:1.45;"></div>
               </div>
 
               <div class="card" style="margin-bottom:14px;">
@@ -1365,7 +1382,7 @@
             <div class="card">
               <div class="card-kicker">YETKİ, YENİLEME &amp; HAKKINDA</div>
               <div class="info-table" style="grid-template-columns:130px 1fr;">
-                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v10.0</strong></div>
+                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v11.0</strong></div>
                 <div class="info-key">Yetki Durumu:</div><div id="setAdminStatus" class="info-val text-green">Kontrol ediliyor...</div>
                 <div class="info-key">Sıradaki Not:</div><div class="info-val text-muted">Özel Logo Tasarımı &amp; Final Mobil Uygulama</div>
               </div>
@@ -1550,6 +1567,7 @@
             <div style="display:flex;gap:6px;">
               <input id="inpSpCustStatus" class="dark-input" type="text" placeholder="Saat veya Durum (örn: 21:00 veya Canlı)" style="flex:1;" />
               <button id="btnSpCustSave" class="btn btn-primary btn-xs" type="button">💾 Takibe Ekle</button>
+              <button id="btnSpCustCancel" class="btn btn-ghost btn-xs" type="button">Vazgeç</button>
             </div>
           </div>
 

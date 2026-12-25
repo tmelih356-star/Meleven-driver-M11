@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "10.0"
+APP_VERSION = "11.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -1294,7 +1294,7 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/media/open-folder":
-            self._send_json(MEDIA_DOWNLOADER.open_downloads_folder())
+            self._send_json(MEDIA_DOWNLOADER.open_downloads_folder(str(data.get("id", ""))))
             return
 
         if path == "/api/goodbyedpi/toggle":
@@ -1381,6 +1381,14 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/creator/delete":
             self._send_json(CREATOR_STUDIO.delete_account(str(data.get("id", ""))))
+            return
+
+        if path == "/api/creator/dismiss-report":
+            self._send_json(CREATOR_STUDIO.dismiss_reconnect_report())
+            return
+
+        if path == "/api/planner/sync":
+            self._send_json(DAILY_PLANNER.sync_merge(data.get("items"), data.get("deletedIds")))
             return
 
         if path == "/api/app/self-update":

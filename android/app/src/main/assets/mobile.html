@@ -21,13 +21,24 @@
       --green-dim: rgba(0, 230, 100, 0.14); --text: #f3f8f5; --muted: #8aa395;
       --danger: #ff4d6d; --warn: #f59e0b;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-    html { background: #040706; min-height: 100%; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea, [contenteditable="true"], .allow-select {
+      -webkit-user-select: text !important; user-select: text !important;
+      -webkit-touch-callout: default !important;
+    }
+    img, a, button { -webkit-user-drag: none; }
+    html { background: #040706; min-height: 100%; overflow-x: hidden; overscroll-behavior-y: none; touch-action: manipulation; }
     body {
       background: radial-gradient(circle at 50% -40px, rgba(0, 230, 100, 0.17) 0%, rgba(0, 230, 100, 0.04) 30%, #040706 62%);
       background-color: var(--bg); background-attachment: fixed; color: var(--text);
       padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(98px + env(safe-area-inset-bottom, 0px));
-      max-width: 500px; margin: 0 auto; overscroll-behavior-y: contain;
+      max-width: 500px; margin: 0 auto; overscroll-behavior-y: none; overflow-x: hidden;
     }
     body.has-custom-bg { background: transparent !important; background-color: transparent !important; }
 
@@ -109,8 +120,9 @@
     @keyframes paneIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     .card {
       background: linear-gradient(165deg, rgba(16, 27, 21, 0.92) 0%, rgba(9, 15, 12, 0.96) 100%);
-      border: 1px solid var(--border-soft); border-radius: 17px; padding: 15px; margin-bottom: 13px;
+      border: 1px solid var(--border-soft); border-radius: 17px; padding: 14px; margin-bottom: 13px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      overflow: hidden; max-width: 100%;
     }
     .card.alert { border-color: rgba(0, 230, 100, 0.6); box-shadow: 0 0 26px rgba(0, 230, 100, 0.18); }
     .kicker {
@@ -118,10 +130,10 @@
       font-size: 10.2px; font-weight: 800; letter-spacing: 0.95px; color: var(--green); margin-bottom: 11px;
     }
     .kicker::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); flex-shrink: 0; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .btn {
       border: 1px solid #1f3328; background: linear-gradient(180deg, #121f18, #0c1510); color: var(--text);
       padding: 10px 11px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -283,29 +295,42 @@
     .hw-sl-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.8px; margin-top: 10px; }
     .hw-sl-head strong { color: var(--green); font-variant-numeric: tabular-nums; }
 
-    /* FLOATING GLASSMORPHIC BOTTOM NAVIGATION DOCK */
+    /* FLOATING OBSIDIAN-EMERALD BOTTOM NAVIGATION DOCK (v11.0 REDESIGN) */
     .mob-tab-bar {
-      position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 999;
-      background: rgba(8, 15, 11, 0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(0, 230, 100, 0.24); border-radius: 20px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      display: flex; align-items: stretch; gap: 2px;
+      position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 999;
+      background: linear-gradient(180deg, rgba(11, 21, 16, 0.95), rgba(5, 10, 8, 0.98));
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(0, 230, 100, 0.24); border-radius: 22px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex; align-items: stretch; gap: 4px;
       overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-      max-width: 480px; margin: 0 auto; padding: 5px;
+      max-width: 476px; margin: 0 auto; padding: 5px 6px;
     }
     .mob-tab-bar::-webkit-scrollbar { display: none; }
     .mob-tab {
-      flex: 1 0 50px; min-width: 50px; background: transparent; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      padding: 6px 2px; border-radius: 13px; cursor: pointer; font-size: 8.8px; font-weight: 800; transition: 0.16s ease;
+      flex: 1 0 54px; min-width: 54px; background: transparent; border: 1px solid transparent; color: #7fa08d;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 7px 4px 6px; border-radius: 15px; cursor: pointer; font-size: 9.6px; font-weight: 800;
+      letter-spacing: 0.2px; position: relative; transition: all 0.18s cubic-bezier(.22,1,.36,1);
     }
-    .mob-tab:active { transform: scale(0.92); }
-    .mob-tab .ico { font-size: 17px; line-height: 1; height: 19px; display: grid; place-items: center; }
-    .mob-tab .ico img { width: 19px; height: 19px; display: block; }
+    .mob-tab:active { transform: scale(0.93); }
+    .mob-tab .ico { width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; }
+    .mob-tab .ico svg {
+      width: 19px; height: 19px; stroke: currentColor; fill: none;
+      stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block;
+    }
+    .mob-tab .ico img { width: 20px; height: 20px; display: block; object-fit: contain; }
     .mob-tab.active {
-      color: var(--green); background: rgba(0, 230, 100, 0.16);
-      box-shadow: inset 0 0 0 1px rgba(0, 230, 100, 0.35);
+      color: var(--green);
+      background: linear-gradient(180deg, rgba(0, 230, 100, 0.18), rgba(0, 230, 100, 0.07));
+      border-color: rgba(0, 230, 100, 0.42);
+      box-shadow: 0 0 16px rgba(0, 230, 100, 0.16), inset 0 1px 0 rgba(0, 230, 100, 0.25);
     }
+    .mob-tab.active::before {
+      content: ""; position: absolute; top: 0; left: 26%; right: 26%; height: 2.5px;
+      border-radius: 0 0 4px 4px; background: var(--green); box-shadow: 0 0 10px var(--green);
+    }
+    .mob-tab.active .ico svg { filter: drop-shadow(0 0 6px rgba(0, 230, 100, 0.55)); }
 
     /* LOL LIVE CHAMPION SELECT STUDIO */
     .lol-cs-banner {
@@ -649,11 +674,11 @@
     /* ===== UNIVERSAL MELEVEN OBSIDIAN-EMERALD CUSTOM PICKER SHEET (REPLACES ALL NATIVE SELECTS!) ===== */
     select.m11-native-hidden { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
     .m11-sel-btn {
-      display: inline-flex; align-items: center; justify-content: space-between; gap: 7px;
-      width: 100%; min-height: 38px; padding: 8px 11px; border-radius: 11px;
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 5px;
+      width: 100%; min-width: 0; max-width: 100%; min-height: 37px; padding: 7px 9px; border-radius: 11px;
       background: linear-gradient(180deg, #0b1510, #070e0a);
       border: 1px solid rgba(0, 230, 100, 0.26); color: var(--text);
-      font-size: 12.5px; font-weight: 800; cursor: pointer; text-align: left;
+      font-size: 11.6px; font-weight: 800; cursor: pointer; text-align: left; overflow: hidden;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .m11-sel-btn:active, .m11-sel-btn.open {
@@ -1066,9 +1091,9 @@
           <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/></svg></span>
           <span class="cep-lbl">İndir</span>
         </button>
-        <button id="phBtn-pomo" class="cep-btn" type="button" onclick="switchPhoneSub('pomo')" title="Odak &amp; Pomodoro">
-          <span class="cep-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6M12 3v2"/></svg></span>
-          <span class="cep-lbl">Odak</span>
+        <button id="phBtn-appfinder" class="cep-btn" type="button" onclick="switchPhoneSub('appfinder')" title="Telefondaki Uygulamaları Bul &amp; Aç">
+          <span class="cep-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5M11 8.5v5"/></svg></span>
+          <span class="cep-lbl">Uygulama Bul</span>
         </button>
         <button id="phBtn-habits" class="cep-btn" type="button" onclick="switchPhoneSub('habits')" title="Alışkanlık &amp; Su">
           <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M12 3c-1.5 3.5-6 6.2-6 11a6 6 0 0 0 12 0c0-4.8-4.5-7.5-6-11Z"/><path d="m9.5 14.5 1.8 1.8 3.5-3.8"/></svg></span>
@@ -1085,32 +1110,40 @@
       </aside>
       <div class="cep-content">
 
-    <!-- UNIFIED HUB: DEFTER + PLAN & HIZLI NOT + EKSİKLER (#3, #2, #7) -->
+    <!-- UNIFIED HUB: DEFTER + PLAN & NOT + EKSİKLER + ODAK (#2, #3, #5, #10, #12) -->
     <div id="phSub-hub">
-      <div class="grid3" style="margin-bottom:9px;">
-        <button id="hubBtn-notes" class="btn sm primary" onclick="switchHubPane('notes')">📓 Defter</button>
-        <button id="hubBtn-plan" class="btn sm" onclick="switchHubPane('plan')">📅 Plan &amp; Not</button>
-        <button id="hubBtn-missing" class="btn sm" onclick="switchHubPane('missing')">🛒 Eksikler</button>
+      <div class="grid4" style="margin-bottom:9px;">
+        <button id="hubBtn-notes" class="btn sm primary" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('notes')">📓 Defter</button>
+        <button id="hubBtn-plan" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('plan')">📅 Plan</button>
+        <button id="hubBtn-pomo" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('pomo')">⏱ Odak</button>
+        <button id="hubBtn-missing" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('missing')">🛒 Eksik</button>
       </div>
 
-      <!-- HUB PANE 1: DÜZ DEFTERİM -->
+      <!-- HUB PANE 1: DÜZ DEFTERİM (100% OFFLINE + YENİ BAŞLIK KUTUSU!) -->
       <div id="hubPane-notes">
         <div class="card">
           <div class="row" style="margin-bottom:8px;">
-            <div class="kicker" style="margin:0;">📓 DEFTERİM (PC + MOBİL SENKRON)</div>
-            <button class="btn primary sm" onclick="addMobNotebookPage()">+ Başlık</button>
+            <div class="kicker" style="margin:0;">📓 DEFTERİM (ÇEVRİMDIŞI + PC)</div>
+            <button class="btn primary sm" onclick="toggleMobNbNewBox(true)">+ Başlık</button>
+          </div>
+          <div id="mobNbNewBox" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;">
+            <input id="mobNbNewTitleInp" class="inp" type="text" placeholder="Yeni başlık adı yaz (örn: Ders, Fikirler...)" style="margin-bottom:7px;padding:9px 11px;font-size:12.5px;" onkeydown="if(event.key==='Enter')confirmMobNbCreate()" />
+            <div class="grid2">
+              <button class="btn primary sm" onclick="confirmMobNbCreate()">✓ Başlık Aç</button>
+              <button class="btn sm" onclick="toggleMobNbNewBox(false)">Vazgeç</button>
+            </div>
           </div>
           <div id="mobNbStrip" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
           <div class="row" style="gap:6px;margin-bottom:8px;">
-            <input id="mobNbTitle" class="inp" type="text" placeholder="Sayfa başlığı..." style="flex:1;font-weight:800;" oninput="scheduleMobNbSave()" />
+            <input id="mobNbTitle" class="inp" type="text" placeholder="Sayfa başlığı..." style="flex:1;min-width:0;font-weight:800;" oninput="scheduleMobNbSave()" />
             <button class="btn danger sm" onclick="delMobNotebookPage()" title="Sayfayı Sil">🗑</button>
           </div>
-          <textarea id="mobNbContent" class="inp" rows="10" placeholder="İstediğin notları düz defter gibi yaz... İnternetsiz çalışır, PC'ye bağlanınca otomatik eşitlenir." style="resize:vertical;line-height:1.55;font-family:inherit;" oninput="scheduleMobNbSave()"></textarea>
-          <div id="mobNbSyncStatus" style="font-size:10px;color:var(--muted);margin-top:5px;">Cihazda kayıtlı · PC bağlanınca senkron olur</div>
+          <textarea id="mobNbContent" class="inp" rows="10" placeholder="İstediğin notları düz defter gibi yaz... İnternetsiz çalışır, anında kaydedilir." style="resize:vertical;line-height:1.55;font-family:inherit;" oninput="scheduleMobNbSave()"></textarea>
+          <div id="mobNbSyncStatus" style="font-size:10px;color:var(--muted);margin-top:5px;">✓ Cihazda kayıtlı (internetsiz çalışır)</div>
         </div>
       </div>
 
-      <!-- HUB PANE 2: BİRLEŞİK PLANLAYICI & HIZLI NOTLAR (İSTERSEN SÜRE/HATIRLATMA EKLE!) -->
+      <!-- HUB PANE 2: BİRLEŞİK PLANLAYICI & HIZLI NOTLAR (DÜZENLENEBİLİR + ÖZEL ALARM SESLERİ!) -->
       <div id="hubPane-plan" class="hidden">
         <div class="card">
           <div class="row" style="margin-bottom:8px;">
@@ -1126,16 +1159,17 @@
               <option value="📅 Plan">📅 Plan</option>
               <option value="🎮 Oyun">🎮 Oyun</option>
             </select>
-            <button class="btn primary sm" style="padding:9px 15px;" onclick="addMobPlan()">+ Ekle</button>
+            <button id="btnMobPlanSave" class="btn primary sm" style="padding:9px 14px;flex-shrink:0;" onclick="addMobPlan()">+ Ekle</button>
+            <button id="btnMobPlanCancelEdit" class="btn sm hidden" style="padding:9px 10px;flex-shrink:0;" onclick="cancelMobPlanEdit()">Vazgeç</button>
           </div>
           <div class="hw-tog-row" style="padding:6px 2px;margin-bottom:7px;">
-            <div>
+            <div style="min-width:0;">
               <div class="hw-tog-lbl" style="font-size:12px;">⏰ Saat / Hatırlatma Ekle</div>
-              <div class="hw-tog-sub">Kapalı = Süresiz hızlı not · Açık = Tarih, saat ve telefon bildirimi</div>
+              <div class="hw-tog-sub">Kapalı = Süresiz hızlı not · Açık = Tarih, saat ve özel sesli bildirim</div>
             </div>
             <label class="m-sw"><input id="chkMobPlanUseTime" type="checkbox" onchange="toggleMobPlanTimeFields(this.checked)" /><span></span></label>
           </div>
-          <div id="mobPlanTimeFields" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:9px;">
+          <div id="mobPlanTimeFields" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:9px;overflow:hidden;">
             <div class="grid2" style="margin-bottom:7px;">
               <button id="btnMobPlanDays" type="button" class="m11-sel-btn" onclick="openM11CalSheet()">
                 <span id="lblMobPlanDays" class="m11-sel-lbl">📅 Her Gün</span><span class="m11-sel-chev">▾</span>
@@ -1159,9 +1193,19 @@
                 <option value="silent">🔕 Sessiz</option>
               </select>
             </div>
+            <div class="row" style="gap:6px;margin-bottom:7px;">
+              <select id="mobPlanSoundTone" class="m-sel" style="flex:1;">
+                <option value="meleven">⚡ Meleven Dijital</option>
+                <option value="crystal">💎 Kristal Çan</option>
+                <option value="urgent">🚨 Güçlü Alarm</option>
+                <option value="soft">🌊 Yumuşak Dalga</option>
+                <option value="classic">🔔 Klasik Zil</option>
+              </select>
+              <button class="btn sm" style="padding:8px 11px;flex-shrink:0;" onclick="previewMobAlarmTone()" title="Sesi &amp; Titreşimi Test Et">🔊 Test</button>
+            </div>
             <button class="btn sm" style="width:100%;" onclick="openPhoneSystemNotifSettings()">🔔 Telefonun Bildirim Ayarlarını Aç</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:9px;">
+          <div class="grid4" style="gap:5px;margin-bottom:9px;">
             <button id="plFlt-all" class="btn sm primary" style="padding:5px 4px;font-size:10.5px;" onclick="setMobPlanFilter('all')">Tümü</button>
             <button id="plFlt-timed" class="btn sm" style="padding:5px 4px;font-size:10.5px;" onclick="setMobPlanFilter('timed')">⏰ Saatli</button>
             <button id="plFlt-note" class="btn sm" style="padding:5px 4px;font-size:10.5px;" onclick="setMobPlanFilter('note')">📝 Not</button>
@@ -1171,7 +1215,33 @@
         </div>
       </div>
 
-      <!-- HUB PANE 3: EKSİKLER LİSTESİ (100% OFFLINE + PC SENKRON!) -->
+      <!-- HUB PANE 3: ODAKLANMA & POMODORO (NOTLARLA BİRLEŞİK #2!) -->
+      <div id="hubPane-pomo" class="hidden">
+        <div class="card">
+          <div class="row" style="margin-bottom:6px;">
+            <div class="kicker" style="margin:0;">⏱ ODAKLANMA (POMODORO)</div>
+            <span id="phPomoStreak" style="font-size:10.5px;font-weight:900;color:#facc15;">Bugün: 0 seans</span>
+          </div>
+          <div id="phPomoTaskBanner" class="hidden" style="padding:7px 9px;border-radius:10px;background:rgba(0,230,100,0.12);border:1px solid rgba(0,230,100,0.4);margin-bottom:8px;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span id="phPomoTaskLbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🎯 Odak Görevi</span>
+            <button class="btn sm" style="padding:2px 6px;font-size:10px;" onclick="clearPhPomoTask()">✕</button>
+          </div>
+          <div class="grid3" style="margin-bottom:8px;">
+            <button id="phPm-25" class="btn sm active" onclick="setPhPomoPreset(25,'Çalışma (25 dk)')">🍅 25 dk</button>
+            <button id="phPm-50" class="btn sm" onclick="setPhPomoPreset(50,'Derin Odak (50 dk)')">🔥 50 dk</button>
+            <button id="phPm-5" class="btn sm" onclick="setPhPomoPreset(5,'Kısa Mola (5 dk)')">☕ 5 dk Mola</button>
+          </div>
+          <div id="phPomoLbl" style="text-align:center;font-size:11.5px;font-weight:800;color:var(--muted);">Çalışma (25 dk)</div>
+          <div id="phPomoBig" class="ph-pomo-digits">25:00</div>
+          <div class="ct-prog-track" style="height:7px;margin-bottom:11px;"><div id="phPomoBar" class="ct-prog-fill" style="width:100%;background:var(--green);"></div></div>
+          <div class="grid2">
+            <button id="phPomoGo" class="btn primary" onclick="togglePhPomo()">▶ Başlat</button>
+            <button class="btn" onclick="resetPhPomo()">↺ Sıfırla</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HUB PANE 4: EKSİKLER LİSTESİ (100% OFFLINE + PC SENKRON!) -->
       <div id="hubPane-missing" class="hidden">
         <div class="card">
           <div class="row" style="margin-bottom:8px;">
@@ -1201,10 +1271,11 @@
         </div>
         <div id="mobSpCatBar" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
 
-        <div class="row" style="gap:5px;margin-bottom:8px;">
-          <input id="mobSpFavInp" class="inp" type="text" placeholder="Favori takım ekle (GS, FB, T1...)" style="flex:1;padding:7px 9px;font-size:12px;" />
+        <div class="row" style="gap:5px;margin-bottom:6px;">
+          <input id="mobSpFavInp" class="inp" type="text" placeholder="Favori takım ekle (GS, FB, T1...)" style="flex:1;min-width:0;padding:7px 9px;font-size:12px;" />
           <button class="btn sm" onclick="addMobSpFavTeam()">⭐</button>
         </div>
+        <div id="mobSpFavTeamsRow" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
 
         <div id="mobSpCustForm" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:9px;">
           <select id="mobSpCustCat" class="m-sel" style="margin-bottom:6px;">
@@ -1219,9 +1290,10 @@
             <input id="mobSpCustH" class="inp" type="text" placeholder="1. Takım" />
             <input id="mobSpCustA" class="inp" type="text" placeholder="2. Takım" />
           </div>
-          <div class="row" style="gap:6px;">
-            <input id="mobSpCustSt" class="inp" type="text" placeholder="Saat / Canlı" style="flex:1;" />
+          <input id="mobSpCustSt" class="inp" type="text" placeholder="Saat / Canlı" style="margin-bottom:7px;" />
+          <div class="grid2">
             <button class="btn primary sm" onclick="addMobSpCustom()">💾 Ekle</button>
+            <button class="btn sm" onclick="cancelMobSpCustom()">Vazgeç</button>
           </div>
         </div>
 
@@ -1275,25 +1347,18 @@
       </div>
     </div>
 
-    <!-- PHONE SUB 2: STANDALONE POMODORO FOCUS STUDIO -->
-    <div id="phSub-pomo" class="hidden">
+    <!-- PHONE SUB 2: MOBILE-ONLY INSTALLED PHONE APP FINDER & LAUNCHER (#8) -->
+    <div id="phSub-appfinder" class="hidden">
       <div class="card">
-        <div class="row" style="margin-bottom:6px;">
-          <div class="kicker" style="margin:0;">🍅 ODAKLANMA (POMODORO)</div>
-          <span id="phPomoStreak" style="font-size:10.5px;font-weight:900;color:#facc15;">Bugün: 0 seans</span>
+        <div class="row" style="margin-bottom:8px;">
+          <div class="kicker" style="margin:0;">📲 TELEFON UYGULAMA BULUCU</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="mobPhoneAppCnt" style="font-size:10.5px;color:var(--green);font-weight:800;">0 uygulama</span>
+            <button class="btn sm" style="padding:4px 8px;" onclick="loadInstalledPhoneApps(true)" title="Listeyi Yenile">↻</button>
+          </div>
         </div>
-        <div class="grid3" style="margin-bottom:8px;">
-          <button id="phPm-25" class="btn sm active" onclick="setPhPomoPreset(25,'Çalışma (25 dk)')">🍅 25 dk</button>
-          <button id="phPm-50" class="btn sm" onclick="setPhPomoPreset(50,'Derin Odak (50 dk)')">🔥 50 dk</button>
-          <button id="phPm-5" class="btn sm" onclick="setPhPomoPreset(5,'Kısa Mola (5 dk)')">☕ 5 dk Mola</button>
-        </div>
-        <div id="phPomoLbl" style="text-align:center;font-size:11.5px;font-weight:800;color:var(--muted);">Çalışma (25 dk)</div>
-        <div id="phPomoBig" class="ph-pomo-digits">25:00</div>
-        <div class="ct-prog-track" style="height:7px;margin-bottom:11px;"><div id="phPomoBar" class="ct-prog-fill" style="width:100%;background:var(--green);"></div></div>
-        <div class="grid2">
-          <button id="phPomoGo" class="btn primary" onclick="togglePhPomo()">▶ Başlat</button>
-          <button class="btn" onclick="resetPhPomo()">↺ Sıfırla</button>
-        </div>
+        <input id="mobPhoneAppSearch" class="inp" type="search" placeholder="Telefondaki uygulamayı ara (WhatsApp, Instagram, Kamera...)" style="margin-bottom:9px;" oninput="renderInstalledPhoneApps(this.value)" />
+        <div id="mobPhoneAppList" style="display:flex;flex-direction:column;gap:6px;max-height:58vh;overflow-y:auto;"></div>
       </div>
     </div>
 
@@ -2190,15 +2255,15 @@
     let mCdRun = false, mCdRem = 300, mCdTimer = null;
 
     const TAB_DEFS = {
-      phone:   { ico: "📱", lbl: "Cep",      sub: "Defter, Eksikler, Pomodoro, Alışkanlık & Araçlar", standalone: true },
-      system:  { ico: "📊", lbl: "Sistem",   sub: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
-      games:   { ico: "🎮", lbl: "Oyun",     sub: "LoL & CS2 Oto Kabul, Şampiyon Seçimi & ARAM" },
-      devices: { ico: "🔌", lbl: "Donanım",  sub: "Blic T60 RGB, Laptop Işığı & Fare Makro" },
+      phone:   { ico: `<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>`, lbl: "Cep",      sub: "Defter, Plan, Odak, Uygulama Bul & Araçlar", standalone: true },
+      system:  { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`, lbl: "Sistem",   sub: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
+      games:   { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M7.5 12h3M9 10.5v3M15.5 11.2h.01M17.5 12.8h.01"/></svg>`, lbl: "Oyun",     sub: "LoL & CS2 Oto Kabul, Şampiyon Seçimi & ARAM" },
+      devices: { ico: `<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>`, lbl: "Donanım",  sub: "Blic T60 RGB, Laptop Işığı & Fare Makro" },
       monster: { ico: `<img src="monster-logo.svg" alt="Monster" />`, lbl: "Monster", sub: "Monster Abra A5 Fan, Profil & 144Hz" },
-      apps:    { ico: "🪟", lbl: "Uygulama", sub: "Anında Uygulama Aç/Kapat & Süreler" },
-      series:  { ico: "🎬", lbl: "Sosyal",   sub: "Sosyal Medya · Diziler & YouTube Kanalları" },
-      mail:    { ico: "📧", lbl: "Mail",     sub: "Maillerim Özel Kutusu" },
-      connect: { ico: "🔗", lbl: "Bağlan",   sub: "PC Bağlantısı, Oto/Manuel Mod & Tema", standalone: true },
+      apps:    { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>`, lbl: "Uygulama", sub: "Anında PC Uygulama Aç/Kapat & Süreler" },
+      series:  { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><polygon points="10,9 15.5,12 10,15"/></svg>`, lbl: "Sosyal",   sub: "Sosyal Medya · Diziler & YouTube Kanalları" },
+      mail:    { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>`, lbl: "Mail",     sub: "Maillerim Özel Kutusu" },
+      connect: { ico: `<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-5.66l2.34-2.34a4 4 0 0 1 5.66 5.66L16.5 13.2"/><path d="M14 10a4 4 0 0 1 0 5.66l-2.34 2.34a4 4 0 0 1-5.66-5.66L7.5 10.8"/></svg>`, lbl: "Bağlan",   sub: "PC Bağlantısı, Oto/Manuel Mod & Tema", standalone: true },
     };
     let pcConnected = false;
     let mobAutoConnect = localStorage.getItem("m11_mob_autoconn") !== "0";
@@ -2270,7 +2335,7 @@
       renderBottomTabs(ord, lastServerTabEnabled);
       if (pcConnected) post("/api/settings", { phoneTabsOrder: ord }).catch(() => {});
     }
-    const CEP_DEFAULT_ORDER = ["hub", "sports", "watch", "dl", "pomo", "habits", "wallet", "tools"];
+    const CEP_DEFAULT_ORDER = ["hub", "sports", "watch", "dl", "appfinder", "habits", "wallet", "tools"];
     let mobCepPrefs = phLoad("m11_mob_cep_prefs", { order: CEP_DEFAULT_ORDER.slice(), hidden: {} });
     function applyMobCepRailOrder() {
       const rail = $("cepRail"); if (!rail) return;
@@ -4551,24 +4616,40 @@
 
     function switchHubPane(pane) {
       hubPane = pane;
-      ["notes", "plan", "missing"].forEach(k => {
+      ["notes", "plan", "pomo", "missing"].forEach(k => {
         $(`hubPane-${k}`)?.classList.toggle("hidden", k !== pane);
         const btn = $(`hubBtn-${k}`);
         if (btn) btn.classList.toggle("primary", k === pane);
       });
       if (pane === "notes") { renderMobNotebooks(); renderPhNotes(); }
       if (pane === "plan") loadMobPlanner();
+      if (pane === "pomo") renderPhPomo();
       if (pane === "missing") renderMobMissing();
+    }
+
+    function startFocusOnNote(title) {
+      const b = $("phPomoTaskBanner"), lbl = $("phPomoTaskLbl");
+      if (b && lbl) {
+        lbl.textContent = `🎯 ${title || "Odak Görevi"}`;
+        b.classList.remove("hidden");
+      }
+      switchPhoneSub("hub");
+      switchHubPane("pomo");
+      if (!phPomoRun) togglePhPomo();
+    }
+    function clearPhPomoTask() {
+      $("phPomoTaskBanner")?.classList.add("hidden");
     }
 
     function switchPhoneSub(sub) {
       // Backwards-compatibility aliases for unified hub!
-      if (sub === "notebook" || sub === "notes") { sub = "hub"; switchHubPane("notes"); }
-      else if (sub === "plan") { sub = "hub"; switchHubPane("plan"); }
-      else if (sub === "missing") { sub = "hub"; switchHubPane("missing"); }
+      if (sub === "notebook" || sub === "notes") { sub = "hub"; hubPane = "notes"; }
+      else if (sub === "plan") { sub = "hub"; hubPane = "plan"; }
+      else if (sub === "pomo") { sub = "hub"; hubPane = "pomo"; }
+      else if (sub === "missing") { sub = "hub"; hubPane = "missing"; }
       phSub = sub;
       $("cepRail")?.classList.remove("expanded");
-      ["hub", "sports", "watch", "dl", "pomo", "habits", "wallet", "tools"].forEach(k => {
+      ["hub", "sports", "watch", "dl", "appfinder", "habits", "wallet", "tools"].forEach(k => {
         $(`phSub-${k}`)?.classList.toggle("hidden", k !== sub);
         $(`phBtn-${k}`)?.classList.toggle("active", k === sub);
       });
@@ -4576,9 +4657,67 @@
       if (sub === "sports") loadMobSports(false);
       if (sub === "watch") loadMobWatch();
       if (sub === "dl") loadMobMediaStatus();
+      if (sub === "appfinder") loadInstalledPhoneApps(false);
       if (sub === "habits") { renderPhWater(); renderPhHabits(); }
       if (sub === "wallet") renderPhExpenses();
       if (sub === "tools" && ($("phPwdOut")?.textContent || "—") === "—") genPhPassword();
+    }
+
+    // ===== MOBILE-ONLY INSTALLED PHONE APP FINDER & LAUNCHER (#8) =====
+    let mobPhoneAppsCache = [];
+    function loadInstalledPhoneApps(force = false) {
+      const listEl = $("mobPhoneAppList");
+      if (!listEl) return;
+      if (window.M11Android && window.M11Android.getInstalledPhoneApps) {
+        try {
+          const raw = window.M11Android.getInstalledPhoneApps(!!force);
+          mobPhoneAppsCache = JSON.parse(raw || "[]");
+        } catch { mobPhoneAppsCache = []; }
+        renderInstalledPhoneApps($("mobPhoneAppSearch")?.value || "");
+      } else {
+        if ($("mobPhoneAppCnt")) $("mobPhoneAppCnt").textContent = "APK gerekli";
+        listEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:14px 6px;">Telefondaki yüklü uygulamaları bulup açma özelliği Meleven Android uygulamasında (APK) çalışır.</div>`;
+      }
+    }
+    function renderInstalledPhoneApps(query = "") {
+      const listEl = $("mobPhoneAppList"); if (!listEl) return;
+      const q = String(query || "").trim().toLowerCase();
+      const filtered = q
+        ? mobPhoneAppsCache.filter(a => (a.name || "").toLowerCase().includes(q) || (a.pkg || "").toLowerCase().includes(q))
+        : mobPhoneAppsCache;
+      if ($("mobPhoneAppCnt")) $("mobPhoneAppCnt").textContent = `${filtered.length} uygulama`;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:14px 6px;">${q ? "Aramana uygun uygulama bulunamadı." : "Uygulama listesi boş."}</div>`;
+        return;
+      }
+      const slice = filtered.slice(0, 60);
+      listEl.innerHTML = slice.map(a => `
+        <div class="hw-dev-row" style="margin-bottom:0;padding:8px 10px;" onclick="launchInstalledPhoneApp('${esc(a.pkg)}','${esc(a.name).replace(/'/g, "\\'")}')">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            <img data-app-ico="${esc(a.pkg)}" alt="" style="width:34px;height:34px;border-radius:10px;background:#0a1610;border:1px solid #1d3227;object-fit:cover;flex-shrink:0;" />
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
+              <div style="font-size:9.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.pkg)}</div>
+            </div>
+          </div>
+          <span style="font-size:10.5px;font-weight:900;color:var(--green);flex-shrink:0;">Aç ↗</span>
+        </div>`).join("");
+      if (window.M11Android && window.M11Android.getPhoneAppIcon) {
+        requestAnimationFrame(() => {
+          listEl.querySelectorAll("img[data-app-ico]").forEach(img => {
+            try {
+              const src = window.M11Android.getPhoneAppIcon(img.dataset.appIco);
+              if (src) img.src = src;
+            } catch {}
+          });
+        });
+      }
+    }
+    function launchInstalledPhoneApp(pkg, name) {
+      if (window.M11Android && window.M11Android.launchPhoneApp) {
+        const ok = window.M11Android.launchPhoneApp(pkg);
+        say(ok ? `🚀 ${name || pkg} açılıyor...` : "Uygulama açılamadı.");
+      }
     }
 
     // ===== MOBILE LIVE SPORTS ACCORDION & TAB CUSTOMIZER (#4, #6) =====
@@ -4734,8 +4873,15 @@
       renderMobSports();
     }
 
+    function renderMobSportsFavTeams() {
+      const row = $("mobSpFavTeamsRow"); if (!row) return;
+      row.innerHTML = (mobSpFavTeams || []).map(t =>
+        `<span class="m11-chip" style="padding:3px 8px;font-size:10.5px;">⭐ ${esc(t)} <button type="button" onclick="removeMobSpFavTeam('${esc(t).replace(/'/g, "\\'")}')">✕</button></span>`
+      ).join("");
+    }
     function renderMobSports() {
       renderMobSportsCatBar();
+      renderMobSportsFavTeams();
       const box = $("mobSpList"); if (!box) return;
       if (!mobSpMatches.length) {
         box.innerHTML = `<div style="text-align:center;padding:12px;">Bu kategoride şu an maç yok — <strong>+ Ekle</strong> ile istediğin sporu ekleyebilirsin!</div>`;
@@ -4754,18 +4900,24 @@
       box.innerHTML = Array.from(groups.values()).map(g => {
         const isOpen = mobSpOpenGroup === g.key;
         const safeK = esc(g.key).replace(/'/g, "\\'");
-        const body = isOpen ? `<div style="margin-top:8px;">` + g.list.slice(0, 20).map(m => `
+        const body = isOpen ? `<div style="margin-top:8px;">` + g.list.slice(0, 20).map(m => {
+          const isCust = !!(m.isCustom || String(m.id || "").startsWith("cust_"));
+          return `
           <div onclick="openMobSpDetail('${esc(m.id)}')" style="padding:8px 9px;border-radius:11px;margin-bottom:6px;background:#050b08;border:1px solid ${m.isLive ? "rgba(255,77,109,0.6)" : (m.isFavorite ? "rgba(250,204,21,0.55)" : "#192d22")};">
             <div class="row" style="margin-bottom:4px;">
               <span style="font-size:10px;font-weight:900;color:${m.isLive ? "#ff6b7a" : "var(--green)"};">${esc(m.statusLabel)}</span>
-              <button class="btn sm" style="padding:2px 6px;font-size:11px;" onclick="event.stopPropagation();toggleMobSpFav('${esc(m.id)}')">${m.isFavorite ? "⭐" : "☆"}</button>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button class="btn sm" style="padding:2px 6px;font-size:11px;" onclick="event.stopPropagation();toggleMobSpFav('${esc(m.id)}')">${m.isFavorite ? "⭐" : "☆"}</button>
+                ${isCust ? `<button class="btn sm danger" style="padding:2px 7px;font-size:11px;" onclick="event.stopPropagation();delMobSpCustom('${esc(m.id)}')" title="Sil">🗑</button>` : ""}
+              </div>
             </div>
             <div class="row" style="gap:6px;">
               <span style="flex:1;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.homeName)}</span>
               <strong style="padding:2px 8px;border-radius:7px;background:#0d1a14;color:${m.isLive ? "#ff6b7a" : "#fff"};font-size:13px;">${esc(m.homeScore)} : ${esc(m.awayScore)}</strong>
               <span style="flex:1;font-size:12px;font-weight:800;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.awayName)}</span>
             </div>
-          </div>`).join("") + `</div>` : "";
+          </div>`;
+        }).join("") + `</div>` : "";
         return `
           <div style="padding:10px;border-radius:13px;margin-bottom:7px;background:#07110c;border:1px solid ${isOpen ? "var(--green)" : "#1a2f24"};">
             <div class="row" style="cursor:pointer;" onclick="toggleMobSpGroup('${safeK}')">
@@ -4798,6 +4950,28 @@
       say(`⭐ '${t}' favorilere eklendi!`);
       loadMobSports(false);
     }
+    async function removeMobSpFavTeam(t) {
+      if (pcConnected) { try { await post("/api/sports/favorite-team", { action: "remove", team: t }); } catch {} }
+      mobSpFavTeams = mobSpFavTeams.filter(x => x.toLowerCase() !== String(t).toLowerCase());
+      phSave("m11_mob_sp_fav_teams", mobSpFavTeams);
+      say(`'${t}' favorilerden kaldırıldı.`);
+      loadMobSports(false);
+    }
+    function cancelMobSpCustom() {
+      if ($("mobSpCustLg")) $("mobSpCustLg").value = "";
+      if ($("mobSpCustH")) $("mobSpCustH").value = "";
+      if ($("mobSpCustA")) $("mobSpCustA").value = "";
+      if ($("mobSpCustSt")) $("mobSpCustSt").value = "";
+      $("mobSpCustForm")?.classList.add("hidden");
+    }
+    async function delMobSpCustom(id) {
+      mobSpCustom = mobSpCustom.filter(x => x.id !== id);
+      phSave("m11_mob_sp_custom", mobSpCustom);
+      if (pcConnected) { try { await post("/api/sports/delete-custom", { id }); } catch {} }
+      $("mobSpDetailBox")?.classList.add("hidden");
+      say("🗑 Özel maç silindi!");
+      loadMobSports(false);
+    }
     async function addMobSpCustom() {
       const h = ($("mobSpCustH")?.value || "").trim();
       if (!h) { say("Takım adı yaz!"); return; }
@@ -4808,10 +4982,10 @@
         homeScore: "-", awayScore: "-", statusLabel: ($("mobSpCustSt")?.value || "Yaklaşan").trim(),
         isLive: ($("mobSpCustSt")?.value || "").toLowerCase().includes("canlı"), isCustom: true,
       };
-      if (pcConnected) { try { await post("/api/sports/custom-match", { cat: item.cat, sportName: item.leagueName, homeName: item.homeName, awayName: item.awayName, statusLabel: item.statusLabel }); } catch {} }
+      if (pcConnected) { try { await post("/api/sports/custom-match", { id: item.id, cat: item.cat, sportName: item.leagueName, homeName: item.homeName, awayName: item.awayName, statusLabel: item.statusLabel }); } catch {} }
       mobSpCustom.unshift(item); phSave("m11_mob_sp_custom", mobSpCustom);
-      $("mobSpCustForm")?.classList.add("hidden");
-      $("mobSpCustH").value = ""; $("mobSpCustA").value = "";
+      mobSpOpenGroup = item.leagueName;
+      cancelMobSpCustom();
       say("🏅 Maç takibe eklendi!");
       loadMobSports(false);
     }
@@ -5210,13 +5384,38 @@
         say("Telefon Ayarları → Uygulamalar → Meleven M11 → Bildirimler yolundan açıp kapatabilirsin.");
       }
     }
+    let mobPlanDeletedIds = phLoad("m11_mob_plan_del", []);
+    let mobEditingPlanId = "";
+    const TONE_LBL_MAP = { meleven: "⚡ Meleven", crystal: "💎 Kristal", urgent: "🚨 Alarm", soft: "🌊 Yumuşak", classic: "🔔 Klasik" };
+
+    function previewMobAlarmTone() {
+      const tone = $("mobPlanSoundTone")?.value || "meleven";
+      const style = $("mobPlanAlertStyle")?.value || "sound_vibrate";
+      if (window.M11Android && window.M11Android.previewAlarmTone) {
+        window.M11Android.previewAlarmTone(tone, style === "silent" ? "sound_vibrate" : style);
+        say(`🔊 ${TONE_LBL_MAP[tone] || "Ses"} test ediliyor...`);
+        return;
+      }
+      phBeep();
+      say("🔊 Test sesi çalındı!");
+    }
+
     function syncAllNativePlanAlarms(items) {
       if (!window.M11Android) return;
       (items || []).forEach(p => {
         try {
           const times = (Array.isArray(p.times) && p.times.length) ? p.times : (p.time ? [p.time] : []);
           const wantMob = times.length > 0 && (p.notifyTarget === "mobile" || p.notifyTarget === "both") && !p.doneToday;
-          if (wantMob && window.M11Android.schedulePlanAlarmV2) {
+          if (wantMob && window.M11Android.schedulePlanAlarmV3) {
+            window.M11Android.schedulePlanAlarmV3(
+              String(p.id), String(p.title || "Plan Vakti"),
+              JSON.stringify(p.dates || (p.date ? [p.date] : [])),
+              JSON.stringify(p.weekdays || []),
+              JSON.stringify(times),
+              String(p.alertStyle || "sound_vibrate"),
+              String(p.soundTone || "meleven")
+            );
+          } else if (wantMob && window.M11Android.schedulePlanAlarmV2) {
             window.M11Android.schedulePlanAlarmV2(
               String(p.id), String(p.title || "Plan Vakti"),
               JSON.stringify(p.dates || (p.date ? [p.date] : [])),
@@ -5236,8 +5435,21 @@
       renderMobPlanDraftChips();
       if (pcConnected) {
         try {
-          const r = await get("/api/planner");
-          if (r && Array.isArray(r.items)) { mobPlanCache = r.items; phSave("m11_mob_planner", mobPlanCache); }
+          // Non-destructive 2-way merge! Offline phone notes NEVER get wiped when PC connects (#10)
+          const r = await post("/api/planner/sync", { items: mobPlanCache, deletedIds: mobPlanDeletedIds });
+          if (r && Array.isArray(r.items)) {
+            const delSet = new Set([...(mobPlanDeletedIds || []), ...(r.deletedIds || [])]);
+            mobPlanDeletedIds = Array.from(delSet).slice(-300);
+            const map = new Map();
+            [...mobPlanCache, ...r.items].forEach(it => {
+              if (!it || !it.id || delSet.has(it.id)) return;
+              const prev = map.get(it.id);
+              if (!prev || Number(it.updatedAt || 0) >= Number(prev.updatedAt || 0)) map.set(it.id, it);
+            });
+            mobPlanCache = Array.from(map.values());
+            phSave("m11_mob_planner", mobPlanCache);
+            phSave("m11_mob_plan_del", mobPlanDeletedIds);
+          }
         } catch {}
       }
       renderMobPlanner();
@@ -5249,6 +5461,34 @@
       return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : "Her Gün";
     }
     const ALERT_LBL_MAP = { sound_vibrate: "🔊+📳 Ses & Titreşim", vibrate: "📳 Titreşim", sound: "🔊 Ses", silent: "🔕 Sessiz" };
+    function editMobPlan(id) {
+      const p = mobPlanCache.find(x => x.id === id);
+      if (!p) return;
+      mobEditingPlanId = p.id;
+      if ($("mobPlanTitle")) $("mobPlanTitle").value = p.title || "";
+      if ($("mobPlanTag")) $("mobPlanTag").value = p.tag || "💡 Genel";
+      const times = (Array.isArray(p.times) && p.times.length) ? p.times.slice() : (p.time ? [p.time] : []);
+      const hasT = times.length > 0;
+      if ($("chkMobPlanUseTime")) $("chkMobPlanUseTime").checked = hasT;
+      toggleMobPlanTimeFields(hasT);
+      mobDraftTimes = hasT ? times : ["20:00"];
+      mobDraftDates = Array.isArray(p.dates) ? p.dates.slice() : (p.date ? [p.date] : []);
+      mobDraftWds = Array.isArray(p.weekdays) ? p.weekdays.slice() : [];
+      renderMobPlanDraftChips();
+      if ($("mobPlanTarget")) $("mobPlanTarget").value = p.notifyTarget || "both";
+      if ($("mobPlanAlertStyle")) $("mobPlanAlertStyle").value = p.alertStyle || "sound_vibrate";
+      if ($("mobPlanSoundTone")) $("mobPlanSoundTone").value = p.soundTone || "meleven";
+      if ($("btnMobPlanSave")) $("btnMobPlanSave").textContent = "💾 Güncelle";
+      $("btnMobPlanCancelEdit")?.classList.remove("hidden");
+      $("mobPlanTitle")?.focus();
+      $("mobPlanTitle")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    function cancelMobPlanEdit() {
+      mobEditingPlanId = "";
+      if ($("mobPlanTitle")) $("mobPlanTitle").value = "";
+      if ($("btnMobPlanSave")) $("btnMobPlanSave").textContent = "+ Ekle";
+      $("btnMobPlanCancelEdit")?.classList.add("hidden");
+    }
     async function addMobPlan() {
       const title = ($("mobPlanTitle")?.value || "").trim();
       if (!title) { say("Bir not veya plan yaz!"); return; }
@@ -5259,53 +5499,54 @@
       const weekdays = useTime ? mobDraftWds.slice() : [];
       const notifyTarget = useTime ? ($("mobPlanTarget")?.value || "both") : "none";
       const alertStyle = useTime ? ($("mobPlanAlertStyle")?.value || "sound_vibrate") : "silent";
-      $("mobPlanTitle").value = "";
-      if (pcConnected) {
-        const r = await post("/api/planner/save", { title, tag, useTime, dates, weekdays, times, notifyTarget, alertStyle });
-        if (r && r.ok) {
-          mobPlanCache = r.items || [];
-          phSave("m11_mob_planner", mobPlanCache);
-          renderMobPlanner();
-          syncAllNativePlanAlarms(mobPlanCache);
-          say(r.message || "Eklendi!");
-          return;
-        }
-      }
+      const soundTone = useTime ? ($("mobPlanSoundTone")?.value || "meleven") : "meleven";
+      const editId = mobEditingPlanId || "";
+      const nowMs = Date.now();
       const dLbl = !useTime ? "Not" : (dates.length ? dates.slice(0, 2).map(fmtMobPlanDate).join(", ") : (weekdays.length ? weekdays.map(w => WD_NAMES[w]).join(", ") : "Her Gün"));
+      const itemId = editId || `pl_${nowMs}_${Math.random().toString(36).slice(2, 5)}`;
+      const prevItem = editId ? mobPlanCache.find(x => x.id === editId) : null;
       const newPlan = {
-        id: `pl_${Date.now()}`, title, tag, hasTime: useTime,
+        id: itemId, title, tag, hasTime: useTime,
         date: dates[0] || "", dates, weekdays, dateLabel: dLbl,
-        time: times[0] || "", times, notifyTarget, alertStyle,
+        time: times[0] || "", times, notifyTarget, alertStyle, soundTone,
         alertStyleLabel: ALERT_LBL_MAP[alertStyle] || "🔊+📳 Ses & Titreşim",
+        soundToneLabel: TONE_LBL_MAP[soundTone] || "⚡ Meleven",
         notifyLabel: !useTime ? "📝 Süresiz Not" : (notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil"))),
-        doneToday: false,
+        doneToday: prevItem ? !!prevItem.doneToday : false,
+        updatedAt: nowMs,
       };
-      mobPlanCache.unshift(newPlan);
+      if (editId) {
+        mobPlanCache = mobPlanCache.map(x => x.id === editId ? newPlan : x);
+      } else {
+        mobPlanCache.unshift(newPlan);
+      }
       phSave("m11_mob_planner", mobPlanCache);
+      cancelMobPlanEdit();
       renderMobPlanner();
       syncAllNativePlanAlarms(mobPlanCache);
-      say(useTime ? `📅 Plan kaydedildi (${times.join(", ")})!` : "📝 Hızlı not kaydedildi!");
+      say(editId ? "✏️ Kayıt güncellendi!" : (useTime ? `📅 Plan kaydedildi (${times.join(", ")})!` : "📝 Hızlı not kaydedildi!"));
+      if (pcConnected) {
+        post("/api/planner/save", { id: itemId, title, tag, useTime, dates, weekdays, times, notifyTarget, alertStyle, soundTone }).catch(() => {});
+      }
     }
     async function toggleMobPlan(id) {
-      if (pcConnected) {
-        const r = await post("/api/planner/toggle", { id });
-        if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); syncAllNativePlanAlarms(mobPlanCache); return; }
-      }
       const it = mobPlanCache.find(x => x.id === id);
-      if (it) it.doneToday = !it.doneToday;
+      if (it) { it.doneToday = !it.doneToday; it.updatedAt = Date.now(); }
       phSave("m11_mob_planner", mobPlanCache);
       renderMobPlanner();
       syncAllNativePlanAlarms(mobPlanCache);
+      if (pcConnected) { post("/api/planner/toggle", { id }).catch(() => {}); }
     }
     async function delMobPlan(id) {
       if (window.M11Android && window.M11Android.cancelPlanAlarm) { try { window.M11Android.cancelPlanAlarm(String(id)); } catch {} }
-      if (pcConnected) {
-        const r = await post("/api/planner/delete", { id });
-        if (r && r.ok) { mobPlanCache = r.items || []; phSave("m11_mob_planner", mobPlanCache); renderMobPlanner(); return; }
-      }
+      if (!mobPlanDeletedIds.includes(id)) mobPlanDeletedIds.push(id);
+      mobPlanDeletedIds = mobPlanDeletedIds.slice(-300);
       mobPlanCache = mobPlanCache.filter(x => x.id !== id);
       phSave("m11_mob_planner", mobPlanCache);
+      phSave("m11_mob_plan_del", mobPlanDeletedIds);
+      if (mobEditingPlanId === id) cancelMobPlanEdit();
       renderMobPlanner();
+      if (pcConnected) { post("/api/planner/delete", { id }).catch(() => {}); }
     }
     function renderMobPlanner() {
       const box = $("mobPlanList"); if (!box) return;
@@ -5319,19 +5560,24 @@
       box.innerHTML = list.map(p => {
         const times = (Array.isArray(p.times) && p.times.length) ? p.times : (p.time ? [p.time] : []);
         const hasT = times.length > 0;
-        const aLbl = hasT ? ` · ${ALERT_LBL_MAP[p.alertStyle] || "🔊+📳"}` : "";
+        const aLbl = hasT ? ` · ${ALERT_LBL_MAP[p.alertStyle] || "🔊+📳"} · ${TONE_LBL_MAP[p.soundTone] || "⚡ Meleven"}` : "";
+        const safeT = esc(p.title).replace(/'/g, "\\'");
         return `
         <div class="ph-item-row ${p.doneToday ? "done" : ""}" style="align-items:center;">
           <button class="ph-chk ${p.doneToday ? "on" : ""}" onclick="toggleMobPlan('${esc(p.id)}')">${p.doneToday ? "✓" : ""}</button>
-          ${hasT ? `<div style="flex-shrink:0;text-align:center;min-width:48px;">
+          ${hasT ? `<div style="flex-shrink:0;text-align:center;min-width:46px;">
             <strong style="font-size:12px;color:var(--green);font-variant-numeric:tabular-nums;display:block;">${esc(times.slice(0, 2).join(", "))}${times.length > 2 ? ` +${times.length - 2}` : ""}</strong>
             <span style="font-size:9px;color:var(--muted);">${esc(p.dateLabel || fmtMobPlanDate(p.date))}</span>
           </div>` : `<span style="font-size:14px;flex-shrink:0;">📝</span>`}
           <div style="flex:1;min-width:0;">
             <div class="ph-txt" style="font-size:12.5px;font-weight:800;word-break:break-word;">${esc(p.title)}</div>
-            <div style="font-size:9.8px;color:var(--muted);">${esc(p.tag || (hasT ? "📅 Plan" : "💡 Genel"))} · ${esc(p.notifyLabel || (hasT ? "" : "Süresiz Not"))}${esc(aLbl)}</div>
+            <div style="font-size:9.6px;color:var(--muted);">${esc(p.tag || (hasT ? "📅 Plan" : "💡 Genel"))} · ${esc(p.notifyLabel || (hasT ? "" : "Süresiz Not"))}${esc(aLbl)}</div>
           </div>
-          <button class="btn sm danger" style="padding:4px 7px;" onclick="delMobPlan('${esc(p.id)}')">✕</button>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button class="btn sm" style="padding:4px 6px;font-size:11px;" onclick="startFocusOnNote('${safeT}')" title="Bu notta Odaklan">⏱</button>
+            <button class="btn sm" style="padding:4px 6px;font-size:11px;" onclick="editMobPlan('${esc(p.id)}')" title="Düzenle">✏️</button>
+            <button class="btn sm danger" style="padding:4px 6px;font-size:11px;" onclick="delMobPlan('${esc(p.id)}')" title="Sil">✕</button>
+          </div>
         </div>`;
       }).join("");
     }
@@ -5558,16 +5804,16 @@
 
     function renderMobNotebooks() {
       const strip = $("mobNbStrip"); if (!strip) return;
-      const activeList = mobNbAll.filter(x => !x.deleted).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      let activeList = mobNbAll.filter(x => !x.deleted).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      // Auto-seed a clean starter page so Defter is ALWAYS immediately usable offline! (#12)
       if (!activeList.length) {
-        strip.innerHTML = `<span style="font-size:11px;color:var(--muted);">Henüz başlık yok — '+ Başlık' ile sayfa aç!</span>`;
-        mobActiveNbId = "";
-        if ($("mobNbTitle") && document.activeElement !== $("mobNbTitle")) $("mobNbTitle").value = "";
-        if ($("mobNbContent") && document.activeElement !== $("mobNbContent")) $("mobNbContent").value = "";
-        return;
+        const starter = { id: `nb_${Date.now()}_init`, title: "İlk Notum", content: "", deleted: false, updatedAt: Date.now() };
+        mobNbAll.unshift(starter);
+        phSave("m11_sync_notebooks", mobNbAll);
+        activeList = [starter];
       }
       if (!mobActiveNbId || !activeList.some(x => x.id === mobActiveNbId)) mobActiveNbId = activeList[0].id;
-      strip.innerHTML = activeList.map(n => `<button class="mob-nb-chip ${n.id === mobActiveNbId ? "active" : ""}" onclick="selectMobNb('${esc(n.id)}')">${esc(n.title || "Başlıksız")}</button>`).join("");
+      strip.innerHTML = activeList.map(n => `<button class="mob-nb-chip ${n.id === mobActiveNbId ? "active" : ""}" data-nb-chip="${esc(n.id)}" onclick="selectMobNb('${esc(n.id)}')">${esc(n.title || "Başlıksız")}</button>`).join("");
       const cur = activeList.find(x => x.id === mobActiveNbId);
       if (cur) {
         if ($("mobNbTitle") && document.activeElement !== $("mobNbTitle")) $("mobNbTitle").value = cur.title || "";
@@ -5577,35 +5823,48 @@
 
     function selectMobNb(id) { mobActiveNbId = id; renderMobNotebooks(); }
 
-    function addMobNotebookPage() {
+    function toggleMobNbNewBox(show) {
+      const box = $("mobNbNewBox"), inp = $("mobNbNewTitleInp");
+      if (!box) return;
+      box.classList.toggle("hidden", !show);
+      if (show && inp) { inp.value = ""; setTimeout(() => inp.focus(), 50); }
+    }
+    function confirmMobNbCreate() {
+      const title = ($("mobNbNewTitleInp")?.value || "").trim() || "Yeni Başlık";
       const id = `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      mobNbAll.unshift({ id, title: "Yeni Başlık", content: "", deleted: false, updatedAt: Date.now() });
+      mobNbAll.unshift({ id, title, content: "", deleted: false, updatedAt: Date.now() });
       mobActiveNbId = id;
       phSave("m11_sync_notebooks", mobNbAll);
+      toggleMobNbNewBox(false);
       renderMobNotebooks();
-      $("mobNbTitle")?.focus();
-      $("mobNbTitle")?.select();
+      if ($("mobNbTitle")) $("mobNbTitle").value = title;
+      if ($("mobNbContent")) { $("mobNbContent").value = ""; $("mobNbContent").focus(); }
+      if ($("mobNbSyncStatus")) $("mobNbSyncStatus").textContent = pcConnected ? "PC ile eşitleniyor..." : "✓ Cihazda açıldı (internetsiz)";
+      say(`📓 '${title}' başlığı açıldı!`);
       syncMobNotesWithPc();
     }
+    function addMobNotebookPage() { toggleMobNbNewBox(true); }
 
     function scheduleMobNbSave() {
-      clearTimeout(mobNbSaveTmr);
-      mobNbSaveTmr = setTimeout(() => {
-        const title = ($("mobNbTitle")?.value || "").trim() || "Başlıksız";
-        const content = $("mobNbContent")?.value || "";
-        let cur = mobNbAll.find(x => x.id === mobActiveNbId && !x.deleted);
-        if (!cur) {
-          mobActiveNbId = `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          cur = { id: mobActiveNbId, title, content, deleted: false, updatedAt: Date.now() };
-          mobNbAll.unshift(cur);
-        } else {
-          cur.title = title; cur.content = content; cur.updatedAt = Date.now();
-        }
+      // Save immediately to localStorage on every keystroke so offline edits are NEVER lost! (#12)
+      const title = ($("mobNbTitle")?.value || "").trim() || "Başlıksız";
+      const content = $("mobNbContent")?.value || "";
+      let cur = mobNbAll.find(x => x.id === mobActiveNbId && !x.deleted);
+      if (!cur) {
+        mobActiveNbId = `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        cur = { id: mobActiveNbId, title, content, deleted: false, updatedAt: Date.now() };
+        mobNbAll.unshift(cur);
         phSave("m11_sync_notebooks", mobNbAll);
         renderMobNotebooks();
-        if ($("mobNbSyncStatus")) $("mobNbSyncStatus").textContent = pcConnected ? "PC ile eşitleniyor..." : "Cihazda kaydedildi (çevrimdışı)";
-        syncMobNotesWithPc();
-      }, 450);
+      } else {
+        cur.title = title; cur.content = content; cur.updatedAt = Date.now();
+        phSave("m11_sync_notebooks", mobNbAll);
+        const chip = document.querySelector(`[data-nb-chip="${mobActiveNbId}"]`);
+        if (chip) chip.textContent = title;
+      }
+      if ($("mobNbSyncStatus")) $("mobNbSyncStatus").textContent = pcConnected ? "✓ Kaydedildi · PC ile eşitleniyor..." : "✓ Cihazda kaydedildi (internetsiz)";
+      clearTimeout(mobNbSaveTmr);
+      mobNbSaveTmr = setTimeout(() => syncMobNotesWithPc(), 600);
     }
 
     function delMobNotebookPage() {
@@ -6262,6 +6521,7 @@
       mobPlanMin: "DAKİKA SEÇ (00–59)",
       mobPlanTarget: "BİLDİRİM HEDEFİ",
       mobPlanAlertStyle: "SES & TİTREŞİM",
+      mobPlanSoundTone: "ÖZEL ALARM SESİ",
       mobSpCustCat: "SPOR KATEGORİSİ",
       phExpCat: "HARCAMA KATEGORİSİ",
       mCtFinishAct: "SÜRE BİTİNCE NE OLSUN?",
@@ -6354,6 +6614,13 @@
     function initMelevenCustomSelects() {
       document.querySelectorAll("select").forEach(upgradeNativeSelect);
     }
+
+    // 100% Native App Feel: block long-press web selection/context menu outside text inputs (#13)
+    document.addEventListener("contextmenu", (e) => {
+      if (!e.target || !e.target.closest("input, textarea, [contenteditable='true']")) {
+        e.preventDefault();
+      }
+    });
 
     activeTab = "phone";
     initMobPlan24hSelects();

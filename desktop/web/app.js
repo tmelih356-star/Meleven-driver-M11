@@ -4564,6 +4564,13 @@ function bindV7SportsAndRemote() {
     setStatus(r.message || "Takım eklendi");
     loadPcSports(false);
   });
+  if ($("btnSpCustCancel")) $("btnSpCustCancel").addEventListener("click", () => {
+    if ($("inpSpCustHome")) $("inpSpCustHome").value = "";
+    if ($("inpSpCustAway")) $("inpSpCustAway").value = "";
+    if ($("inpSpCustStatus")) $("inpSpCustStatus").value = "";
+    if ($("inpSpCustLeague")) $("inpSpCustLeague").value = "";
+    $("spCustomMatchCard")?.classList.add("hidden");
+  });
   if ($("btnSpCustSave")) $("btnSpCustSave").addEventListener("click", async () => {
     const r = await apiPost("/api/sports/custom-match", {
       cat: $("selSpCustCat")?.value || "esports",
@@ -5115,7 +5122,20 @@ function renderCreatorStudio(d) {
   _setDeltaBadge("crDelReposts", an.deltaReposts);
   _setDeltaBadge("crDelComments", an.deltaComments, " yorum");
   if ($("crPeriodMeta") && an.periodLabel) {
-    $("crPeriodMeta").textContent = `🟢 ${an.periodLabel} · Arka plan oto-toplama (30 dk)`;
+    const netTxt = d.isOnline === false
+      ? `📡 Çevrimdışı (${d.offlineSince || "şimdi"}'den beri) · İnternet açılınca oto-toplanacak`
+      : `🟢 ${an.periodLabel} · Arka plan oto-toplama aktif`;
+    $("crPeriodMeta").textContent = netTxt;
+  }
+  const repBox = $("crReconnectBanner");
+  if (repBox) {
+    if (d.reconnectReport && d.reconnectReport.summary) {
+      repBox.classList.remove("hidden");
+      if ($("crRecTitle")) $("crRecTitle").textContent = d.reconnectReport.title || "📡 Çevrimdışı Takip Raporu Hazır!";
+      if ($("crRecBody")) $("crRecBody").textContent = `${d.reconnectReport.summary} (Çevrimdışı: ${d.reconnectReport.offlineSince || "--"} → ${d.reconnectReport.collectedAt || "--"})`;
+    } else {
+      repBox.classList.add("hidden");
+    }
   }
   if ($("crInsightsList")) {
     $("crInsightsList").innerHTML = (an.insights || []).map((t) => `<div>• ${escapeHtml(t)}</div>`).join("");
@@ -5274,6 +5294,9 @@ function bindFaz3Modules() {
     renderCrActivityFeed();
   }));
   document.querySelectorAll(".cr-notif-jump").forEach((b) => b.addEventListener("click", () => openExternalLink(b.dataset.url)));
+  if ($("btnCrDismissRep")) $("btnCrDismissRep").addEventListener("click", async () => {
+    renderCreatorStudio(await apiPost("/api/creator/dismiss-report", {}));
+  });
   if ($("btnCrRefreshAll")) $("btnCrRefreshAll").addEventListener("click", async () => {
     setStatus("Tüm sosyal medya hesapları otomatik taranıyor...");
     const r = await apiPost("/api/creator/refresh-all", { period: crPeriod });
@@ -5414,8 +5437,13 @@ function renderMediaJobsAndHistory(d) {
             <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(h.title || h.fileName)}</div>
             <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(h.fileName)} · ${escapeHtml(h.sizeText || "")}</div>
           </div>
-          ${h.exists ? `<a class="btn btn-ghost btn-xs" href="/api/media/file?id=${encodeURIComponent(h.id)}" download style="text-decoration:none;">⬇</a>` : ""}
+          ${h.exists ? `<button type="button" class="btn btn-ghost btn-xs" data-media-folder="${escapeHtml(h.id)}" title="Klasörde Göster">📂</button>` : ""}
+          ${h.exists ? `<a class="btn btn-ghost btn-xs" href="/api/media/file?id=${encodeURIComponent(h.id)}" download style="text-decoration:none;" title="İndir">⬇</a>` : ""}
         </div>`).join("");
+      hBox.querySelectorAll("[data-media-folder]").forEach((b) => b.addEventListener("click", async () => {
+        const r = await apiPost("/api/media/open-folder", { id: b.dataset.mediaFolder });
+        setStatus(r.ok ? (r.message || "📂 Klasör açıldı!") : (r.error || "Klasör açılamadı."));
+      }));
     }
   }
 }
@@ -5437,22 +5465,66 @@ async function loadGoodbyeDpiStatus() {
   } catch {}
 }
 
+let pcPlannerItemsCache = [];
+let pcEditingPlanId = "";
+const _seenPcSoundIds = new Set();
+
+function playPcAlarmTone(tone = "meleven") {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const seqs = {
+      crystal: [[880, 0.14], [1109, 0.14], [1319, 0.16], [1760, 0.28]],
+      urgent:  [[960, 0.16], [720, 0.16], [960, 0.16], [720, 0.18], [1046, 0.22]],
+      soft:    [[440, 0.22], [554, 0.22], [659, 0.34]],
+      classic: [[784, 0.16], [988, 0.28]],
+      meleven: [[587, 0.13], [784, 0.13], [1047, 0.26]],
+    };
+    const notes = seqs[tone] || seqs.meleven;
+    let t = ctx.currentTime + 0.02;
+    notes.forEach(([freq, dur]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = tone === "urgent" ? "sawtooth" : "sine";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+      t += dur + 0.04;
+    });
+  } catch {}
+}
+
 async function loadPcPlanner() {
   try {
     const d = await apiGet("/api/planner");
     renderPcPlanner(d.items || []);
+    (d.soundEvents || []).forEach((ev) => {
+      if (ev && ev.id && !_seenPcSoundIds.has(ev.id)) {
+        _seenPcSoundIds.add(ev.id);
+        if (ev.alertStyle === "sound_vibrate" || ev.alertStyle === "sound") {
+          playPcAlarmTone(ev.soundTone || "meleven");
+        }
+      }
+    });
   } catch {}
 }
 
 function renderPcPlanner(items) {
+  pcPlannerItemsCache = Array.isArray(items) ? items : [];
   const box = $("pcPlanList");
   if (!box) return;
-  if ($("pcPlanCount")) $("pcPlanCount").textContent = `${items.length} plan`;
-  if (!items.length) {
+  if ($("pcPlanCount")) $("pcPlanCount").textContent = `${pcPlannerItemsCache.length} plan`;
+  if (!pcPlannerItemsCache.length) {
     box.innerHTML = `<div class="text-muted" style="font-size:11.5px;text-align:center;padding:10px;">Henüz günlük plan yok. Saat ve bildirim hedefini seçip ekleyebilirsin!</div>`;
     return;
   }
-  box.innerHTML = items.map((p) => {
+  box.innerHTML = pcPlannerItemsCache.map((p) => {
     const ts = (Array.isArray(p.times) && p.times.length) ? p.times : (p.time ? [p.time] : []);
     return `
     <div class="mi-row ${p.doneToday ? "done" : ""}">
@@ -5463,15 +5535,30 @@ function renderPcPlanner(items) {
       </div>
       <div style="flex:1;min-width:0;">
         <div class="mi-txt" style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.title)}</div>
-        <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}${ts.length && p.alertStyleLabel ? ` · ${escapeHtml(p.alertStyleLabel)}` : ""}</div>
+        <div style="font-size:10px;color:var(--text-sec);">${escapeHtml(p.notifyLabel || "")}${ts.length && p.alertStyleLabel ? ` · ${escapeHtml(p.alertStyleLabel)}` : ""}${ts.length && p.soundToneLabel ? ` · ${escapeHtml(p.soundToneLabel)}` : ""}</div>
       </div>
-      <button type="button" class="btn btn-danger btn-xs" data-pl-del="${escapeHtml(p.id)}">✕</button>
+      <button type="button" class="btn btn-ghost btn-xs" data-pl-edit="${escapeHtml(p.id)}" title="Düzenle">✏️</button>
+      <button type="button" class="btn btn-danger btn-xs" data-pl-del="${escapeHtml(p.id)}" title="Sil">✕</button>
     </div>`;
   }).join("");
 
   box.querySelectorAll("[data-pl-tog]").forEach((b) => b.addEventListener("click", async () => {
     const r = await apiPost("/api/planner/toggle", { id: b.dataset.plTog });
     renderPcPlanner(r.items || []);
+  }));
+  box.querySelectorAll("[data-pl-edit]").forEach((b) => b.addEventListener("click", () => {
+    const p = pcPlannerItemsCache.find((x) => x.id === b.dataset.plEdit);
+    if (!p) return;
+    pcEditingPlanId = p.id;
+    if ($("inpPcPlanTitle")) $("inpPcPlanTitle").value = p.title || "";
+    if ($("inpPcPlanDate")) $("inpPcPlanDate").value = p.date || "";
+    if ($("inpPcPlanTime")) $("inpPcPlanTime").value = p.time || "20:00";
+    if ($("selPcPlanTarget")) $("selPcPlanTarget").value = p.notifyTarget || "both";
+    if ($("selPcPlanAlert")) $("selPcPlanAlert").value = p.alertStyle || "sound_vibrate";
+    if ($("selPcPlanTone")) $("selPcPlanTone").value = p.soundTone || "meleven";
+    if ($("btnPcAddPlan")) $("btnPcAddPlan").textContent = "💾 Güncelle";
+    $("btnPcCancelPlanEdit")?.classList.remove("hidden");
+    $("inpPcPlanTitle")?.focus();
   }));
   box.querySelectorAll("[data-pl-del]").forEach((b) => b.addEventListener("click", async () => {
     const r = await apiPost("/api/planner/delete", { id: b.dataset.plDel });
@@ -5481,7 +5568,10 @@ function renderPcPlanner(items) {
 
 function bindFaz2Tools() {
 
-  if ($("btnMediaOpenFolder")) $("btnMediaOpenFolder").addEventListener("click", () => apiPost("/api/media/open-folder", {}));
+  if ($("btnMediaOpenFolder")) $("btnMediaOpenFolder").addEventListener("click", async () => {
+    const r = await apiPost("/api/media/open-folder", {});
+    setStatus(r.ok ? (r.message || "📂 İndirilenler klasörü açıldı!") : (r.error || "Klasör açılamadı."));
+  });
   if ($("btnMediaInspect")) $("btnMediaInspect").addEventListener("click", async () => {
     const u = ($("inpMediaUrl")?.value || "").trim();
     if (!u) { setStatus("Önce bir video veya resim linki yapıştır!"); return; }
@@ -5549,6 +5639,22 @@ function bindFaz2Tools() {
     b.classList.toggle("btn-primary", pcPlanSelectedWds.has(wd));
     b.classList.toggle("btn-ghost", !pcPlanSelectedWds.has(wd));
   }));
+  if ($("btnPcPlanTestTone")) $("btnPcPlanTestTone").addEventListener("click", () => {
+    playPcAlarmTone($("selPcPlanTone")?.value || "meleven");
+    setStatus("🔊 Seçili alarm sesi test ediliyor...");
+  });
+  const resetPcPlanEdit = () => {
+    pcEditingPlanId = "";
+    if ($("inpPcPlanTitle")) $("inpPcPlanTitle").value = "";
+    if ($("inpPcPlanDate")) $("inpPcPlanDate").value = "";
+    pcPlanExtraTimes = [];
+    pcPlanSelectedWds.clear();
+    document.querySelectorAll(".pc-plan-wd").forEach((b) => { b.classList.remove("btn-primary"); b.classList.add("btn-ghost"); });
+    renderPcPlanExtraTimes();
+    if ($("btnPcAddPlan")) $("btnPcAddPlan").textContent = "+ Ekle";
+    $("btnPcCancelPlanEdit")?.classList.add("hidden");
+  };
+  if ($("btnPcCancelPlanEdit")) $("btnPcCancelPlanEdit").addEventListener("click", resetPcPlanEdit);
   if ($("btnPcAddPlan")) $("btnPcAddPlan").addEventListener("click", async () => {
     const title = ($("inpPcPlanTitle")?.value || "").trim();
     if (!title) { setStatus("Plan başlığı yaz!"); return; }
@@ -5558,14 +5664,10 @@ function bindFaz2Tools() {
     const weekdays = Array.from(pcPlanSelectedWds).sort((a, b) => a - b);
     const notifyTarget = $("selPcPlanTarget")?.value || "both";
     const alertStyle = $("selPcPlanAlert")?.value || "sound_vibrate";
-    const r = await apiPost("/api/planner/save", { title, date, times, weekdays, notifyTarget, alertStyle });
+    const soundTone = $("selPcPlanTone")?.value || "meleven";
+    const r = await apiPost("/api/planner/save", { id: pcEditingPlanId, title, date, times, weekdays, notifyTarget, alertStyle, soundTone });
     if (r.ok) {
-      $("inpPcPlanTitle").value = "";
-      if ($("inpPcPlanDate")) $("inpPcPlanDate").value = "";
-      pcPlanExtraTimes = [];
-      pcPlanSelectedWds.clear();
-      document.querySelectorAll(".pc-plan-wd").forEach((b) => { b.classList.remove("btn-primary"); b.classList.add("btn-ghost"); });
-      renderPcPlanExtraTimes();
+      resetPcPlanEdit();
       renderPcPlanner(r.items || []);
       setStatus(r.message || "Plan eklendi!");
     }

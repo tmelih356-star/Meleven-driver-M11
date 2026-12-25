@@ -10,7 +10,19 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -77,6 +89,8 @@ public class MainActivity extends Activity {
     private long lastBackPressMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean scanning = new AtomicBoolean(false);
+    private volatile String cachedInstalledAppsJson = null;
+    private final ConcurrentHashMap<String, String> cachedAppIcons = new ConcurrentHashMap<>();
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -111,7 +125,11 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/10.0");
+        ws.setTextZoom(100);
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/11.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -227,16 +245,16 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         } catch (Exception ignored) {
-            return 100;
+            return 110;
         }
     }
 
     private String getApkVersionName() {
         try {
             String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            return vn != null ? vn : "10.0";
+            return vn != null ? vn : "11.0";
         } catch (Exception ignored) {
-            return "10.0";
+            return "11.0";
         }
     }
 
@@ -487,7 +505,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, int repeatDays) {
+    private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
         try {
             Intent intent = new Intent(this, PlanAlarmReceiver.class);
             intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, slotKey);
@@ -495,6 +513,7 @@ public class MainActivity extends Activity {
             intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
             intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, alertStyle != null ? alertStyle : "sound_vibrate");
+            intent.putExtra(PlanAlarmReceiver.EXTRA_SOUND_TONE, (soundTone != null && !soundTone.isEmpty()) ? soundTone : "meleven");
             intent.putExtra(PlanAlarmReceiver.EXTRA_REPEAT_DAYS, repeatDays);
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -510,6 +529,10 @@ public class MainActivity extends Activity {
     }
 
     private void scheduleNativeAlarmV2(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle) {
+        scheduleNativeAlarmV3(planId, title, datesJson, weekdaysJson, timesJson, alertStyle, "meleven");
+    }
+
+    private void scheduleNativeAlarmV3(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone) {
         if (planId == null || planId.isEmpty()) return;
         cancelNativeAlarm(planId);
         try {
@@ -539,7 +562,7 @@ public class MainActivity extends Activity {
                         cal.set(Calendar.SECOND, 0);
                         cal.set(Calendar.MILLISECOND, 0);
                         if (cal.getTimeInMillis() > System.currentTimeMillis()) {
-                            scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 0);
+                            scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 0);
                         }
                     }
                 } else if (wdsArr.length() > 0) {
@@ -555,7 +578,7 @@ public class MainActivity extends Activity {
                         int diff = (calDow - cal.get(Calendar.DAY_OF_WEEK) + 7) % 7;
                         if (diff == 0 && cal.getTimeInMillis() <= System.currentTimeMillis()) diff = 7;
                         cal.add(Calendar.DAY_OF_YEAR, diff);
-                        scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 7);
+                        scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 7);
                     }
                 } else {
                     Calendar cal = Calendar.getInstance();
@@ -564,7 +587,7 @@ public class MainActivity extends Activity {
                     cal.set(Calendar.SECOND, 0);
                     cal.set(Calendar.MILLISECOND, 0);
                     if (cal.getTimeInMillis() <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1);
-                    scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, 1);
+                    scheduleSingleSlotAlarm(planId + "_s" + (slotIdx++), title, cal, timeHm, alertStyle, soundTone, 1);
                 }
             }
         } catch (Exception ignored) {
@@ -776,6 +799,89 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void schedulePlanAlarmV2(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle) {
             scheduleNativeAlarmV2(planId, title, datesJson, weekdaysJson, timesJson, alertStyle);
+        }
+
+        @JavascriptInterface
+        public void schedulePlanAlarmV3(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone) {
+            scheduleNativeAlarmV3(planId, title, datesJson, weekdaysJson, timesJson, alertStyle, soundTone);
+        }
+
+        @JavascriptInterface
+        public void previewAlarmTone(String soundTone, String alertStyle) {
+            PlanAlarmReceiver.playCustomAlarmToneAndVibrate(MainActivity.this, alertStyle, soundTone);
+        }
+
+        @JavascriptInterface
+        public String getInstalledPhoneApps(boolean forceRefresh) {
+            if (!forceRefresh && cachedInstalledAppsJson != null) {
+                return cachedInstalledAppsJson;
+            }
+            try {
+                PackageManager pm = getPackageManager();
+                Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+                mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> list = pm.queryIntentActivities(mainIntent, 0);
+                List<JSONObject> items = new ArrayList<>();
+                String selfPkg = getPackageName();
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                for (ResolveInfo ri : list) {
+                    if (ri == null || ri.activityInfo == null) continue;
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg == null || pkg.equals(selfPkg) || seen.contains(pkg)) continue;
+                    seen.add(pkg);
+                    CharSequence lblCs = ri.loadLabel(pm);
+                    String lbl = lblCs != null ? lblCs.toString().trim() : pkg;
+                    JSONObject obj = new JSONObject();
+                    obj.put("pkg", pkg);
+                    obj.put("name", lbl);
+                    items.add(obj);
+                }
+                final Collator trCol = Collator.getInstance(new Locale("tr", "TR"));
+                Collections.sort(items, (a, b) -> trCol.compare(a.optString("name", ""), b.optString("name", "")));
+                JSONArray arr = new JSONArray();
+                for (JSONObject o : items) arr.put(o);
+                cachedInstalledAppsJson = arr.toString();
+                return cachedInstalledAppsJson;
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public String getPhoneAppIcon(String pkg) {
+            if (pkg == null || pkg.isEmpty()) return "";
+            String hit = cachedAppIcons.get(pkg);
+            if (hit != null) return hit;
+            try {
+                Drawable dr = getPackageManager().getApplicationIcon(pkg);
+                int sz = 56;
+                Bitmap bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(bmp);
+                dr.setBounds(0, 0, sz, sz);
+                dr.draw(cv);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.PNG, 90, bos);
+                bmp.recycle();
+                String dataUri = "data:image/png;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                cachedAppIcons.put(pkg, dataUri);
+                return dataUri;
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean launchPhoneApp(String pkg) {
+            if (pkg == null || pkg.isEmpty()) return false;
+            try {
+                Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launch == null) return false;
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
         }
 
         @JavascriptInterface

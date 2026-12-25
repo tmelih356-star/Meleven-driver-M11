@@ -488,8 +488,10 @@ class SportsTrackerManager:
         status = str(data.get("statusLabel") or "Yaklaşan").strip()[:30]
         h_sc = str(data.get("homeScore") or "-")[:8]
         a_sc = str(data.get("awayScore") or "-")[:8]
+        raw_cid = str(data.get("id") or "").strip()
+        cid = raw_cid if raw_cid.startswith("cust_") else f"cust_{secrets.token_hex(4)}"
         entry = {
-            "id": f"cust_{secrets.token_hex(4)}",
+            "id": cid,
             "eventId": "",
             "leagueKey": "custom",
             "leagueName": sport_name,

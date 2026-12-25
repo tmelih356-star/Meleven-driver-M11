@@ -42,7 +42,8 @@ public class StandaloneMediaDownloader {
         void onDone(boolean ok, String title, String fileName, String sizeText, String msg, boolean fallbackToPc);
     }
 
-    private static final String UA_MOBILE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36";
+    private static final String UA_MOBILE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    private static final String UA_DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     private static final String UA_YT_VR = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
 
     private static class ResolvedMedia {
@@ -376,17 +377,61 @@ public class StandaloneMediaDownloader {
         return null;
     }
 
-    // ==================== 4. INSTAGRAM (GRAPHQL + EMBED + MIRROR) ====================
+    // ==================== 4. INSTAGRAM (SSR DATA-SJS RELAY + GRAPHQL + EMBED + MIRROR) ====================
     private static ResolvedMedia resolveInstagram(String url, String mode) {
         String canon = url;
         if (url.contains("/share/")) {
             String redir = followRedirectUrl(url);
             if (redir != null && !redir.isEmpty()) canon = redir;
         }
-        Matcher m = Pattern.compile("instagram\\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").matcher(canon);
+        Matcher m = Pattern.compile("instagram\\.com/(?:[^/?#]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)").matcher(canon);
         String sc = m.find() ? m.group(1) : null;
 
         if (sc != null) {
+            // Strategy 0 (PRIMARY — Live Verified 2026!): Desktop navigation fetch of /p/<sc>/ embeds full
+            // RelayPrefetchedStreamCache <script data-sjs> containing direct video_versions & image_versions2 CDN URLs!
+            for (String pagePath : new String[]{"https://www.instagram.com/p/" + sc + "/", "https://www.instagram.com/reel/" + sc + "/"}) {
+                HttpURLConnection nav = null;
+                try {
+                    nav = (HttpURLConnection) new URL(pagePath).openConnection();
+                    nav.setInstanceFollowRedirects(true);
+                    nav.setConnectTimeout(10000);
+                    nav.setReadTimeout(15000);
+                    nav.setRequestProperty("User-Agent", UA_DESKTOP);
+                    nav.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                    nav.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+                    nav.setRequestProperty("Sec-Fetch-Mode", "navigate");
+                    nav.setRequestProperty("Sec-Fetch-Dest", "document");
+                    if (nav.getResponseCode() == 200) {
+                        String rawHtml = readAll(nav.getInputStream());
+                        String unesc = unescapeJsonUrl(rawHtml);
+                        String vidHit = firstMatch(unesc, "\"video_versions\"\\s*:\\s*\\[\\s*\\{[^}]*\"url\"\\s*:\\s*\"(https://[^\"]+)\"");
+                        if (vidHit == null) vidHit = firstMatch(unesc, "\"video_url\"\\s*:\\s*\"(https://[^\"]+)\"");
+                        String imgHit = firstMatch(unesc, "\"image_versions2\"\\s*:\\s*\\{\\s*\"candidates\"\\s*:\\s*\\[\\s*\\{[^}]*\"url\"\\s*:\\s*\"(https://[^\"]+)\"");
+                        if (imgHit == null) imgHit = firstMatch(unesc, "\"display_url\"\\s*:\\s*\"(https://[^\"]+)\"");
+
+                        if ("image".equals(mode) && imgHit != null) {
+                            ResolvedMedia rm = new ResolvedMedia(imgHit, "instagram_" + sc, "jpg", "image/jpeg", UA_DESKTOP);
+                            rm.referer = "https://www.instagram.com/";
+                            return rm;
+                        }
+                        if (vidHit != null) {
+                            ResolvedMedia rm = new ResolvedMedia(vidHit, "instagram_" + sc, "mp4", "video/mp4", UA_DESKTOP);
+                            rm.referer = "https://www.instagram.com/";
+                            return rm;
+                        }
+                        if (imgHit != null) {
+                            ResolvedMedia rm = new ResolvedMedia(imgHit, "instagram_" + sc, "jpg", "image/jpeg", UA_DESKTOP);
+                            rm.referer = "https://www.instagram.com/";
+                            return rm;
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (nav != null) nav.disconnect();
+                }
+            }
+
             // Strategy A: Public Instagram GraphQL (no login required for public reels/posts)
             try {
                 String vars = "{\"shortcode\":\"" + sc + "\"}";
@@ -707,7 +752,7 @@ public class StandaloneMediaDownloader {
         try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             char[] buf = new char[8192];
             int n;
-            while ((n = br.read(buf)) > 0 && sb.length() < 600_000) {
+            while ((n = br.read(buf)) > 0 && sb.length() < 2_000_000) {
                 sb.append(buf, 0, n);
             }
         }
