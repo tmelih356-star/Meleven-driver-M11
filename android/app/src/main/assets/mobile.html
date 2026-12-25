@@ -1083,10 +1083,6 @@
           <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></span>
           <span class="cep-lbl">Spor</span>
         </button>
-        <button id="phBtn-watch" class="cep-btn" type="button" onclick="switchPhoneSub('watch')" title="Akıllı Saat">
-          <span class="cep-ico"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3M12 9v3l2 1.5"/></svg></span>
-          <span class="cep-lbl">Saat</span>
-        </button>
         <button id="phBtn-dl" class="cep-btn" type="button" onclick="switchPhoneSub('dl')" title="Video/Resim İndir">
           <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/></svg></span>
           <span class="cep-lbl">İndir</span>
@@ -1299,34 +1295,6 @@
 
         <div id="mobSpDetailBox" class="hidden" style="padding:10px;border-radius:12px;background:rgba(0,230,100,0.08);border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;font-size:11.5px;line-height:1.5;"></div>
         <div id="mobSpList" style="font-size:12px;color:var(--muted);">Canlı maçlar yükleniyor...</div>
-      </div>
-    </div>
-
-    <!-- PHONE SUB 0B3: AKILLI KOL SAATİ (SAMSUNG WATCH 6 + MANUEL MODEL + GALAXY WEARABLE + BLUETOOTH!) -->
-    <div id="phSub-watch" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">⌚ AKILLI SAAT &amp; WEARABLE</div>
-          <button class="btn primary sm" onclick="$('mobSwForm').classList.toggle('hidden')">+ Model Ekle</button>
-        </div>
-
-        <div id="mobSwForm" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:10px;">
-          <div class="grid2" style="margin-bottom:7px;">
-            <input id="mobSwBrand" class="inp" type="text" placeholder="Marka (Samsung)" value="Samsung" />
-            <input id="mobSwModel" class="inp" type="text" placeholder="Model (Watch 6 vb.)" />
-          </div>
-          <button class="btn primary sm" style="width:100%;" onclick="addMobWatchModel()">💾 Saatimi Kaydet</button>
-        </div>
-
-        <div id="mobWatchList" style="margin-bottom:10px;"></div>
-
-        <div class="grid2">
-          <button class="btn primary sm" onclick="openGalaxyWearableApp()">⌚ Galaxy Wearable Aç</button>
-          <button class="btn sm" onclick="connectMobWatchBluetooth()">🔵 Bluetooth Bağla</button>
-        </div>
-        <div id="mobBtWatchHint" style="font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.45;">
-          Samsung Watch 6 için <strong>Galaxy Wearable</strong> tek dokunuşla açılır; farklı marka saatler için yukarıdan modelini manuel ekleyebilirsin.
-        </div>
       </div>
     </div>
 
@@ -2335,7 +2303,7 @@
       renderBottomTabs(ord, lastServerTabEnabled);
       if (pcConnected) post("/api/settings", { phoneTabsOrder: ord }).catch(() => {});
     }
-    const CEP_DEFAULT_ORDER = ["hub", "sports", "watch", "dl", "appfinder", "habits", "wallet", "tools"];
+    const CEP_DEFAULT_ORDER = ["hub", "sports", "dl", "appfinder", "habits", "wallet", "tools"];
     let mobCepPrefs = phLoad("m11_mob_cep_prefs", { order: CEP_DEFAULT_ORDER.slice(), hidden: {} });
     function applyMobCepRailOrder() {
       const rail = $("cepRail"); if (!rail) return;
@@ -2911,7 +2879,6 @@
     const MOB_SERVICES = [
       { ico: "📓", title: "Defterim (Başlıklı Düz Defter)", sub: "İstediğin başlığı aç, not al (PC + Mobil senkron)", cat: "Cep", standalone: true, kw: "defter baslik sayfa not yazma cep", go: () => { switchMobTab("phone"); switchPhoneSub("notebook"); return "phSub-notebook"; } },
       { ico: "🛒", title: "Eksikler Listesi (İnternetsiz)", sub: "Offline çalışır, PC bağlanınca anında eşitlenir", cat: "Cep", standalone: true, kw: "eksikler eksik alisveris market liste offline cep", go: () => { switchMobTab("phone"); switchPhoneSub("missing"); return "phSub-missing"; } },
-      { ico: "⌚", title: "Akıllı Saat, Samsung Watch 6 & Wearable", sub: "Galaxy Wearable aç, Bluetooth bağla, manuel saat modeli ekle", cat: "Cep", standalone: true, kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { switchMobTab("phone"); switchPhoneSub("watch"); return "phSub-watch"; } },
       { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutinler (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Cep", standalone: true, kw: "planlayici gunluk plan saat hatirlatici bildirim rutin cep", go: () => { switchMobTab("phone"); switchPhoneSub("plan"); return "phSub-plan"; } },
       { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X video/ses/resim indir", cat: "Cep", standalone: true, kw: "video indir resim indir mp4 mp3 savefrom link medya", go: () => { switchMobTab("phone"); switchPhoneSub("dl"); return "phSub-dl"; } },
       { ico: "🔗", title: "PC Bağlantısı & Mobil Tema", sub: "PC'ye bağlan/kes, oto bağlantı, arka plan resmi ve renk", cat: "Bağlan", standalone: true, kw: "baglan pc baglanti qr ip oto manuel tema renk arka plan resim", go: () => { switchMobTab("connect"); return "pane-connect"; } },
@@ -4649,13 +4616,12 @@
       else if (sub === "missing") { sub = "hub"; hubPane = "missing"; }
       phSub = sub;
       $("cepRail")?.classList.remove("expanded");
-      ["hub", "sports", "watch", "dl", "appfinder", "habits", "wallet", "tools"].forEach(k => {
+      ["hub", "sports", "dl", "appfinder", "habits", "wallet", "tools"].forEach(k => {
         $(`phSub-${k}`)?.classList.toggle("hidden", k !== sub);
         $(`phBtn-${k}`)?.classList.toggle("active", k === sub);
       });
       if (sub === "hub") switchHubPane(hubPane);
       if (sub === "sports") loadMobSports(false);
-      if (sub === "watch") loadMobWatch();
       if (sub === "dl") loadMobMediaStatus();
       if (sub === "appfinder") loadInstalledPhoneApps(false);
       if (sub === "habits") { renderPhWater(); renderPhHabits(); }
@@ -5010,93 +4976,6 @@
           }
         } catch {}
       }
-    }
-
-    // 0B3) AKILLI KOL SAATİ (SAMSUNG WATCH 6 + MANUEL MODEL + GALAXY WEARABLE + BLUETOOTH!)
-    let mobWatchCache = phLoad("m11_mob_watches", [
-      { id: "sw_samsung_w6", brand: "Samsung", model: "Galaxy Watch 6", appPackage: "com.samsung.android.app.watchmanager", appName: "Galaxy Wearable", connected: false, battery: null }
-    ]);
-    async function loadMobWatch() {
-      if (pcConnected) {
-        try {
-          const r = await get("/api/smartwatch?scan=0");
-          if (r && Array.isArray(r.watches) && r.watches.length) { mobWatchCache = r.watches; phSave("m11_mob_watches", mobWatchCache); }
-        } catch {}
-      }
-      renderMobWatch();
-    }
-    async function addMobWatchModel() {
-      const brand = ($("mobSwBrand")?.value || "").trim() || "Akıllı Saat";
-      const model = ($("mobSwModel")?.value || "").trim();
-      if (!model) { say("Saat modelini yaz (örn: Galaxy Watch 6)!"); return; }
-      $("mobSwModel").value = "";
-      if (pcConnected) {
-        const r = await post("/api/smartwatch/add", { brand, model });
-        if (r && r.ok) { mobWatchCache = r.watches || []; phSave("m11_mob_watches", mobWatchCache); $("mobSwForm")?.classList.add("hidden"); renderMobWatch(); say(r.message || "Saat eklendi!"); return; }
-      }
-      mobWatchCache.unshift({ id: `sw_${Date.now()}`, brand, model, appPackage: "com.samsung.android.app.watchmanager", appName: "Galaxy Wearable", connected: false, battery: null });
-      phSave("m11_mob_watches", mobWatchCache);
-      $("mobSwForm")?.classList.add("hidden");
-      renderMobWatch();
-      say(`⌚ ${brand} ${model} kaydedildi!`);
-    }
-    async function delMobWatch(id) {
-      if (pcConnected) {
-        const r = await post("/api/smartwatch/delete", { id });
-        if (r && r.ok) { mobWatchCache = r.watches || []; phSave("m11_mob_watches", mobWatchCache); renderMobWatch(); return; }
-      }
-      mobWatchCache = mobWatchCache.filter(x => x.id !== id);
-      phSave("m11_mob_watches", mobWatchCache);
-      renderMobWatch();
-    }
-    function openGalaxyWearableApp(pkg = "com.samsung.android.app.watchmanager") {
-      // Official Android Intent URI launches Galaxy Wearable directly on Samsung/Android phones
-      try {
-        location.href = `intent://#Intent;package=${pkg};S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3D${pkg};end`;
-      } catch {
-        window.open(`https://play.google.com/store/apps/details?id=${pkg}`, "_blank");
-      }
-    }
-    async function connectMobWatchBluetooth() {
-      if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
-        try {
-          const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["battery_service"] });
-          let bat = null;
-          try {
-            const srv = await dev.gatt.connect();
-            const svc = await srv.getPrimaryService("battery_service");
-            const chr = await svc.getCharacteristic("battery_level");
-            const val = await chr.readValue();
-            bat = val.getUint8(0);
-          } catch {}
-          if (mobWatchCache.length) { mobWatchCache[0].connected = true; if (bat !== null) mobWatchCache[0].battery = bat; mobWatchCache[0].btName = dev.name || ""; }
-          phSave("m11_mob_watches", mobWatchCache);
-          renderMobWatch();
-          say(`🔵 ${dev.name || "Saat"} Bluetooth ile bağlandı${bat !== null ? ` (🔋 %${bat})` : ""}!`);
-          return;
-        } catch (err) {
-          if (String(err).includes("NotFoundError")) { say("Bluetooth cihaz seçimi iptal edildi."); return; }
-        }
-      }
-      if (pcConnected) {
-        const r = await post("/api/smartwatch/open-bt", {});
-        say(r.message || "Bluetooth ayarları açıldı!");
-      } else {
-        say("Telefonunun Bluetooth ayarlarından saatini eşleştirip ⌚ Galaxy Wearable'ı açabilirsin!");
-      }
-    }
-    function renderMobWatch() {
-      const box = $("mobWatchList"); if (!box) return;
-      if (!mobWatchCache.length) { box.innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:8px;">Saat eklemek için '+ Model Ekle'ye bas.</div>`; return; }
-      box.innerHTML = mobWatchCache.map(w => `
-        <div class="ph-item-row" style="align-items:center;border-color:${w.connected ? "rgba(0,230,100,0.55)" : "#1a2d23"};">
-          <div style="font-size:22px;">⌚</div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:900;">${esc(w.brand)} ${esc(w.model)}</div>
-            <div style="font-size:10.5px;color:${w.connected ? "var(--green)" : "var(--muted)"};">${w.connected ? `🟢 Bluetooth Bağlı${w.battery != null ? ` · 🔋 %${w.battery}` : ""}` : `Uygulama: ${esc(w.appName || "Galaxy Wearable")}`}</div>
-          </div>
-          <button class="btn sm danger" style="padding:4px 7px;" onclick="delMobWatch('${esc(w.id)}')">✕</button>
-        </div>`).join("");
     }
 
     // 0B2) MOBİL ULAŞIM KARTLARI (TOKART, İSTANBULKART VB. — OFFLINE + PC SYNC)
@@ -6632,7 +6511,6 @@
     renderMobMissing();
     renderMobPlanner();
     syncAllNativePlanAlarms(mobPlanCache);
-    renderMobWatch();
     renderSavedPcs();
     renderPhNotes();
     renderPhPomo();
