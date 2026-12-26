@@ -477,7 +477,7 @@ function renderRichHardwareInspector(containerId, d, extraMeta = []) {
 
 // --- VIEW NAVIGATION & SYSTEM / USAGE / SERIES / SETTINGS / PHONE WORKSPACES ---
 const ALL_WORKSPACES = [
-  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "sportsWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
+  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "sportsWorkspace", "mobileCtrlWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
   "mouseWorkspace", "touchpadWorkspace", "keyboardWorkspace",
   "audioWorkspace", "cameraWorkspace", "otherWorkspace", "customDriverWorkspace",
 ];
@@ -499,6 +499,7 @@ function clearSidebarNavSelection() {
   if ($("btnSidebarTools")) $("btnSidebarTools").classList.remove("selected");
   if ($("btnSidebarCreator")) $("btnSidebarCreator").classList.remove("selected");
   if ($("btnSidebarSports")) $("btnSidebarSports").classList.remove("selected");
+  if ($("btnSidebarMobileCtrl")) $("btnSidebarMobileCtrl").classList.remove("selected");
   $("btnOpenSystemTray").classList.remove("active");
   if ($("btnOpenSettings")) $("btnOpenSettings").classList.remove("active");
   if ($("btnOpenPhoneModal")) $("btnOpenPhoneModal").classList.remove("active");
@@ -568,6 +569,18 @@ function openSportsWorkspace() {
   $("sportsWorkspace")?.classList.remove("hidden");
   updateBrandSubtitle();
   loadPcSports(false);
+}
+
+function openMobileCtrlWorkspace() {
+  stopCameraStream();
+  state.activeView = "mobilectrl";
+  clearSidebarNavSelection();
+  if ($("btnSidebarMobileCtrl")) $("btnSidebarMobileCtrl").classList.add("selected");
+  syncDevicesDockVisibility();
+  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  $("mobileCtrlWorkspace")?.classList.remove("hidden");
+  updateBrandSubtitle();
+  loadMobileControlState();
 }
 
 function openDevicesWorkspace() {
@@ -3241,6 +3254,7 @@ function bindEvents() {
   if ($("btnSidebarTools")) $("btnSidebarTools").addEventListener("click", openToolsWorkspace);
   if ($("btnSidebarCreator")) $("btnSidebarCreator").addEventListener("click", openCreatorWorkspace);
   if ($("btnSidebarSports")) $("btnSidebarSports").addEventListener("click", openSportsWorkspace);
+  if ($("btnSidebarMobileCtrl")) $("btnSidebarMobileCtrl").addEventListener("click", openMobileCtrlWorkspace);
 
   // Steam & Epic Games Deals Events
   document.querySelectorAll(".deals-flt").forEach((b) => b.addEventListener("click", () => {
@@ -4278,6 +4292,7 @@ function bindEvents() {
   bindFaz3Modules();
   bindFaz4Modules();
   bindV7SportsAndRemote();
+  bindMobileControlWorkspace();
 }
 
 // ==================== FAZ 4: LAYOUT CUSTOMIZER (#14), SMARTWATCH (#8), MANUAL DRIVERS (#11), AUTO-ADAPT (#12) ====================
@@ -4291,8 +4306,9 @@ const PC_NAV_META = {
   deals:   { btnId: "btnSidebarDeals",   label: "🏷️ İndirimler" },
   notes:   { btnId: "btnSidebarNotes",   label: "📓 Defter" },
   tools:   { btnId: "btnSidebarTools",   label: "⬇️ Araçlar" },
-  creator: { btnId: "btnSidebarCreator", label: "📈 Üretici" },
-  sports:  { btnId: "btnSidebarSports",  label: "⚽ Spor" },
+  creator:    { btnId: "btnSidebarCreator",    label: "📈 Üretici" },
+  sports:     { btnId: "btnSidebarSports",     label: "⚽ Spor" },
+  mobilectrl: { btnId: "btnSidebarMobileCtrl", label: "📱 Mobil Kontrol" },
 };
 
 // ==================== v8.0 LIVE SPORTS ACCORDION & TAB CUSTOMIZER + REMOTE ACCESS ====================
@@ -6427,6 +6443,179 @@ function bindPcAppUpdater() {
       setStatus("Güncelleme sırasında bağlantı hatası oluştu.");
     }
   });
+}
+
+// ==================== v12.0 PC -> MOBILE CONTROL CENTER (SAME CONNECTION!) ====================
+let _mcStateCache = null;
+let _mcTorchState = false;
+let _mcPollTimer = null;
+
+async function sendPhoneControlCmd(action, payload = {}, okToast = "") {
+  try {
+    const r = await apiPost("/api/phone-ctrl/command", { action, payload });
+    if (r && r.ok) {
+      if (okToast) setStatus(okToast);
+      setTimeout(() => loadMobileControlState(), 700);
+      return true;
+    }
+    setStatus((r && r.error) || "Telefon bağlı değil.");
+    return false;
+  } catch {
+    setStatus("Telefona komut gönderilemedi.");
+    return false;
+  }
+}
+
+function renderMobileControlApps() {
+  const grid = $("mcAppsGrid");
+  if (!grid) return;
+  const apps = (_mcStateCache && Array.isArray(_mcStateCache.apps)) ? _mcStateCache.apps : [];
+  const q = ($("inpMcAppSearch")?.value || "").trim().toLowerCase();
+  const filtered = q ? apps.filter(a => String(a.name || "").toLowerCase().includes(q) || String(a.pkg || "").toLowerCase().includes(q)) : apps;
+  if (!apps.length) {
+    grid.innerHTML = `<div style="font-size:12px;color:var(--muted);">Telefon bağlıysa yukarıdaki <strong>↻ Listeyi Çek</strong> butonuna bas veya birkaç saniye bekle.</div>`;
+    return;
+  }
+  if (!filtered.length) {
+    grid.innerHTML = `<div style="font-size:12px;color:var(--muted);">"${escapeHtml(q)}" ile eşleşen telefon uygulaması yok.</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.slice(0, 120).map(a => `
+    <button class="btn btn-ghost btn-xs mc-app-launch-btn" type="button" data-pkg="${escapeHtml(a.pkg)}" data-name="${escapeHtml(a.name)}"
+      style="justify-content:flex-start;text-align:left;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+      title="${escapeHtml(a.name)} (${escapeHtml(a.pkg)})">
+      📱 ${escapeHtml(a.name)}
+    </button>
+  `).join("");
+  grid.querySelectorAll(".mc-app-launch-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const pkg = btn.dataset.pkg || "";
+      const name = btn.dataset.name || pkg;
+      sendPhoneControlCmd("launch_app", { pkg, name }, `🚀 Telefonda açılıyor: ${name}`);
+    });
+  });
+}
+
+async function loadMobileControlState() {
+  try {
+    const d = await apiGet("/api/phone-ctrl/state");
+    if (!d || !d.ok) return;
+    _mcStateCache = d;
+    const online = !!d.online;
+    const tel = d.telemetry || {};
+
+    if ($("mcConnBadge")) {
+      $("mcConnBadge").textContent = online ? `🟢 Bağlı: ${d.deviceName || "Telefon"}` : "⚪ Telefon Bağlı Değil";
+      $("mcConnBadge").style.background = online ? "rgba(0,230,100,0.18)" : "rgba(255,255,255,0.06)";
+      $("mcConnBadge").style.color = online ? "var(--green)" : "var(--muted)";
+    }
+    if ($("mcOfflineBanner")) $("mcOfflineBanner").classList.toggle("hidden", online);
+    if ($("mcDeviceMeta")) {
+      $("mcDeviceMeta").textContent = online
+        ? `Aynı bağlantı üzerinden canlı bağlı (${tel.androidVersion || "Android"} · APK v${tel.apkVersion || "?"}) — tüm kontroller aktif.`
+        : "Telefondan Meleven M11'i PC'ye bağladığında ekstra bağlantı gerekmeden anında aktif olur.";
+    }
+
+    if ($("mcKpiDevice")) $("mcKpiDevice").textContent = online ? (d.deviceName || "Telefon") : "—";
+    if ($("mcKpiAndroid")) $("mcKpiAndroid").textContent = online ? (tel.androidVersion || "Android") : "Bağlı değil";
+    const bat = typeof tel.batteryPct === "number" && tel.batteryPct >= 0 ? tel.batteryPct : null;
+    if ($("mcKpiBat")) $("mcKpiBat").textContent = bat !== null ? `%${bat}` : "--%";
+    if ($("mcKpiCharge")) $("mcKpiCharge").textContent = bat !== null ? (tel.charging ? "⚡ Şarj Oluyor" : "🔋 Pil Kullanımda") : "Durum bekleniyor";
+
+    const rm = tel.ringerMode || "normal";
+    const rmLbl = rm === "silent" ? "🔕 Sessiz" : (rm === "vibrate" ? "📳 Titreşim" : "🔔 Normal");
+    if ($("mcKpiRinger")) $("mcKpiRinger").textContent = online ? rmLbl : "—";
+
+    const mVol = typeof tel.mediaVol === "number" ? tel.mediaVol : 50;
+    const rVol = typeof tel.ringVol === "number" ? tel.ringVol : 50;
+    const aVol = typeof tel.alarmVol === "number" ? tel.alarmVol : 80;
+    if ($("mcKpiVolMini")) $("mcKpiVolMini").textContent = online ? `Medya %${mVol} · Zil %${rVol}` : "Medya --%";
+    if ($("mcLblMediaVol")) $("mcLblMediaVol").textContent = `%${mVol}`;
+    if ($("mcLblRingVol")) $("mcLblRingVol").textContent = `%${rVol}`;
+    if ($("mcLblAlarmVol")) $("mcLblAlarmVol").textContent = `%${aVol}`;
+    if ($("mcRngMediaVol") && document.activeElement !== $("mcRngMediaVol")) $("mcRngMediaVol").value = mVol;
+    if ($("mcRngRingVol") && document.activeElement !== $("mcRngRingVol")) $("mcRngRingVol").value = rVol;
+    if ($("mcRngAlarmVol") && document.activeElement !== $("mcRngAlarmVol")) $("mcRngAlarmVol").value = aVol;
+
+    _mcTorchState = !!tel.torchOn;
+    if ($("mcKpiTorch")) {
+      $("mcKpiTorch").textContent = _mcTorchState ? "🔦 Açık" : "Kapalı";
+      $("mcKpiTorch").style.color = _mcTorchState ? "var(--green)" : "var(--text)";
+    }
+    if ($("btnMcTorch")) $("btnMcTorch").textContent = _mcTorchState ? "🔦 Feneri Kapat" : "🔦 Feneri Aç";
+    if ($("mcKpiAppsCount")) $("mcKpiAppsCount").textContent = `${d.appsCount || 0} Uygulama`;
+
+    ["Normal", "Vibrate", "Silent"].forEach(k => {
+      const el = $(`btnMcRing${k}`);
+      if (el) el.classList.toggle("btn-primary", rm === k.toLowerCase());
+    });
+
+    renderMobileControlApps();
+
+    const hist = Array.isArray(d.history) ? d.history : [];
+    if ($("mcHistoryList")) {
+      $("mcHistoryList").innerHTML = hist.length
+        ? hist.map(h => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,0.03);"><span>${h.ok ? "✅" : "⚠️"} ${escapeHtml(h.message || h.action)}</span><span style="color:var(--muted);font-size:11px;">${escapeHtml(h.at || "")}</span></div>`).join("")
+        : `<div style="color:var(--muted);">Henüz komut gönderilmedi.</div>`;
+    }
+  } catch {}
+}
+
+function bindMobileControlWorkspace() {
+  $("btnMcRefresh")?.addEventListener("click", () => { loadMobileControlState(); setStatus("📱 Telefon durumu yenilendi"); });
+  $("btnMcOpenQr")?.addEventListener("click", () => $("btnOpenPhoneModal")?.click());
+  $("btnMcOfflineQr")?.addEventListener("click", () => $("btnOpenPhoneModal")?.click());
+
+  $("mcRngMediaVol")?.addEventListener("input", (e) => { if ($("mcLblMediaVol")) $("mcLblMediaVol").textContent = `%${e.target.value}`; });
+  $("mcRngMediaVol")?.addEventListener("change", (e) => sendPhoneControlCmd("set_volume", { stream: "media", level: Number(e.target.value) }, `🔊 Telefon medya sesi %${e.target.value}`));
+  $("mcRngRingVol")?.addEventListener("input", (e) => { if ($("mcLblRingVol")) $("mcLblRingVol").textContent = `%${e.target.value}`; });
+  $("mcRngRingVol")?.addEventListener("change", (e) => sendPhoneControlCmd("set_volume", { stream: "ring", level: Number(e.target.value) }, `🔔 Telefon zil sesi %${e.target.value}`));
+  $("mcRngAlarmVol")?.addEventListener("input", (e) => { if ($("mcLblAlarmVol")) $("mcLblAlarmVol").textContent = `%${e.target.value}`; });
+  $("mcRngAlarmVol")?.addEventListener("change", (e) => sendPhoneControlCmd("set_volume", { stream: "alarm", level: Number(e.target.value) }, `⏰ Telefon alarm sesi %${e.target.value}`));
+
+  $("btnMcRingNormal")?.addEventListener("click", () => sendPhoneControlCmd("set_ringer", { mode: "normal" }, "🔔 Telefon Normal moda alındı"));
+  $("btnMcRingVibrate")?.addEventListener("click", () => sendPhoneControlCmd("set_ringer", { mode: "vibrate" }, "📳 Telefon Titreşim moduna alındı"));
+  $("btnMcRingSilent")?.addEventListener("click", () => sendPhoneControlCmd("set_ringer", { mode: "silent" }, "🔕 Telefon Sessiz moda alındı"));
+
+  $("btnMcMediaPrev")?.addEventListener("click", () => sendPhoneControlCmd("media_key", { key: "prev" }, "⏮ Telefonda önceki parça"));
+  $("btnMcMediaPlay")?.addEventListener("click", () => sendPhoneControlCmd("media_key", { key: "play_pause" }, "⏯ Telefonda oynat / duraklat"));
+  $("btnMcMediaNext")?.addEventListener("click", () => sendPhoneControlCmd("media_key", { key: "next" }, "⏭ Telefonda sonraki parça"));
+
+  $("btnMcTorch")?.addEventListener("click", () => {
+    const nextOn = !_mcTorchState;
+    sendPhoneControlCmd("toggle_torch", { on: nextOn }, nextOn ? "🔦 Telefon feneri açılıyor..." : "🔦 Telefon feneri kapatılıyor...");
+  });
+  $("btnMcFindPhone")?.addEventListener("click", () => sendPhoneControlCmd("find_phone", { tone: "urgent" }, "📢 Telefonu Bul çaldırılıyor!"));
+  $("btnMcVibrate")?.addEventListener("click", () => sendPhoneControlCmd("vibrate", { ms: 400 }, "📳 Telefon titretildi"));
+
+  $("btnMcSendNotif")?.addEventListener("click", () => {
+    const title = ($("inpMcNotifTitle")?.value || "").trim() || "🖥️ PC'den Mesaj";
+    const body = ($("inpMcNotifBody")?.value || "").trim();
+    if (!body) { setStatus("Gönderilecek mesajı yaz!"); return; }
+    sendPhoneControlCmd("notify", { title, body }, "🔔 Telefona bildirim gönderildi!");
+    if ($("inpMcNotifBody")) $("inpMcNotifBody").value = "";
+  });
+  $("btnMcSendClip")?.addEventListener("click", () => {
+    const text = ($("inpMcClipText")?.value || "").trim();
+    if (!text) { setStatus("Kopyalanacak metni yaz!"); return; }
+    sendPhoneControlCmd("copy_clipboard", { text }, "📋 Telefon panosuna gönderildi!");
+    if ($("inpMcClipText")) $("inpMcClipText").value = "";
+  });
+  $("btnMcOpenUrl")?.addEventListener("click", () => {
+    const url = ($("inpMcOpenUrl")?.value || "").trim();
+    if (!url) { setStatus("Açılacak linki yaz!"); return; }
+    sendPhoneControlCmd("open_url", { url }, `🌐 Telefonda açılıyor: ${url}`);
+    if ($("inpMcOpenUrl")) $("inpMcOpenUrl").value = "";
+  });
+
+  $("inpMcAppSearch")?.addEventListener("input", () => renderMobileControlApps());
+  $("btnMcSyncApps")?.addEventListener("click", () => sendPhoneControlCmd("sync_apps", {}, "📱 Telefon uygulama listesi yenileniyor..."));
+
+  if (!_mcPollTimer) {
+    _mcPollTimer = setInterval(() => {
+      if (state.activeView === "mobilectrl") loadMobileControlState();
+    }, 2500);
+  }
 }
 
 boot();

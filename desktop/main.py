@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "11.0"
+APP_VERSION = "12.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -715,6 +715,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         # Phone Remote Control info & Direct Mobile App Auto-Download
         if path == "/api/phone/info":
             self._send_json(PHONE_REMOTE.get_connection_info(ACTIVE_PORT))
+            return
+
+        if path == "/api/phone-ctrl/state":
+            self._send_json(PHONE_REMOTE.get_phone_control_state(ACTIVE_PORT))
             return
 
         if path == "/api/mobile/download-app":
@@ -1668,6 +1672,24 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                 str(data.get("token", "")),
                 str(data.get("challengeId", "")),
                 str(data.get("method", "biometric")),
+            ))
+            return
+
+        # PC -> Mobile live control endpoints (uses the SAME existing connection!)
+        if path == "/api/phone-ctrl/command":
+            self._send_json(PHONE_REMOTE.queue_phone_command(
+                str(data.get("action", "")),
+                data.get("payload") if isinstance(data.get("payload"), dict) else {},
+            ))
+            return
+
+        if path == "/api/phone-ctrl/sync":
+            ua = self.headers.get("User-Agent", "")
+            self._send_json(PHONE_REMOTE.phone_sync_control(
+                telemetry=data.get("telemetry") if isinstance(data.get("telemetry"), dict) else None,
+                apps=data.get("apps") if isinstance(data.get("apps"), list) else None,
+                results=data.get("results") if isinstance(data.get("results"), list) else None,
+                user_agent=ua,
             ))
             return
 

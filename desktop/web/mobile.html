@@ -2128,7 +2128,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v11.0.3</span>
+        <span style="color:var(--green);font-weight:800;">v12.0</span>
       </div>
     </div>
   </section>
@@ -6706,8 +6706,147 @@
     genPhPassword();
     initPwa();
     poll(true);
+    // ===== PC -> MOBILE REMOTE CONTROL CLIENT (SAME CONNECTION, ZERO EXTRA PAIRING!) =====
+    let pcCtrlAppsSent = false;
+    let pcCtrlPendingResults = [];
+    let pcCtrlBusy = false;
+
+    function collectMobTelemetryForPc() {
+      if (window.M11Android && window.M11Android.getPhoneTelemetry) {
+        try { return JSON.parse(window.M11Android.getPhoneTelemetry() || "{}"); } catch {}
+      }
+      return {
+        deviceName: /android/i.test(navigator.userAgent) ? "Android Tarayıcı" : "Mobil Tarayıcı",
+        androidVersion: "Web",
+        apkVersion: "web",
+        batteryPct: -1,
+        charging: false,
+        mediaVol: 50,
+        ringVol: 50,
+        alarmVol: 50,
+        ringerMode: "normal",
+        torchOn: false,
+      };
+    }
+
+    function executePcPhoneCommand(cmd) {
+      const id = cmd.id || "";
+      const act = cmd.action || "";
+      const p = cmd.payload || {};
+      const br = window.M11Android;
+      try {
+        if (act === "set_volume") {
+          const stream = String(p.stream || "media");
+          const pct = Math.max(0, Math.min(100, Number(p.level ?? 50)));
+          const ok = !!(br && br.setPhoneVolume && br.setPhoneVolume(stream, pct));
+          return { id, action: act, ok, message: ok ? `🔊 ${stream} sesi %${pct} yapıldı` : "Yerel APK gerekli" };
+        }
+        if (act === "set_ringer") {
+          const mode = String(p.mode || "normal");
+          const ok = !!(br && br.setPhoneRingerMode && br.setPhoneRingerMode(mode));
+          return { id, action: act, ok, message: ok ? `🔔 Zil modu: ${mode}` : "Zil modu değiştirilemedi (Rahatsız Etme izni?)" };
+        }
+        if (act === "media_key") {
+          const key = String(p.key || "play_pause");
+          const ok = !!(br && br.sendPhoneMediaKey && br.sendPhoneMediaKey(key));
+          return { id, action: act, ok, message: ok ? `🎵 Medya komutu: ${key}` : "Yerel APK gerekli" };
+        }
+        if (act === "toggle_torch") {
+          const on = !!p.on;
+          const ok = !!(br && br.setPhoneTorch && br.setPhoneTorch(on));
+          return { id, action: act, ok, message: ok ? (on ? "🔦 Telefon feneri AÇILDI" : "🔦 Telefon feneri KAPATILDI") : "Fener açılamadı" };
+        }
+        if (act === "find_phone") {
+          const tone = String(p.tone || "urgent");
+          if (br && br.findMyPhone) br.findMyPhone(tone);
+          else { phBeep(); say("📢 PC'den Telefonu Bul çağrısı!"); }
+          return { id, action: act, ok: true, message: "📢 Telefon yüksek sesle çaldırıldı!" };
+        }
+        if (act === "vibrate") {
+          const ms = Number(p.ms || 350);
+          if (br && br.vibratePhone) br.vibratePhone(ms);
+          else if (navigator.vibrate) navigator.vibrate(ms);
+          return { id, action: act, ok: true, message: "📳 Telefon titretildi" };
+        }
+        if (act === "notify") {
+          const title = String(p.title || "🖥️ PC'den Mesaj");
+          const body = String(p.body || "");
+          if (br && br.showOsNotification) br.showOsNotification(title, body, Math.floor(Date.now() / 1000) % 100000);
+          say(`🖥️ ${title}: ${body}`);
+          return { id, action: act, ok: true, message: `🔔 Bildirim gönderildi: ${title}` };
+        }
+        if (act === "copy_clipboard") {
+          const text = String(p.text || "");
+          if (br && br.copyToPhoneClipboard) br.copyToPhoneClipboard(text);
+          else if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+          say("📋 PC'den panoya kopyalandı!");
+          return { id, action: act, ok: true, message: "📋 Telefon panosuna kopyalandı" };
+        }
+        if (act === "open_url") {
+          const url = String(p.url || "").trim();
+          if (!url) return { id, action: act, ok: false, message: "URL boş" };
+          if (br && br.openUrlOnPhone) br.openUrlOnPhone(url);
+          else window.open(url, "_blank");
+          return { id, action: act, ok: true, message: `🌐 Telefonda açıldı: ${url}` };
+        }
+        if (act === "launch_app") {
+          const pkg = String(p.pkg || "");
+          const name = String(p.name || pkg);
+          const ok = !!(br && br.launchPhoneApp && br.launchPhoneApp(pkg));
+          return { id, action: act, ok, message: ok ? `🚀 Telefonda açıldı: ${name}` : `Açılamadı: ${name}` };
+        }
+        if (act === "sync_apps") {
+          pcCtrlAppsSent = false;
+          return { id, action: act, ok: true, message: "📱 Uygulama listesi yenileniyor..." };
+        }
+        return { id, action: act, ok: false, message: `Bilinmeyen komut: ${act}` };
+      } catch (err) {
+        return { id, action: act, ok: false, message: String(err) };
+      }
+    }
+
+    async function syncPcToPhoneControl(forceApps = false) {
+      if (!pcConnected || pcCtrlBusy) return;
+      pcCtrlBusy = true;
+      try {
+        const telemetry = collectMobTelemetryForPc();
+        let appsPayload = null;
+        if ((forceApps || !pcCtrlAppsSent) && window.M11Android && window.M11Android.getInstalledPhoneApps) {
+          try {
+            const raw = window.M11Android.getInstalledPhoneApps(!!forceApps);
+            const parsed = JSON.parse(raw || "[]");
+            if (Array.isArray(parsed) && parsed.length) {
+              appsPayload = parsed;
+              pcCtrlAppsSent = true;
+            }
+          } catch {}
+        }
+        const resultsToSend = pcCtrlPendingResults.slice();
+        pcCtrlPendingResults = [];
+        const r = await post("/api/phone-ctrl/sync", {
+          telemetry,
+          apps: appsPayload,
+          results: resultsToSend,
+        });
+        if (r && Array.isArray(r.commands) && r.commands.length) {
+          let wantRefreshApps = false;
+          for (const cmd of r.commands) {
+            if (cmd.action === "sync_apps") wantRefreshApps = true;
+            const res = executePcPhoneCommand(cmd);
+            pcCtrlPendingResults.push(res);
+          }
+          // Immediately push back fresh telemetry & command results so PC updates in <300ms!
+          pcCtrlBusy = false;
+          setTimeout(() => syncPcToPhoneControl(wantRefreshApps), 180);
+          return;
+        }
+      } catch {}
+      pcCtrlBusy = false;
+    }
+
     // Low-CPU smart intervals: pause when backgrounded & only poll active PC tab!
     setInterval(() => poll(false), 5000);
+    setInterval(() => { if (pcConnected) syncPcToPhoneControl(false); }, 2000);
     setInterval(() => { if (!document.hidden && pcConnected && activeTab === "system") loadMobCustomTimers(); }, 15000);
     setInterval(() => { if (!document.hidden && pcConnected && activeTab === "apps") { loadMobileApps(); loadMobUsage(); } }, 12000);
     setInterval(() => { if (!document.hidden && pcConnected && activeTab === "system") loadMobWeather(); }, 180000);

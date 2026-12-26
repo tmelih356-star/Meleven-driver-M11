@@ -1,7 +1,7 @@
 {
-  "uiVersion": "11.0.3",
-  "minApkCode": 110,
+  "uiVersion": "12.0.0",
+  "minApkCode": 120,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Notlar+Odak birleşimi, Not Düzenleme, Özel Alarm Sesleri, Mobil Uygulama Bulucu, Yenilenen Alt Bar, Instagram & Kanal İstatistikleri!"
+  "notes": "PC'den Mobil Kontrol Merkezi (ses, medya, fener, telefonu bul, bildirim, pano, link aç & telefon uygulamalarını PC'den başlat)!"
 }

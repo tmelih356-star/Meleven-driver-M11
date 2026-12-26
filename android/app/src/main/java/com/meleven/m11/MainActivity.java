@@ -5,9 +5,13 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.DownloadManager;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -15,6 +19,15 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.os.BatteryManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.view.KeyEvent;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.text.Collator;
@@ -91,6 +104,7 @@ public class MainActivity extends Activity {
     private final AtomicBoolean scanning = new AtomicBoolean(false);
     private volatile String cachedInstalledAppsJson = null;
     private final ConcurrentHashMap<String, String> cachedAppIcons = new ConcurrentHashMap<>();
+    private volatile boolean isTorchOn = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -129,7 +143,7 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/11.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/12.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -882,6 +896,195 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
                 return false;
             }
+        }
+
+        // ===== PC -> MOBILE REMOTE CONTROL BRIDGE (v12.0) =====
+        @JavascriptInterface
+        public String getPhoneTelemetry() {
+            JSONObject obj = new JSONObject();
+            try {
+                String mfg = Build.MANUFACTURER != null ? Build.MANUFACTURER.trim() : "";
+                String mdl = Build.MODEL != null ? Build.MODEL.trim() : "Android";
+                String devName = (!mfg.isEmpty() && !mdl.toLowerCase(Locale.ROOT).startsWith(mfg.toLowerCase(Locale.ROOT)))
+                        ? (Character.toUpperCase(mfg.charAt(0)) + mfg.substring(1) + " " + mdl)
+                        : mdl;
+                obj.put("deviceName", devName);
+                obj.put("androidVersion", "Android " + (Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : ""));
+                obj.put("apkVersion", getApkVersionName());
+
+                int batPct = -1;
+                boolean charging = false;
+                try {
+                    Intent batIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                    if (batIntent != null) {
+                        int level = batIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                        int scale = batIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                        if (level >= 0 && scale > 0) batPct = Math.round((level * 100f) / scale);
+                        int st = batIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                        charging = (st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL);
+                    }
+                } catch (Exception ignored) {}
+                obj.put("batteryPct", batPct);
+                obj.put("charging", charging);
+
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    int mMax = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                    int rMax = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_RING));
+                    int aMax = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_ALARM));
+                    obj.put("mediaVol", Math.round((am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f) / mMax));
+                    obj.put("ringVol", Math.round((am.getStreamVolume(AudioManager.STREAM_RING) * 100f) / rMax));
+                    obj.put("alarmVol", Math.round((am.getStreamVolume(AudioManager.STREAM_ALARM) * 100f) / aMax));
+                    int rm = am.getRingerMode();
+                    obj.put("ringerMode", rm == AudioManager.RINGER_MODE_SILENT ? "silent" : (rm == AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "normal"));
+                } else {
+                    obj.put("mediaVol", 50);
+                    obj.put("ringVol", 50);
+                    obj.put("alarmVol", 50);
+                    obj.put("ringerMode", "normal");
+                }
+                obj.put("torchOn", isTorchOn);
+            } catch (Exception ignored) {}
+            return obj.toString();
+        }
+
+        @JavascriptInterface
+        public boolean setPhoneVolume(String stream, int pct) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) return false;
+                int st = AudioManager.STREAM_MUSIC;
+                if ("ring".equalsIgnoreCase(stream)) st = AudioManager.STREAM_RING;
+                else if ("alarm".equalsIgnoreCase(stream)) st = AudioManager.STREAM_ALARM;
+                int clamped = Math.max(0, Math.min(100, pct));
+                int max = am.getStreamMaxVolume(st);
+                int target = Math.round((clamped * max) / 100f);
+                am.setStreamVolume(st, target, 0);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean setPhoneRingerMode(String mode) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) return false;
+                int m = AudioManager.RINGER_MODE_NORMAL;
+                if ("vibrate".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_VIBRATE;
+                else if ("silent".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_SILENT;
+                am.setRingerMode(m);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean sendPhoneMediaKey(String key) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) return false;
+                int code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+                if ("next".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
+                else if ("prev".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+                else if ("pause".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_PAUSE;
+                else if ("play".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_PLAY;
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean setPhoneTorch(boolean on) {
+            try {
+                CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+                if (cm == null) return false;
+                String rearId = null;
+                for (String id : cm.getCameraIdList()) {
+                    CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+                    Boolean hasFlash = cc.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+                    if (Boolean.TRUE.equals(hasFlash) && facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                        rearId = id;
+                        break;
+                    }
+                }
+                if (rearId == null && cm.getCameraIdList().length > 0) rearId = cm.getCameraIdList()[0];
+                if (rearId == null) return false;
+                cm.setTorchMode(rearId, on);
+                isTorchOn = on;
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void findMyPhone(String tone) {
+            String t = (tone != null && !tone.isEmpty()) ? tone : "urgent";
+            PlanAlarmReceiver.playCustomAlarmToneAndVibrate(MainActivity.this, "sound_vibrate", t);
+            PlanAlarmReceiver.postOsNotification(MainActivity.this, "📱 Telefonu Bul (PC'den)", "Bilgisayarından telefonunu bulma çağrısı gönderildi!", 9110);
+            mainHandler.post(() -> Toast.makeText(MainActivity.this, "📢 PC'den 'Telefonu Bul' çalınıyor!", Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void vibratePhone(int ms) {
+            try {
+                int dur = Math.max(40, Math.min(2000, ms));
+                Vibrator vib = null;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                    if (vm != null) vib = vm.getDefaultVibrator();
+                } else {
+                    vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                }
+                if (vib == null || !vib.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                    vib.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE), attrs);
+                } else {
+                    vib.vibrate(dur);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public boolean copyToPhoneClipboard(String text) {
+            if (text == null) return false;
+            mainHandler.post(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Meleven M11", text));
+                        Toast.makeText(MainActivity.this, "📋 PC'den panoya kopyalandı!", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean openUrlOnPhone(String rawUrl) {
+            if (rawUrl == null || rawUrl.trim().isEmpty()) return false;
+            String u = rawUrl.trim();
+            if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+            final String targetUrl = u;
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
+            return true;
         }
 
         @JavascriptInterface

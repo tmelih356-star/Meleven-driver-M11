@@ -139,6 +139,10 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="12 7 16 10 14.5 15 9.5 15 8 10 12 7"/></svg>
           <span>Spor</span>
         </button>
+        <button id="btnSidebarMobileCtrl" class="rail-btn" type="button" title="Bağlı Telefonu PC'den Kontrol Et (Ses, Medya, Fener, Bildirim, Uygulama Aç)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>
+          <span>Mobil</span>
+        </button>
       </nav>
 
       <!-- REDESIGNED HARDWARE DOCK (BAĞLI DONANIMLAR) -->
@@ -1382,7 +1386,7 @@
             <div class="card">
               <div class="card-kicker">YETKİ, YENİLEME &amp; HAKKINDA</div>
               <div class="info-table" style="grid-template-columns:130px 1fr;">
-                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v11.0</strong></div>
+                <div class="info-key">Uygulama:</div><div class="info-val"><strong>Meleven driver (M11) v12.0</strong></div>
                 <div class="info-key">Yetki Durumu:</div><div id="setAdminStatus" class="info-val text-green">Kontrol ediliyor...</div>
                 <div class="info-key">Sıradaki Not:</div><div class="info-val text-muted">Özel Logo Tasarımı &amp; Final Mobil Uygulama</div>
               </div>
@@ -1505,6 +1509,142 @@
               <div class="card-kicker" style="margin-bottom:8px;">💻 EVRENSEL SİSTEM OTO-UYUMU</div>
               <div class="control-desc" style="margin-bottom:10px;">Meleven driver kurulduğu her Windows PC'nin marka, işlemci ve donanımını otomatik algılayarak arayüzü ona göre uyarlar.</div>
               <div id="pcHostProfileBox" style="padding:10px 12px;border-radius:11px;background:rgba(6,13,9,0.85);border:1px solid rgba(0,230,100,0.22);font-size:12px;line-height:1.6;">Sistem algılanıyor...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 1C-6. PC'DEN MOBİL KONTROL MERKEZİ (AYNI BAĞLANTI ÜZERİNDEN — v12.0) ===================== -->
+        <section id="mobileCtrlWorkspace" class="panel-view hidden">
+          <div class="hero-banner">
+            <div class="banner-left">
+              <div class="hero-icon" style="font-size:22px;">📱</div>
+              <div class="banner-meta">
+                <div class="brand-title-row">
+                  <h1 class="device-title">Mobil Kontrol Merkezi</h1>
+                  <span id="mcConnBadge" class="badge-ready">Bağlantı Bekleniyor</span>
+                </div>
+                <div class="device-meta-row">
+                  <span id="mcDeviceMeta">Telefondan Meleven M11'i PC'ye bağladığında ekstra bağlantı gerekmeden anında aktif olur.</span>
+                </div>
+              </div>
+            </div>
+            <div class="banner-right" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btnMcOpenQr" class="btn btn-ghost btn-xs" type="button">🔗 Bağlantı / QR</button>
+              <button id="btnMcRefresh" class="btn btn-primary btn-xs" type="button">↻ Yenile</button>
+            </div>
+          </div>
+
+          <!-- OFFLINE NOTICE -->
+          <div id="mcOfflineBanner" class="card" style="margin-bottom:12px;border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="font-size:12.5px;color:var(--text);line-height:1.5;">
+                <strong>📱 Telefon şu an bağlı değil.</strong><br/>
+                <span style="color:var(--muted);">Ayrı bir bağlantı kurmana gerek yok — telefondaki Meleven M11 uygulaması bu PC'ye bağlı olduğu anda tüm telefon kontrolleri otomatik açılır.</span>
+              </div>
+              <button id="btnMcOfflineQr" class="btn btn-primary btn-xs" type="button">🔗 Telefon Bağlantısını Aç</button>
+            </div>
+          </div>
+
+          <!-- LIVE PHONE STATUS KPI STRIP -->
+          <div class="kpi-grid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px;">
+            <div class="card" style="padding:12px;">
+              <div class="card-kicker">CİHAZ</div>
+              <div id="mcKpiDevice" style="font-size:15px;font-weight:900;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div>
+              <div id="mcKpiAndroid" style="font-size:11px;color:var(--muted);margin-top:2px;">Android</div>
+            </div>
+            <div class="card" style="padding:12px;">
+              <div class="card-kicker">BATARYA</div>
+              <div id="mcKpiBat" style="font-size:20px;font-weight:900;color:var(--green);margin-top:4px;">--%</div>
+              <div id="mcKpiCharge" style="font-size:11px;color:var(--muted);margin-top:2px;">Durum bekleniyor</div>
+            </div>
+            <div class="card" style="padding:12px;">
+              <div class="card-kicker">ZİL MODU</div>
+              <div id="mcKpiRinger" style="font-size:16px;font-weight:900;margin-top:4px;">—</div>
+              <div id="mcKpiVolMini" style="font-size:11px;color:var(--muted);margin-top:2px;">Medya --%</div>
+            </div>
+            <div class="card" style="padding:12px;">
+              <div class="card-kicker">EL FENERİ</div>
+              <div id="mcKpiTorch" style="font-size:16px;font-weight:900;margin-top:4px;">Kapalı</div>
+              <div id="mcKpiAppsCount" style="font-size:11px;color:var(--muted);margin-top:2px;">0 Uygulama</div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <!-- SES, ZİL MODU & MEDYA -->
+            <div class="card">
+              <div class="card-kicker" style="margin-bottom:10px;">🔊 SES, ZİL MODU &amp; MEDYA KONTROLÜ</div>
+              <div style="margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>🎵 Medya Sesi</span><strong id="mcLblMediaVol">--%</strong></div>
+                <input id="mcRngMediaVol" type="range" min="0" max="100" value="50" style="width:100%;" />
+              </div>
+              <div style="margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>🔔 Zil Sesi</span><strong id="mcLblRingVol">--%</strong></div>
+                <input id="mcRngRingVol" type="range" min="0" max="100" value="50" style="width:100%;" />
+              </div>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>⏰ Alarm Sesi</span><strong id="mcLblAlarmVol">--%</strong></div>
+                <input id="mcRngAlarmVol" type="range" min="0" max="100" value="80" style="width:100%;" />
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+                <button id="btnMcRingNormal" class="btn btn-ghost btn-xs" type="button">🔔 Normal</button>
+                <button id="btnMcRingVibrate" class="btn btn-ghost btn-xs" type="button">📳 Titreşim</button>
+                <button id="btnMcRingSilent" class="btn btn-ghost btn-xs" type="button">🔕 Sessiz</button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                <button id="btnMcMediaPrev" class="btn btn-ghost btn-xs" type="button">⏮ Önceki</button>
+                <button id="btnMcMediaPlay" class="btn btn-primary btn-xs" type="button">⏯ Oynat / Duraklat</button>
+                <button id="btnMcMediaNext" class="btn btn-ghost btn-xs" type="button">⏭ Sonraki</button>
+              </div>
+            </div>
+
+            <!-- HIZLI KONTROLLER & MESAJ/PANO/LINK -->
+            <div class="card">
+              <div class="card-kicker" style="margin-bottom:10px;">⚡ HIZLI TELEFON KONTROLLERİ</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">
+                <button id="btnMcTorch" class="btn btn-ghost btn-xs" type="button">🔦 Feneri Aç</button>
+                <button id="btnMcFindPhone" class="btn btn-primary btn-xs" type="button">📢 Telefonu Bul</button>
+                <button id="btnMcVibrate" class="btn btn-ghost btn-xs" type="button">📳 Titret</button>
+              </div>
+
+              <div class="card-kicker" style="margin-bottom:6px;">🔔 TELEFONA ANLIK BİLDİRİM GÖNDER</div>
+              <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <input id="inpMcNotifTitle" class="dark-input" type="text" placeholder="Başlık (opsiyonel)" style="width:36%;" />
+                <input id="inpMcNotifBody" class="dark-input" type="text" placeholder="Telefona gönderilecek mesaj..." style="flex:1;" />
+                <button id="btnMcSendNotif" class="btn btn-primary btn-xs" type="button">Gönder</button>
+              </div>
+
+              <div class="card-kicker" style="margin-bottom:6px;">📋 PANO &amp; 🌐 TELEFONDA LİNK AÇ</div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input id="inpMcClipText" class="dark-input" type="text" placeholder="Telefonun panosuna kopyalanacak metin..." style="flex:1;" />
+                <button id="btnMcSendClip" class="btn btn-ghost btn-xs" type="button">📋 Kopyala</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <input id="inpMcOpenUrl" class="dark-input" type="text" placeholder="https://youtube.com/... (Telefonda doğrudan aç)" style="flex:1;" />
+                <button id="btnMcOpenUrl" class="btn btn-primary btn-xs" type="button">🌐 Aç</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TELEFONDAKİ UYGULAMALARI PC'DEN BAŞLAT -->
+          <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+              <div class="card-kicker" style="margin:0;">🚀 TELEFONDAKİ UYGULAMALARI PC'DEN AÇ</div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input id="inpMcAppSearch" class="dark-input" type="text" placeholder="Uygulama ara... (WhatsApp, Instagram, Spotify...)" style="width:260px;" />
+                <button id="btnMcSyncApps" class="btn btn-ghost btn-xs" type="button">↻ Listeyi Çek</button>
+              </div>
+            </div>
+            <div id="mcAppsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:7px;max-height:240px;overflow-y:auto;">
+              <div style="font-size:12px;color:var(--muted);">Telefon bağlandığında yüklü uygulamalar burada listelenir.</div>
+            </div>
+          </div>
+
+          <!-- SON KOMUT GEÇMİŞİ -->
+          <div class="card">
+            <div class="card-kicker" style="margin-bottom:8px;">🧾 SON TELEFON KOMUTLARI</div>
+            <div id="mcHistoryList" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);">
+              Henüz komut gönderilmedi.
             </div>
           </div>
         </section>

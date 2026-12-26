@@ -25,6 +25,11 @@ class PhoneRemoteManager:
         self._last_phone_ua: str = ""
         self._pending_unlock: dict[str, Any] | None = None
         self._webauthn_registered: bool = False
+        # PC -> Mobile two-way live control over the SAME existing connection (v12.0)
+        self._phone_telemetry: dict[str, Any] = {}
+        self._phone_apps: list[dict[str, Any]] = []
+        self._cmd_queue: list[dict[str, Any]] = []
+        self._cmd_history: list[dict[str, Any]] = []
 
     def get_connection_info(self, port: int = 47110) -> dict[str, Any]:
         ip = get_local_ip()
@@ -145,6 +150,85 @@ class PhoneRemoteManager:
             "lockTimer": res,
             "message": "Telefondan biyometrik doğrulama ile kilit zamanlayıcısı açıldı!",
         }
+
+    # ===== PC -> MOBILE REMOTE CONTROL (OVER EXISTING CONNECTION — ZERO EXTRA PAIRING!) =====
+    def queue_phone_command(self, action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        now = time.monotonic()
+        act = str(action or "").strip()
+        if not act:
+            return {"ok": False, "error": "Komut boş olamaz."}
+        with self._lock:
+            online = (now - self._last_phone_seen) < 15.0
+            if not online:
+                return {"ok": False, "error": "Telefon şu an bağlı değil. Telefondan Meleven M11'i açıp bağlan."}
+            cmd = {
+                "id": f"cmd_{secrets.token_hex(6)}",
+                "action": act,
+                "payload": payload or {},
+                "createdAt": time.time(),
+            }
+            self._cmd_queue.append(cmd)
+            if len(self._cmd_queue) > 40:
+                self._cmd_queue = self._cmd_queue[-40:]
+            return {"ok": True, "command": cmd, "queued": len(self._cmd_queue)}
+
+    def phone_sync_control(
+        self,
+        telemetry: dict[str, Any] | None = None,
+        apps: list[dict[str, Any]] | None = None,
+        results: list[dict[str, Any]] | None = None,
+        user_agent: str = "",
+    ) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._lock:
+            self._last_phone_seen = now
+            if user_agent and not self._last_phone_ua:
+                self._last_phone_ua = "Android Telefon" if "android" in user_agent.lower() else "Telefon"
+            if isinstance(telemetry, dict) and telemetry:
+                t = dict(telemetry)
+                t["updatedAt"] = time.time()
+                self._phone_telemetry = t
+                if t.get("deviceName"):
+                    self._last_phone_ua = str(t["deviceName"])
+            if isinstance(apps, list) and apps:
+                clean_apps = []
+                for a in apps[:400]:
+                    if isinstance(a, dict) and a.get("pkg"):
+                        clean_apps.append({"pkg": str(a.get("pkg")), "name": str(a.get("name") or a.get("pkg"))})
+                if clean_apps:
+                    self._phone_apps = clean_apps
+            if isinstance(results, list) and results:
+                for r in results:
+                    if isinstance(r, dict):
+                        self._cmd_history.insert(0, {
+                            "id": str(r.get("id") or ""),
+                            "action": str(r.get("action") or ""),
+                            "ok": bool(r.get("ok", True)),
+                            "message": str(r.get("message") or ""),
+                            "at": time.strftime("%H:%M:%S"),
+                        })
+                self._cmd_history = self._cmd_history[:25]
+            pending = list(self._cmd_queue)
+            self._cmd_queue.clear()
+        return {"ok": True, "commands": pending}
+
+    def get_phone_control_state(self, port: int = 47110) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._lock:
+            online = (now - self._last_phone_seen) < 15.0
+            tel = dict(self._phone_telemetry) if online else {}
+            return {
+                "ok": True,
+                "online": online,
+                "deviceName": tel.get("deviceName") or (self._last_phone_ua if online else ""),
+                "telemetry": tel,
+                "apps": list(self._phone_apps) if online else [],
+                "appsCount": len(self._phone_apps) if online else 0,
+                "pendingCount": len(self._cmd_queue),
+                "history": list(self._cmd_history[:12]),
+                "lanIp": get_local_ip(),
+                "port": port,
+            }
 
 
 PHONE_REMOTE = PhoneRemoteManager()
