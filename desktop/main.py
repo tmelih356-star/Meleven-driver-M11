@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "12.0"
+APP_VERSION = "13.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -721,6 +721,26 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             self._send_json(PHONE_REMOTE.get_phone_control_state(ACTIVE_PORT))
             return
 
+        if path == "/api/phone-ctrl/screen.jpg":
+            jpeg, sw, sh = PHONE_REMOTE.get_phone_screen_frame()
+            if not jpeg:
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(jpeg)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Screen-W", str(sw))
+            self.send_header("X-Screen-H", str(sh))
+            self.end_headers()
+            try:
+                self.wfile.write(jpeg)
+            except Exception:
+                pass
+            return
+
         if path == "/api/mobile/download-app":
             import base64 as _b64
             import uuid as _uuid
@@ -867,6 +887,18 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             if not REMOTE_ACCESS.verify_remote_key(rkey):
                 self._send_json({"ok": False, "error": "Yetkisiz uzaktan erişim."}, status=403)
                 return
+        # Binary live phone screen upload (JPEG) — read before JSON parser!
+        if path == "/api/phone-ctrl/screen-frame":
+            try:
+                clen = int(self.headers.get("Content-Length") or "0")
+                raw = self.rfile.read(min(clen, 4_000_000)) if clen > 0 else b""
+                sw = int(self.headers.get("X-Screen-W") or "540")
+                sh = int(self.headers.get("X-Screen-H") or "960")
+                self._send_json(PHONE_REMOTE.update_phone_screen_frame(raw, sw, sh))
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
         data = self._read_json()
 
         # Mouse

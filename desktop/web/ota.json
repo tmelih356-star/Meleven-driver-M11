@@ -1,7 +1,7 @@
 {
-  "uiVersion": "12.0.0",
-  "minApkCode": 120,
+  "uiVersion": "13.0.0",
+  "minApkCode": 130,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "PC'den Mobil Kontrol Merkezi (ses, medya, fener, telefonu bul, bildirim, pano, link aç & telefon uygulamalarını PC'den başlat)!"
+  "notes": "Kapalıyken Sürekli Arka Plan Bağlantısı (PC + Android), Canlı Telefon Ekranı & Fareyle Dokunmatik Tam Kontrol (Erişilebilirlik)!"
 }

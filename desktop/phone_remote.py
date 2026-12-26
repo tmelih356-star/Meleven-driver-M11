@@ -30,6 +30,12 @@ class PhoneRemoteManager:
         self._phone_apps: list[dict[str, Any]] = []
         self._cmd_queue: list[dict[str, Any]] = []
         self._cmd_history: list[dict[str, Any]] = []
+        # Live Phone Screen Mirroring buffer (v13.0)
+        self._screen_jpeg: bytes = b""
+        self._screen_w: int = 540
+        self._screen_h: int = 960
+        self._screen_ts: float = 0.0
+        self._last_screen_watch_ts: float = 0.0
 
     def get_connection_info(self, port: int = 47110) -> dict[str, Any]:
         ip = get_local_ip()
@@ -210,13 +216,36 @@ class PhoneRemoteManager:
                 self._cmd_history = self._cmd_history[:25]
             pending = list(self._cmd_queue)
             self._cmd_queue.clear()
-        return {"ok": True, "commands": pending}
+            watching = (now - self._last_screen_watch_ts) < 5.5
+        return {"ok": True, "commands": pending, "screenWatching": watching}
+
+    def update_phone_screen_frame(self, jpeg_bytes: bytes, w: int = 540, h: int = 960) -> dict[str, Any]:
+        if not jpeg_bytes or len(jpeg_bytes) > 4_000_000:
+            return {"ok": False}
+        now = time.monotonic()
+        with self._lock:
+            self._last_phone_seen = now
+            self._screen_jpeg = jpeg_bytes
+            self._screen_w = max(1, int(w or 540))
+            self._screen_h = max(1, int(h or 960))
+            self._screen_ts = now
+        return {"ok": True}
+
+    def get_phone_screen_frame(self) -> tuple[bytes, int, int]:
+        now = time.monotonic()
+        with self._lock:
+            self._last_screen_watch_ts = now
+            fresh = (now - self._screen_ts) < 12.0
+            if not fresh or not self._screen_jpeg:
+                return b"", self._screen_w, self._screen_h
+            return self._screen_jpeg, self._screen_w, self._screen_h
 
     def get_phone_control_state(self, port: int = 47110) -> dict[str, Any]:
         now = time.monotonic()
         with self._lock:
             online = (now - self._last_phone_seen) < 15.0
             tel = dict(self._phone_telemetry) if online else {}
+            screen_ready = online and bool(self._screen_jpeg) and ((now - self._screen_ts) < 10.0)
             return {
                 "ok": True,
                 "online": online,
@@ -226,6 +255,12 @@ class PhoneRemoteManager:
                 "appsCount": len(self._phone_apps) if online else 0,
                 "pendingCount": len(self._cmd_queue),
                 "history": list(self._cmd_history[:12]),
+                "accessibilityOn": bool(tel.get("accessibilityOn", False)),
+                "bgService": bool(tel.get("bgService", False)),
+                "screenActive": bool(tel.get("screenActive", False)),
+                "screenReady": screen_ready,
+                "screenW": self._screen_w,
+                "screenH": self._screen_h,
                 "lanIp": get_local_ip(),
                 "port": port,
             }

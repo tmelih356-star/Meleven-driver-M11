@@ -6529,13 +6529,36 @@ async function loadMobileControlState() {
     const mVol = typeof tel.mediaVol === "number" ? tel.mediaVol : 50;
     const rVol = typeof tel.ringVol === "number" ? tel.ringVol : 50;
     const aVol = typeof tel.alarmVol === "number" ? tel.alarmVol : 80;
+    const brVal = typeof tel.brightness === "number" && tel.brightness >= 0 ? tel.brightness : null;
     if ($("mcKpiVolMini")) $("mcKpiVolMini").textContent = online ? `Medya %${mVol} · Zil %${rVol}` : "Medya --%";
     if ($("mcLblMediaVol")) $("mcLblMediaVol").textContent = `%${mVol}`;
     if ($("mcLblRingVol")) $("mcLblRingVol").textContent = `%${rVol}`;
     if ($("mcLblAlarmVol")) $("mcLblAlarmVol").textContent = `%${aVol}`;
+    if ($("mcLblBright")) $("mcLblBright").textContent = brVal !== null ? `%${brVal}` : "--%";
     if ($("mcRngMediaVol") && document.activeElement !== $("mcRngMediaVol")) $("mcRngMediaVol").value = mVol;
     if ($("mcRngRingVol") && document.activeElement !== $("mcRngRingVol")) $("mcRngRingVol").value = rVol;
     if ($("mcRngAlarmVol") && document.activeElement !== $("mcRngAlarmVol")) $("mcRngAlarmVol").value = aVol;
+    if ($("mcRngBright") && brVal !== null && document.activeElement !== $("mcRngBright")) $("mcRngBright").value = brVal;
+
+    if ($("mcBgBadge")) {
+      const bgOn = online && !!d.bgService;
+      $("mcBgBadge").textContent = bgOn ? "🔄 Arka Plan: Aktif" : "🔄 Arka Plan: Bekleniyor";
+      $("mcBgBadge").style.color = bgOn ? "var(--green)" : "var(--muted)";
+    }
+    if ($("mcAccBadge")) {
+      const accOn = online && !!d.accessibilityOn;
+      $("mcAccBadge").textContent = accOn ? "🔓 Tam Kontrol: AÇIK" : "🔒 Tam Kontrol: İzin Gerekli";
+      $("mcAccBadge").style.color = accOn ? "var(--green)" : "var(--warn)";
+    }
+    if ($("mcScreenBadge")) {
+      const scOn = online && !!d.screenActive;
+      $("mcScreenBadge").textContent = scOn ? "🟢 Canlı" : "Kapalı";
+      $("mcScreenBadge").style.color = scOn ? "var(--green)" : "var(--muted)";
+    }
+    if (!online || !d.screenActive) {
+      $("mcLiveScreenImg")?.classList.add("hidden");
+      $("mcScreenPlaceholder")?.classList.remove("hidden");
+    }
 
     _mcTorchState = !!tel.torchOn;
     if ($("mcKpiTorch")) {
@@ -6611,10 +6634,97 @@ function bindMobileControlWorkspace() {
   $("inpMcAppSearch")?.addEventListener("input", () => renderMobileControlApps());
   $("btnMcSyncApps")?.addEventListener("click", () => sendPhoneControlCmd("sync_apps", {}, "📱 Telefon uygulama listesi yenileniyor..."));
 
+  // Brightness, Full Control Nav, Text Input & Interactive Live Phone Screen (v13.0)
+  $("mcRngBright")?.addEventListener("input", (e) => { if ($("mcLblBright")) $("mcLblBright").textContent = `%${e.target.value}`; });
+  $("mcRngBright")?.addEventListener("change", (e) => sendPhoneControlCmd("set_brightness", { level: Number(e.target.value) }, `☀️ Telefon parlaklığı %${e.target.value}`));
+
+  document.querySelectorAll(".mc-nav-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      const nav = b.dataset.nav || "home";
+      sendPhoneControlCmd("nav_action", { nav }, `🎮 Telefon tuşu: ${b.textContent.trim()}`);
+    });
+  });
+
+  const sendTypeText = () => {
+    const text = ($("inpMcTypeText")?.value || "");
+    if (!text) return;
+    sendPhoneControlCmd("input_text", { text }, "⌨️ Telefona yazı gönderildi!");
+    if ($("inpMcTypeText")) $("inpMcTypeText").value = "";
+  };
+  $("btnMcTypeText")?.addEventListener("click", sendTypeText);
+  $("inpMcTypeText")?.addEventListener("keydown", (e) => { if (e.key === "Enter") sendTypeText(); });
+
+  $("btnMcStartScreen")?.addEventListener("click", () => sendPhoneControlCmd("request_screen_start", {}, "📺 Telefonda Canlı Ekran izni istendi — onaylayınca yayın başlar!"));
+  $("btnMcStopScreen")?.addEventListener("click", () => sendPhoneControlCmd("stop_screen", {}, "⏹ Canlı ekran paylaşımı durduruldu"));
+
+  // Interactive Touch-Tap & Drag-Swipe directly on the live phone screen!
+  const stage = $("mcScreenStage");
+  if (stage && !stage.dataset.bound) {
+    stage.dataset.bound = "1";
+    let downX = 0, downY = 0, downTs = 0, isDown = false;
+    const normCoords = (ev) => {
+      const target = ($("mcLiveScreenImg") && !$("mcLiveScreenImg").classList.contains("hidden")) ? $("mcLiveScreenImg") : stage;
+      const r = target.getBoundingClientRect();
+      const nx = Math.max(0.01, Math.min(0.99, (ev.clientX - r.left) / Math.max(1, r.width)));
+      const ny = Math.max(0.01, Math.min(0.99, (ev.clientY - r.top) / Math.max(1, r.height)));
+      return { nx, ny };
+    };
+    stage.addEventListener("pointerdown", (e) => {
+      isDown = true;
+      const c = normCoords(e);
+      downX = c.nx; downY = c.ny; downTs = Date.now();
+      try { stage.setPointerCapture(e.pointerId); } catch {}
+    });
+    stage.addEventListener("pointerup", (e) => {
+      if (!isDown) return;
+      isDown = false;
+      try { stage.releasePointerCapture(e.pointerId); } catch {}
+      const c = normCoords(e);
+      const dist = Math.hypot(c.nx - downX, c.ny - downY);
+      if (dist < 0.03) {
+        sendPhoneControlCmd("touch_tap", { nx: c.nx, ny: c.ny }, "");
+      } else {
+        const dur = Math.max(120, Math.min(900, Date.now() - downTs));
+        sendPhoneControlCmd("touch_swipe", { nx1: downX, ny1: downY, nx2: c.nx, ny2: c.ny, duration: dur }, "");
+      }
+    });
+    stage.addEventListener("pointercancel", () => { isDown = false; });
+  }
+
+  // Live Phone Screen Frame Poller (~6 FPS ONLY when Mobil tab is open!)
+  let _mcScreenBusy = false;
+  let _mcLastObjUrl = "";
+  async function pullPhoneScreenFrame() {
+    if (state.activeView !== "mobilectrl" || document.hidden || _mcScreenBusy) return;
+    if (!_mcStateCache || !_mcStateCache.online) return;
+    _mcScreenBusy = true;
+    try {
+      const resp = await fetch(`/api/phone-ctrl/screen.jpg?t=${Date.now()}`, { cache: "no-store" });
+      if (resp.status === 200) {
+        const blob = await resp.blob();
+        if (blob && blob.size > 100) {
+          const url = URL.createObjectURL(blob);
+          const img = $("mcLiveScreenImg");
+          if (img) {
+            img.src = url;
+            img.classList.remove("hidden");
+          }
+          $("mcScreenPlaceholder")?.classList.add("hidden");
+          if (_mcLastObjUrl) URL.revokeObjectURL(_mcLastObjUrl);
+          _mcLastObjUrl = url;
+        }
+      }
+    } catch {}
+    _mcScreenBusy = false;
+  }
+
   if (!_mcPollTimer) {
     _mcPollTimer = setInterval(() => {
       if (state.activeView === "mobilectrl") loadMobileControlState();
     }, 2500);
+    setInterval(() => {
+      if (state.activeView === "mobilectrl") pullPhoneScreenFrame();
+    }, 160);
   }
 }
 

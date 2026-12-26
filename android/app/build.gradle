@@ -10,8 +10,8 @@ android {
         applicationId 'com.meleven.m11'
         minSdk 24
         targetSdk 34
-        versionCode 120
-        versionName '12.0'
+        versionCode 130
+        versionName '13.0'
     }
 
     signingConfigs {

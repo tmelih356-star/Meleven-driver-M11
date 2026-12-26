@@ -2083,6 +2083,26 @@
     </div>
 
     <div class="card">
+      <div class="kicker">🛡️ ARKA PLAN BAĞLANTISI, TAM KONTROL &amp; CANLI EKRAN</div>
+      <div class="hw-tog-row" style="margin-bottom:10px;">
+        <div>
+          <div class="hw-tog-lbl">🔄 Kapalıyken Bağlantıyı Koru</div>
+          <div class="hw-tog-sub">Uygulama kapalı veya ekran kilitliyken PC ile bağlantı kesilmez</div>
+        </div>
+        <label class="m-sw"><input id="chkMobBgSvc" type="checkbox" checked onchange="setMobBgService(this.checked)" /><span></span></label>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <span style="font-size:11.5px;color:var(--muted);">PC'den Tam Kontrol (Dokunma/Tuş):</span>
+        <span id="mobAccStatusBadge" class="pill" style="font-size:10px;">Kontrol ediliyor</span>
+      </div>
+      <button class="btn primary sm" style="width:100%;margin-bottom:8px;" onclick="openMobAccessibilityPerm()">🔓 Tam Kontrol İznini Aç (Erişilebilirlik)</button>
+      <div class="grid2">
+        <button class="btn sm" onclick="startMobLiveScreenCast()">📺 Canlı Ekranı Başlat</button>
+        <button class="btn sm danger" onclick="stopMobLiveScreenCast()">⏹ Ekranı Durdur</button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="kicker">🧩 ARAYÜZ, DÜZEN &amp; BAĞLANTI</div>
       <div class="hw-tog-row" style="margin-bottom:10px;">
         <div>
@@ -2128,7 +2148,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v12.0</span>
+        <span style="color:var(--green);font-weight:800;">v13.0</span>
       </div>
     </div>
   </section>
@@ -6665,6 +6685,44 @@
       }
       if ($("chkMobSetAutoConn")) $("chkMobSetAutoConn").checked = !!mobAutoConnect;
       if ($("chkMobAutoConn")) $("chkMobAutoConn").checked = !!mobAutoConnect;
+      if (window.M11Android) {
+        if ($("chkMobBgSvc") && window.M11Android.isBgServiceEnabled) {
+          $("chkMobBgSvc").checked = !!window.M11Android.isBgServiceEnabled();
+        }
+        if ($("mobAccStatusBadge") && window.M11Android.isAccessibilityEnabled) {
+          const accOn = !!window.M11Android.isAccessibilityEnabled();
+          $("mobAccStatusBadge").textContent = accOn ? "🟢 Aktif" : "🟡 İzin Gerekli";
+          $("mobAccStatusBadge").style.color = accOn ? "var(--green)" : "var(--warn)";
+        }
+      }
+    }
+    function setMobBgService(on) {
+      if (window.M11Android && window.M11Android.setBgServiceEnabled) {
+        window.M11Android.setBgServiceEnabled(!!on);
+        say(on ? "🔄 Arka plan bağlantısı AÇIK — uygulama kapansa da bağlantı sürer!" : "Arka plan servisi durduruldu.");
+      } else {
+        say("Bu özellik yerel Android APK'da çalışır.");
+      }
+    }
+    function openMobAccessibilityPerm() {
+      if (window.M11Android && window.M11Android.openAccessibilitySettings) {
+        window.M11Android.openAccessibilitySettings();
+      } else {
+        say("Tam kontrol izni için yerel Android APK gerekir.");
+      }
+    }
+    function startMobLiveScreenCast() {
+      if (window.M11Android && window.M11Android.requestStartScreenCapture) {
+        window.M11Android.requestStartScreenCapture();
+      } else {
+        say("Canlı ekran paylaşımı için yerel Android APK gerekir.");
+      }
+    }
+    function stopMobLiveScreenCast() {
+      if (window.M11Android && window.M11Android.stopScreenCapture) {
+        window.M11Android.stopScreenCapture();
+        say("⏹ Canlı ekran paylaşımı durduruldu.");
+      }
     }
     function exportMobLocalBackup() {
       try {
@@ -6807,6 +6865,8 @@
 
     async function syncPcToPhoneControl(forceApps = false) {
       if (!pcConnected || pcCtrlBusy) return;
+      // When native Android Background Service is active, PhoneControlService handles /api/phone-ctrl/sync 24/7 natively in Java!
+      if (window.M11Android && window.M11Android.isBgServiceEnabled && window.M11Android.isBgServiceEnabled()) return;
       pcCtrlBusy = true;
       try {
         const telemetry = collectMobTelemetryForPc();

@@ -23,6 +23,7 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.projection.MediaProjectionManager;
 import android.os.BatteryManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -92,6 +93,8 @@ public class MainActivity extends Activity {
     private static final int DEFAULT_PORT = 47110;
     private static final int REQ_FILE_CHOOSER = 2001;
     private static final int REQ_NOTIF_PERM = 1001;
+    private static final int REQ_SCREEN_CAST = 3001;
+    private static final String KEY_BG_ENABLED = "bg_service_enabled";
     private static final String OFFLINE_URL = "file:///android_asset/mobile.html";
 
     private WebView webView;
@@ -143,7 +146,7 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/12.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -234,6 +237,12 @@ public class MainActivity extends Activity {
 
         // Always start immediately in the clean standalone offline mobile UI
         activeHost = sp.getString(KEY_HOST, "").trim();
+        if (!activeHost.isEmpty()) {
+            ensureBackgroundServiceRunning();
+        }
+        if (getIntent() != null && getIntent().getBooleanExtra("trigger_screen_cast", false)) {
+            mainHandler.postDelayed(this::startScreenCastPermissionPrompt, 450);
+        }
         boolean autoConn = sp.getBoolean(KEY_AUTO_CONN, true);
 
         loadOfflineStandalone();
@@ -344,7 +353,60 @@ public class MainActivity extends Activity {
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
+            return;
         }
+        if (requestCode == REQ_SCREEN_CAST) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                Intent svc = new Intent(this, PhoneControlService.class);
+                svc.setAction(PhoneControlService.ACTION_START_SCREEN);
+                svc.putExtra(PhoneControlService.EXTRA_RESULT_CODE, resultCode);
+                svc.putExtra(PhoneControlService.EXTRA_RESULT_DATA, data);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            } else {
+                Toast.makeText(this, "Canlı ekran paylaşımı iptal edildi.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra("trigger_screen_cast", false)) {
+            startScreenCastPermissionPrompt();
+        }
+    }
+
+    private void ensureBackgroundServiceRunning() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!sp.getBoolean(KEY_BG_ENABLED, true)) return;
+        String h = sp.getString(KEY_HOST, "").trim();
+        if (h.isEmpty()) return;
+        try {
+            Intent svc = new Intent(this, PhoneControlService.class);
+            svc.setAction(PhoneControlService.ACTION_START_BG);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(svc);
+            } else {
+                startService(svc);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startScreenCastPermissionPrompt() {
+        mainHandler.post(() -> {
+            try {
+                MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                if (mpm != null) {
+                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN_CAST);
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Canlı ekran başlatılamadı: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void loadOfflineStandalone() {
@@ -409,6 +471,7 @@ public class MainActivity extends Activity {
             if (ok) {
                 activeHost = clean;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, clean).apply();
+                ensureBackgroundServiceRunning();
                 String targetUrl = normalizeMobileUrl(clean);
                 mainHandler.post(() -> {
                     webView.clearCache(true);
@@ -428,6 +491,7 @@ public class MainActivity extends Activity {
                 if (isUrlReachable(normalizeVersionUrl(cleanLan), 850)) {
                     activeHost = cleanLan;
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, cleanLan).apply();
+                    ensureBackgroundServiceRunning();
                     String lanTarget = normalizeMobileUrl(cleanLan);
                     mainHandler.post(() -> {
                         Toast.makeText(MainActivity.this, "Ev Wi-Fi üzerinden bağlanıldı!", Toast.LENGTH_SHORT).show();
@@ -495,6 +559,7 @@ public class MainActivity extends Activity {
                     if (found.compareAndSet(false, true)) {
                         activeHost = ip;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, ip).apply();
+                        ensureBackgroundServiceRunning();
                         mainHandler.post(() -> {
                             scanning.set(false);
                             Toast.makeText(MainActivity.this, "Meleven PC bulundu: " + ip, Toast.LENGTH_SHORT).show();
@@ -1085,6 +1150,62 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
             });
             return true;
+        }
+
+        // ===== FULL CONTROL, BACKGROUND SERVICE & LIVE SCREEN BRIDGE (v13.0) =====
+        @JavascriptInterface
+        public boolean isAccessibilityEnabled() {
+            return MelevenAccessibilityService.isRunning();
+        }
+
+        @JavascriptInterface
+        public void openAccessibilitySettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    Toast.makeText(MainActivity.this, "Yüklü Uygulamalar → Meleven M11 Tam Kontrol'ü AÇ!", Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isScreenCaptureActive() {
+            return PhoneControlService.isScreenCasting();
+        }
+
+        @JavascriptInterface
+        public void requestStartScreenCapture() {
+            startScreenCastPermissionPrompt();
+        }
+
+        @JavascriptInterface
+        public void stopScreenCapture() {
+            try {
+                Intent svc = new Intent(MainActivity.this, PhoneControlService.class);
+                svc.setAction(PhoneControlService.ACTION_STOP_SCREEN);
+                startService(svc);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public boolean isBgServiceEnabled() {
+            return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_BG_ENABLED, true);
+        }
+
+        @JavascriptInterface
+        public void setBgServiceEnabled(boolean on) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_BG_ENABLED, on).apply();
+            try {
+                Intent svc = new Intent(MainActivity.this, PhoneControlService.class);
+                svc.setAction(on ? PhoneControlService.ACTION_START_BG : PhoneControlService.ACTION_STOP_BG);
+                if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface
