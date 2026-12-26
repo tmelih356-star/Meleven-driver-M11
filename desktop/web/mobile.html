@@ -2034,9 +2034,12 @@
         <button class="btn primary sm" onclick="importSavedPcCode()">+ Kaydet</button>
       </div>
     </div>
+  </section>
 
+  <!-- ==================== TAB 8: MOBİL AYARLAR MENÜSÜ ==================== -->
+  <section id="pane-settings" class="mob-pane hidden">
     <div class="card">
-      <div class="kicker">🎨 MOBİL TEMA RENGİ &amp; ARKA PLAN RESMİ</div>
+      <div class="kicker">🎨 GÖRÜNÜM &amp; TEMA</div>
       <div class="row" style="margin-bottom:10px;">
         <span style="font-size:12px;font-weight:800;">Vurgu Rengi (Palet)</span>
         <div style="display:flex;align-items:center;gap:8px;">
@@ -2054,8 +2057,38 @@
     </div>
 
     <div class="card">
+      <div class="kicker">🔔 BİLDİRİMLER &amp; ALARM SESİ</div>
+      <div class="row" style="gap:6px;margin-bottom:10px;">
+        <select id="mobSetDefTone" class="m-sel" style="flex:1;" onchange="setMobDefaultAlarmTone(this.value)">
+          <option value="meleven">⚡ Meleven Dijital</option>
+          <option value="crystal">💎 Kristal Çan</option>
+          <option value="urgent">🚨 Güçlü Alarm</option>
+          <option value="soft">🌊 Yumuşak Dalga</option>
+          <option value="classic">🔔 Klasik Zil</option>
+        </select>
+        <button class="btn sm" style="flex-shrink:0;" onclick="previewMobAlarmTone($('mobSetDefTone')?.value || 'meleven', 'sound_vibrate')">🔊 Dinle</button>
+      </div>
+      <button class="btn sm" style="width:100%;" onclick="openPhoneSystemNotifSettings()">🔔 Telefonun Uygulama Bildirim Ayarlarını Aç</button>
+    </div>
+
+    <div class="card">
+      <div class="kicker">🧩 ARAYÜZ, DÜZEN &amp; BAĞLANTI</div>
+      <div class="hw-tog-row" style="margin-bottom:10px;">
+        <div>
+          <div class="hw-tog-lbl">⚡ PC'ye Otomatik Bağlan</div>
+          <div class="hw-tog-sub">Aynı Wi-Fi / Hotspot'ta PC algılanınca otomatik bağlan</div>
+        </div>
+        <label class="m-sw"><input id="chkMobSetAutoConn" type="checkbox" checked onchange="setMobAutoConnect(this.checked)" /><span></span></label>
+      </div>
+      <div class="grid2">
+        <button class="btn primary sm" onclick="toggleMobEditMode()">🧩 Menüyü Düzenle</button>
+        <button class="btn sm" onclick="resetMobAllLayout()">↺ Düzeni Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="row" style="margin-bottom:6px;">
-        <div class="kicker" style="margin:0;">⚡ OTOMATİK CANLI GÜNCELLEME (OTA) &amp; PC KURULUMU</div>
+        <div class="kicker" style="margin:0;">⚡ GÜNCELLEME (OTA) &amp; PC KURULUMU</div>
         <span id="mobOtaVerBadge" class="pill" style="font-size:10px;border-color:rgba(0,230,100,0.5);color:var(--green);">OTA Aktif</span>
       </div>
       <div style="font-size:11.5px;color:var(--muted);line-height:1.45;margin-bottom:10px;">
@@ -2071,6 +2104,18 @@
         <button id="btnCheckApkUpd" class="btn sm" onclick="checkGithubApkUpdate()">📦 Sistem APK Kontrol</button>
       </div>
       <div id="mobUpdResult" style="font-size:11px;color:var(--muted);margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="kicker">💾 VERİ YEDEKLEME &amp; HAKKINDA</div>
+      <div class="grid2" style="margin-bottom:9px;">
+        <button class="btn sm" onclick="exportMobLocalBackup()">📤 Verileri Yedekle</button>
+        <button class="btn sm" onclick="switchMobTab('connect')">🔗 PC Bağlantısına Git</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
+        <span>Meleven driver (M11) Mobil</span>
+        <span style="color:var(--green);font-weight:800;">v11.0.2</span>
+      </div>
     </div>
   </section>
   <div id="phoneLightOverlay" class="ph-light-overlay hidden">
@@ -2231,12 +2276,13 @@
       apps:    { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>`, lbl: "Uygulama", sub: "Anında PC Uygulama Aç/Kapat & Süreler" },
       series:  { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><polygon points="10,9 15.5,12 10,15"/></svg>`, lbl: "Sosyal",   sub: "Sosyal Medya · Diziler & YouTube Kanalları" },
       mail:    { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>`, lbl: "Mail",     sub: "Maillerim Özel Kutusu" },
-      connect: { ico: `<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-5.66l2.34-2.34a4 4 0 0 1 5.66 5.66L16.5 13.2"/><path d="M14 10a4 4 0 0 1 0 5.66l-2.34 2.34a4 4 0 0 1-5.66-5.66L7.5 10.8"/></svg>`, lbl: "Bağlan",   sub: "PC Bağlantısı, Oto/Manuel Mod & Tema", standalone: true },
+      connect:  { ico: `<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-5.66l2.34-2.34a4 4 0 0 1 5.66 5.66L16.5 13.2"/><path d="M14 10a4 4 0 0 1 0 5.66l-2.34 2.34a4 4 0 0 1-5.66-5.66L7.5 10.8"/></svg>`, lbl: "Bağlan",   sub: "PC Bağlantısı & Kayıtlı Bilgisayarlar", standalone: true },
+      settings: { ico: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`, lbl: "Ayarlar",  sub: "Tema, Bildirimler, Düzen, Güncelleme & Veri", standalone: true },
     };
     let pcConnected = false;
     let mobAutoConnect = localStorage.getItem("m11_mob_autoconn") !== "0";
     let mobManualWantConnect = mobAutoConnect;
-    let lastServerTabOrder = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"];
+    let lastServerTabOrder = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect", "settings"];
     let lastServerTabEnabled = {};
 
     // --- TOUCH SWIPE WHEEL PICKER ---
@@ -2345,7 +2391,7 @@
       applyMobCepRailOrder();
     }
     function resetMobAllLayout() {
-      const def = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect"];
+      const def = ["phone", "system", "games", "devices", "monster", "apps", "series", "mail", "connect", "settings"];
       lastServerTabOrder = def;
       localStorage.removeItem("m11_mob_tab_order");
       mobCepPrefs = { order: CEP_DEFAULT_ORDER.slice(), hidden: {} };
@@ -2365,15 +2411,16 @@
       let baseOrd = lastServerTabOrder.slice();
       if (!baseOrd.includes("phone")) baseOrd.unshift("phone");
       if (!baseOrd.includes("connect")) baseOrd.push("connect");
+      if (!baseOrd.includes("settings")) baseOrd.push("settings");
 
       const visible = baseOrd.filter(k => {
         const def = TAB_DEFS[k];
         if (!def) return false;
         if (!pcConnected && !def.standalone) return false;
-        if (k === "connect" || k === "phone") return true;
+        if (k === "connect" || k === "phone" || k === "settings") return true;
         return lastServerTabEnabled[k] !== false;
       });
-      const list = visible.length ? visible : ["phone", "connect"];
+      const list = visible.length ? visible : ["phone", "connect", "settings"];
       const sig = list.join(",") + (mobEditMode ? "|E" : "");
       if (sig === lastTabSig) return;
       lastTabSig = sig;
@@ -2403,6 +2450,7 @@
       if (tab === "series") { loadMobSeries(); loadMobYt(); }
       if (tab === "mail") loadMobMail();
       if (tab === "connect") renderSavedPcs();
+      if (tab === "settings") syncMobSettingsUi();
       updateLolBanner(!!(lolCsState && lolCsState.inChampSelect));
     }
 
@@ -2881,7 +2929,8 @@
       { ico: "🛒", title: "Eksikler Listesi (İnternetsiz)", sub: "Offline çalışır, PC bağlanınca anında eşitlenir", cat: "Cep", standalone: true, kw: "eksikler eksik alisveris market liste offline cep", go: () => { switchMobTab("phone"); switchPhoneSub("missing"); return "phSub-missing"; } },
       { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutinler (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Cep", standalone: true, kw: "planlayici gunluk plan saat hatirlatici bildirim rutin cep", go: () => { switchMobTab("phone"); switchPhoneSub("plan"); return "phSub-plan"; } },
       { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X video/ses/resim indir", cat: "Cep", standalone: true, kw: "video indir resim indir mp4 mp3 savefrom link medya", go: () => { switchMobTab("phone"); switchPhoneSub("dl"); return "phSub-dl"; } },
-      { ico: "🔗", title: "PC Bağlantısı & Mobil Tema", sub: "PC'ye bağlan/kes, oto bağlantı, arka plan resmi ve renk", cat: "Bağlan", standalone: true, kw: "baglan pc baglanti qr ip oto manuel tema renk arka plan resim", go: () => { switchMobTab("connect"); return "pane-connect"; } },
+      { ico: "🔗", title: "PC Bağlantısı & Kayıtlı PC'ler", sub: "PC'ye bağlan/kes, Wi-Fi/QR ve uzaktan bağlantı", cat: "Bağlan", standalone: true, kw: "baglan pc baglanti qr ip uzaktan", go: () => { switchMobTab("connect"); return "pane-connect"; } },
+      { ico: "⚙️", title: "Mobil Ayarlar (Tema, Bildirim, Düzen, OTA)", sub: "Vurgu rengi, arka plan resmi, varsayılan alarm sesi, yedek ve güncelleme", cat: "Ayarlar", standalone: true, kw: "ayarlar tema renk arka plan resim bildirim alarm ses duzen ota guncelleme yedek", go: () => { switchMobTab("settings"); return "pane-settings"; } },
       { ico: "🖥️", title: "Canlı PC Ekranı & Fare Kontrolü", sub: "PC ekranını canlı gör, touchpad veya dokunarak fareyi yönet", cat: "Sistem", kw: "ekran canli remote uzaktan fare mouse kontrol touchpad masaustu izle", go: () => { openRemoteScreen(); return null; } },
       { ico: "📝", title: "Hızlı Görevler & Yapılacaklar (Cep)", sub: "Çevrimdışı görev ve yapılacaklar listesi", cat: "Cep", standalone: true, kw: "not notlar gorevler yapilacaklar todo liste checklist ders hatirlatma cep", go: () => { switchMobTab("phone"); switchPhoneSub("notes"); return "phSub-notes"; } },
       { ico: "🍅", title: "Pomodoro Odaklanma Zamanlayıcı", sub: "25/50 dk çalışma, mola ve günlük seri takibi", cat: "Cep", standalone: true, kw: "pomodoro odak ders calisma mola focus seans cep", go: () => { switchMobTab("phone"); switchPhoneSub("pomo"); return "phSub-pomo"; } },
@@ -5267,9 +5316,9 @@
     let mobEditingPlanId = "";
     const TONE_LBL_MAP = { meleven: "⚡ Meleven", crystal: "💎 Kristal", urgent: "🚨 Alarm", soft: "🌊 Yumuşak", classic: "🔔 Klasik" };
 
-    function previewMobAlarmTone() {
-      const tone = $("mobPlanSoundTone")?.value || "meleven";
-      const style = $("mobPlanAlertStyle")?.value || "sound_vibrate";
+    function previewMobAlarmTone(toneArg, styleArg) {
+      const tone = toneArg || $("mobPlanSoundTone")?.value || "meleven";
+      const style = styleArg || $("mobPlanAlertStyle")?.value || "sound_vibrate";
       if (window.M11Android && window.M11Android.previewAlarmTone) {
         window.M11Android.previewAlarmTone(tone, style === "silent" ? "sound_vibrate" : style);
         say(`🔊 ${TONE_LBL_MAP[tone] || "Ses"} test ediliyor...`);
@@ -5879,6 +5928,8 @@
     function setMobAutoConnect(on) {
       mobAutoConnect = !!on;
       localStorage.setItem("m11_mob_autoconn", mobAutoConnect ? "1" : "0");
+      if ($("chkMobAutoConn")) $("chkMobAutoConn").checked = mobAutoConnect;
+      if ($("chkMobSetAutoConn")) $("chkMobSetAutoConn").checked = mobAutoConnect;
       if (window.M11Android && window.M11Android.setAutoConnect) {
         try { window.M11Android.setAutoConnect(mobAutoConnect); } catch {}
       }
@@ -6401,6 +6452,7 @@
       mobPlanTarget: "BİLDİRİM HEDEFİ",
       mobPlanAlertStyle: "SES & TİTREŞİM",
       mobPlanSoundTone: "ÖZEL ALARM SESİ",
+      mobSetDefTone: "VARSAYILAN ALARM SESİ",
       mobSpCustCat: "SPOR KATEGORİSİ",
       phExpCat: "HARCAMA KATEGORİSİ",
       mCtFinishAct: "SÜRE BİTİNCE NE OLSUN?",
@@ -6506,7 +6558,55 @@
     initMelevenCustomSelects();
     applyMobCepRailOrder();
     renderMobSportsCatBar();
-    renderBottomTabs(["phone", "connect"], {});
+    function setMobDefaultAlarmTone(tone) {
+      const t = tone || "meleven";
+      localStorage.setItem("m11_mob_def_tone", t);
+      if ($("mobPlanSoundTone")) {
+        $("mobPlanSoundTone").value = t;
+        $("mobPlanSoundTone").dispatchEvent(new Event("change"));
+      }
+      say("🔔 Varsayılan alarm sesi kaydedildi!");
+    }
+    function syncMobSettingsUi() {
+      const defTone = localStorage.getItem("m11_mob_def_tone") || "meleven";
+      if ($("mobSetDefTone")) {
+        $("mobSetDefTone").value = defTone;
+        $("mobSetDefTone").dispatchEvent(new Event("change"));
+      }
+      if ($("mobPlanSoundTone") && !mobEditingPlanId) {
+        $("mobPlanSoundTone").value = defTone;
+        $("mobPlanSoundTone").dispatchEvent(new Event("change"));
+      }
+      if ($("chkMobSetAutoConn")) $("chkMobSetAutoConn").checked = !!mobAutoConnect;
+      if ($("chkMobAutoConn")) $("chkMobAutoConn").checked = !!mobAutoConnect;
+    }
+    function exportMobLocalBackup() {
+      try {
+        const data = {
+          exportedAt: new Date().toISOString(),
+          notebooks: phLoad("m11_mob_notebooks", []),
+          planner: phLoad("m11_mob_planner", []),
+          missing: phLoad("m11_mob_missing", []),
+          habits: phLoad("m11_ph_habits", []),
+          expenses: phLoad("m11_ph_expenses", []),
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Meleven-M11-Yedek-${phTodayKey()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        say("📤 Verilerin JSON yedeği indirildi!");
+      } catch {
+        say("Yedek oluşturulurken hata oluştu.");
+      }
+    }
+
+    renderBottomTabs(["phone", "connect", "settings"], {});
+    syncMobSettingsUi();
     renderMobNotebooks();
     renderMobMissing();
     renderMobPlanner();
