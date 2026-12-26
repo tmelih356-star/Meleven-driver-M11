@@ -33,12 +33,12 @@
       -webkit-touch-callout: default !important;
     }
     img, a, button { -webkit-user-drag: none; }
-    html { background: #040706; min-height: 100%; overflow-x: hidden; overscroll-behavior-y: none; touch-action: manipulation; }
+    html { background: #040706; min-height: 100%; overflow-x: clip; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     body {
       background: radial-gradient(circle at 50% -40px, rgba(0, 230, 100, 0.17) 0%, rgba(0, 230, 100, 0.04) 30%, #040706 62%);
-      background-color: var(--bg); background-attachment: fixed; color: var(--text);
+      background-color: var(--bg); color: var(--text); min-height: 100vh;
       padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(98px + env(safe-area-inset-bottom, 0px));
-      max-width: 500px; margin: 0 auto; overscroll-behavior-y: none; overflow-x: hidden;
+      max-width: 500px; margin: 0 auto; overflow-x: clip; touch-action: pan-y;
     }
     body.has-custom-bg { background: transparent !important; background-color: transparent !important; }
 
@@ -738,28 +738,40 @@
     .m11-sheet-opt.active .m11-opt-dot { background: var(--green); border-color: var(--green); font-weight: 900; }
     .m11-sheet-list.grid-mode .m11-opt-dot { display: none; }
 
-    /* ===== v8.0 MOBILE DIRECT EDIT MODE (#2) ===== */
-    .mob-edit-top-btn {
-      padding: 6px 9px; border-radius: 10px; border: 1px solid rgba(0,230,100,0.32);
-      background: rgba(0,230,100,0.1); color: var(--green); font-size: 13px; font-weight: 900; cursor: pointer;
-    }
-    .mob-edit-top-btn.active { background: var(--green); color: #04140a; box-shadow: 0 0 14px rgba(0,230,100,0.45); }
+    /* ===== v11.0.3 MOBILE TOUCH DRAG-AND-DROP EDIT MODE ===== */
     .mob-edit-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 8px 11px; border-radius: 13px; margin-bottom: 10px;
       background: linear-gradient(90deg, rgba(0,230,100,0.2), rgba(8,18,13,0.96));
       border: 1px solid rgba(0,230,100,0.55); font-size: 11px; color: #eafff2;
     }
-    body.mob-edit-mode .mob-tab { border: 1px dashed rgba(0,230,100,0.6) !important; position: relative; }
-    .mob-tab-mv-row { display: none; gap: 2px; margin-top: 2px; }
-    body.mob-edit-mode .mob-tab-mv-row { display: inline-flex; }
+    body.mob-edit-mode .mob-tab-bar { touch-action: none !important; }
+    body.mob-edit-mode .mob-tab {
+      border: 1px dashed rgba(0,230,100,0.65) !important; position: relative;
+      touch-action: none !important; cursor: grab; user-select: none;
+    }
+    body.mob-edit-mode .mob-tab.dragging,
+    body.mob-edit-mode .cep-btn.dragging {
+      z-index: 90 !important;
+      background: linear-gradient(135deg, rgba(0,230,100,0.34), rgba(8,22,15,0.98)) !important;
+      border: 1.5px solid var(--green) !important;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.75), 0 0 18px rgba(0,230,100,0.45) !important;
+      opacity: 0.96;
+      cursor: grabbing;
+      transition: none !important;
+    }
+    .mob-drag-grip { display: none; font-size: 9px; color: var(--green); opacity: 0.85; letter-spacing: 1px; margin-top: 1px; }
+    body.mob-edit-mode .mob-drag-grip { display: block; }
     .mob-mini-ctl {
       border: 1px solid rgba(0,230,100,0.4); background: #07120c; color: var(--green);
-      border-radius: 6px; font-size: 9px; font-weight: 900; padding: 1px 4px; cursor: pointer;
+      border-radius: 6px; font-size: 10px; font-weight: 900; padding: 2px 6px; cursor: pointer;
     }
-    body.mob-edit-mode .cep-btn { border: 1px dashed rgba(0,230,100,0.55) !important; height: auto; min-height: 36px; padding: 4px 6px; }
+    body.mob-edit-mode .cep-btn {
+      border: 1px dashed rgba(0,230,100,0.6) !important; height: auto; min-height: 40px; padding: 5px 8px;
+      touch-action: none !important; cursor: grab;
+    }
     body.mob-edit-mode .cep-btn.cep-is-hidden { opacity: 0.36; border-color: rgba(255,77,109,0.65) !important; }
-    .cep-edit-ctls { display: none; gap: 3px; margin-left: auto; flex-shrink: 0; }
+    .cep-edit-ctls { display: none; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
     body.mob-edit-mode .cep-rail.expanded .cep-edit-ctls { display: inline-flex; }
 
     /* ===== v8.0 CUSTOM MELEVEN CLOCK & MULTI-DATE CALENDAR SHEETS (#5, #6) ===== */
@@ -807,15 +819,14 @@
     </div>
     <div class="top-right">
       <button id="btnMobTopUpdate" class="upd-top-btn hidden" onclick="triggerMobOneClickUpdate()" title="Yeni Sürümü Tek Tıkla Yükle">⬆ Yeni Sürüm</button>
-      <button id="btnMobTopEdit" class="mob-edit-top-btn" onclick="toggleMobEditMode()" title="Mobil Menüyü Düzenle">🧩</button>
       <button id="btnTopRemoteScreen" class="rs-top-btn hidden" onclick="openRemoteScreen()" title="Canlı PC Ekranı & Fare">🖥️ Ekran</button>
       <button id="btnTopQuickDl" class="dl-top-btn hidden" onclick="triggerDirectDownload()">⬇ İndir</button>
     </div>
   </div>
 
-  <!-- MOBILE DIRECT EDIT MODE BAR (#2) -->
+  <!-- MOBILE TOUCH DRAG EDIT MODE BAR -->
   <div id="mobEditModeBar" class="mob-edit-bar hidden">
-    <span>🧩 <strong>Düzenleme Modu:</strong> Alt çubukta ◀/▶ ve Cep menüsünde ▲/▼/👁️ kullan.</span>
+    <span>✋ <strong>Düzenleme Modu:</strong> Sekmeleri veya Cep menüsünü elinle tutup sürükle.</span>
     <div style="display:flex;gap:5px;flex-shrink:0;">
       <button class="btn sm" style="padding:4px 7px;font-size:10px;" onclick="resetMobAllLayout()">↺</button>
       <button class="btn primary sm" style="padding:4px 9px;font-size:10.5px;" onclick="toggleMobEditMode(false)">✓ Bitti</button>
@@ -2081,8 +2092,11 @@
         <label class="m-sw"><input id="chkMobSetAutoConn" type="checkbox" checked onchange="setMobAutoConnect(this.checked)" /><span></span></label>
       </div>
       <div class="grid2">
-        <button class="btn primary sm" onclick="toggleMobEditMode()">🧩 Menüyü Düzenle</button>
+        <button id="btnMobSetEditToggle" class="btn primary sm" onclick="toggleMobEditMode()">✋ Sürükle-Düzenle Aç</button>
         <button class="btn sm" onclick="resetMobAllLayout()">↺ Düzeni Sıfırla</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.4;">
+        Açıkken alt çubuktaki sekmeleri ve sol Cep menüsündeki öğeleri <strong>elinle tutup sürükleyerek</strong> istediğin sıraya alabilirsin.
       </div>
     </div>
 
@@ -2114,7 +2128,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v11.0.2</span>
+        <span style="color:var(--green);font-weight:800;">v11.0.3</span>
       </div>
     </div>
   </section>
@@ -2330,25 +2344,83 @@
       mobEditMode = force === null ? !mobEditMode : !!force;
       document.body.classList.toggle("mob-edit-mode", mobEditMode);
       $("mobEditModeBar")?.classList.toggle("hidden", !mobEditMode);
-      $("btnMobTopEdit")?.classList.toggle("active", mobEditMode);
+      if ($("btnMobSetEditToggle")) {
+        $("btnMobSetEditToggle").textContent = mobEditMode ? "✓ Düzenlemeyi Bitir" : "✋ Sürükle-Düzenle Aç";
+      }
       if (mobEditMode) $("cepRail")?.classList.add("expanded");
       else $("cepRail")?.classList.remove("expanded");
       lastTabSig = "";
       renderBottomTabs(lastServerTabOrder, lastServerTabEnabled);
       applyMobCepRailOrder();
-      say(mobEditMode ? "🧩 Düzenleme Modu AÇIK — sekmeleri ◀/▶ ve Cep menüsünü ▲/▼/👁️ ile sırala!" : "✓ Mobil düzen kaydedildi!");
+      say(mobEditMode ? "✋ Düzenleme Modu AÇIK — sekmeleri ve Cep menüsünü elinle tutup sürükle!" : "✓ Mobil düzen kaydedildi!");
     }
-    function moveMobBottomTab(tabKey, dir) {
-      const ord = lastServerTabOrder.slice();
-      const i = ord.indexOf(tabKey), n = i + dir;
-      if (i < 0 || n < 0 || n >= ord.length) return;
-      [ord[i], ord[n]] = [ord[n], ord[i]];
-      lastServerTabOrder = ord;
-      localStorage.setItem("m11_mob_tab_order", JSON.stringify(ord));
-      lastTabSig = "";
-      renderBottomTabs(ord, lastServerTabEnabled);
-      if (pcConnected) post("/api/settings", { phoneTabsOrder: ord }).catch(() => {});
+
+    // Touch & Pointer Drag-and-Drop Reorder Engine (Alt Bar = Yatay, Cep Menüsü = Dikey)
+    function attachMobTouchDrag(el, axis, getSiblings, onCommitOrder) {
+      if (el._m11DragBound) return;
+      el._m11DragBound = true;
+      let startPos = 0, activePid = null, moved = false;
+
+      el.addEventListener("pointerdown", (e) => {
+        if (!mobEditMode) return;
+        if (e.target && e.target.closest(".mob-mini-ctl")) return;
+        activePid = e.pointerId;
+        moved = false;
+        startPos = axis === "x" ? e.clientX : e.clientY;
+        el.classList.add("dragging");
+        try { el.setPointerCapture(activePid); } catch {}
+        e.preventDefault();
+      });
+
+      el.addEventListener("pointermove", (e) => {
+        if (activePid === null || e.pointerId !== activePid || !mobEditMode) return;
+        const cur = axis === "x" ? e.clientX : e.clientY;
+        const delta = cur - startPos;
+        if (Math.abs(delta) > 4) moved = true;
+        el.style.transform = axis === "x"
+          ? `translate3d(${delta}px, -4px, 0) scale(1.06)`
+          : `translate3d(0, ${delta}px, 0) scale(1.03)`;
+
+        const sibs = getSiblings();
+        const myIdx = sibs.indexOf(el);
+        for (let i = 0; i < sibs.length; i++) {
+          const other = sibs[i];
+          if (other === el) continue;
+          const r = other.getBoundingClientRect();
+          const mid = axis === "x" ? (r.left + r.width / 2) : (r.top + r.height / 2);
+          if (i < myIdx && cur < mid) {
+            other.parentNode.insertBefore(el, other);
+            startPos = cur;
+            el.style.transform = axis === "x"
+              ? `translate3d(0, -4px, 0) scale(1.06)`
+              : `translate3d(0, 0, 0) scale(1.03)`;
+            if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+            break;
+          } else if (i > myIdx && cur > mid) {
+            other.parentNode.insertBefore(el, other.nextSibling);
+            startPos = cur;
+            el.style.transform = axis === "x"
+              ? `translate3d(0, -4px, 0) scale(1.06)`
+              : `translate3d(0, 0, 0) scale(1.03)`;
+            if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+            break;
+          }
+        }
+        e.preventDefault();
+      });
+
+      const finish = (e) => {
+        if (activePid === null || (e && e.pointerId !== activePid)) return;
+        try { el.releasePointerCapture(activePid); } catch {}
+        activePid = null;
+        el.classList.remove("dragging");
+        el.style.transform = "";
+        if (moved) onCommitOrder(getSiblings());
+      };
+      el.addEventListener("pointerup", finish);
+      el.addEventListener("pointercancel", finish);
     }
+
     const CEP_DEFAULT_ORDER = ["hub", "sports", "dl", "appfinder", "habits", "wallet", "tools"];
     let mobCepPrefs = phLoad("m11_mob_cep_prefs", { order: CEP_DEFAULT_ORDER.slice(), hidden: {} });
     function applyMobCepRailOrder() {
@@ -2357,8 +2429,9 @@
       CEP_DEFAULT_ORDER.forEach(k => { if ($(`phBtn-${k}`) && !ord.includes(k)) ord.push(k); });
       mobCepPrefs.order = ord;
       const hid = mobCepPrefs.hidden || {};
-      ord.forEach((k, idx) => {
+      ord.forEach((k) => {
         const btn = $(`phBtn-${k}`); if (!btn) return;
+        btn.dataset.cepKey = k;
         const isH = !!hid[k];
         btn.classList.toggle("cep-is-hidden", isH);
         btn.classList.toggle("hidden", !mobEditMode && isH);
@@ -2369,20 +2442,19 @@
           btn.appendChild(ctls);
         }
         ctls.innerHTML = `
-          <span class="mob-mini-ctl" onclick="event.stopPropagation();moveCepItem('${k}',-1)">▲</span>
-          <span class="mob-mini-ctl" onclick="event.stopPropagation();moveCepItem('${k}',1)">▼</span>
+          <span style="font-size:11px;color:var(--green);opacity:0.8;padding:0 2px;">⋮⋮</span>
           <span class="mob-mini-ctl" onclick="event.stopPropagation();toggleCepItemVis('${k}')">${isH ? "🚫" : "👁️"}</span>`;
         rail.appendChild(btn);
+        attachMobTouchDrag(
+          btn,
+          "y",
+          () => Array.from(rail.querySelectorAll(".cep-btn[data-cep-key]")),
+          (nodes) => {
+            mobCepPrefs.order = nodes.map(n => n.dataset.cepKey).filter(Boolean);
+            phSave("m11_mob_cep_prefs", mobCepPrefs);
+          }
+        );
       });
-    }
-    function moveCepItem(k, dir) {
-      const ord = (mobCepPrefs.order || CEP_DEFAULT_ORDER).slice();
-      const i = ord.indexOf(k), n = i + dir;
-      if (i < 0 || n < 0 || n >= ord.length) return;
-      [ord[i], ord[n]] = [ord[n], ord[i]];
-      mobCepPrefs.order = ord;
-      phSave("m11_mob_cep_prefs", mobCepPrefs);
-      applyMobCepRailOrder();
     }
     function toggleCepItemVis(k) {
       if (k === "hub") { say("Not & Plan ana sekmesi gizlenemez."); return; }
@@ -2425,15 +2497,29 @@
       if (sig === lastTabSig) return;
       lastTabSig = sig;
       if (!list.includes(activeTab)) activeTab = list[0];
-      $("mobTabBar").innerHTML = list.map((k, idx) => `
+      $("mobTabBar").innerHTML = list.map((k) => `
         <button class="mob-tab ${k === activeTab ? "active" : ""}" data-tab="${k}" onclick="if(!mobEditMode)switchMobTab('${k}')">
           <span class="ico">${TAB_DEFS[k].ico}</span>
           <span>${TAB_DEFS[k].lbl}</span>
-          <span class="mob-tab-mv-row">
-            <span class="mob-mini-ctl" onclick="event.stopPropagation();moveMobBottomTab('${k}',-1)">◀</span>
-            <span class="mob-mini-ctl" onclick="event.stopPropagation();moveMobBottomTab('${k}',1)">▶</span>
-          </span>
+          <span class="mob-drag-grip">⋮⋮</span>
         </button>`).join("");
+      if (mobEditMode) {
+        const bar = $("mobTabBar");
+        bar.querySelectorAll(".mob-tab").forEach((tabEl) => {
+          attachMobTouchDrag(
+            tabEl,
+            "x",
+            () => Array.from(bar.querySelectorAll(".mob-tab")),
+            (nodes) => {
+              const newVis = nodes.map(n => n.dataset.tab).filter(Boolean);
+              const hiddenRest = lastServerTabOrder.filter(k => !newVis.includes(k));
+              lastServerTabOrder = [...newVis, ...hiddenRest];
+              localStorage.setItem("m11_mob_tab_order", JSON.stringify(lastServerTabOrder));
+              if (pcConnected) post("/api/settings", { phoneTabsOrder: lastServerTabOrder }).catch(() => {});
+            }
+          );
+        });
+      }
       switchMobTab(activeTab);
     }
 
