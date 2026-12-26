@@ -89,9 +89,27 @@ public class PhoneControlService extends Service {
     private static volatile boolean serviceRunning = false;
     private static volatile boolean screenCasting = false;
     private static volatile boolean torchOn = false;
+    private static volatile long lastSyncOkMs = 0L;
+    private static volatile PhoneControlService activeService = null;
 
     public static boolean isServiceRunning() { return serviceRunning; }
     public static boolean isScreenCasting() { return screenCasting; }
+    public static boolean isConnectedToPc() { return serviceRunning && (System.currentTimeMillis() - lastSyncOkMs) < 9000L; }
+
+    public static String executeCommandFromUi(Context ctx, String cmdJson) {
+        try {
+            JSONObject cmd = new JSONObject(cmdJson);
+            PhoneControlService svc = activeService;
+            if (svc != null) {
+                JSONObject res = svc.executeCommandNative(cmd);
+                return res != null ? res.toString() : "{}";
+            }
+            JSONObject res = executeCommandStateless(ctx, cmd);
+            return res != null ? res.toString() : "{}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"message\":\"Komut hatası: " + e.getMessage() + "\"}";
+        }
+    }
 
     private final AtomicBoolean loopActive = new AtomicBoolean(false);
     private final CopyOnWriteArrayList<JSONObject> pendingResults = new CopyOnWriteArrayList<>();
@@ -118,6 +136,7 @@ public class PhoneControlService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        activeService = this;
         ensureChannel();
     }
 
@@ -163,6 +182,7 @@ public class PhoneControlService extends Service {
         stopScreenCaptureInternal();
         stopSyncLoop();
         serviceRunning = false;
+        if (activeService == this) activeService = null;
         super.onDestroy();
     }
 
@@ -257,11 +277,19 @@ public class PhoneControlService extends Service {
         if (h == null) return "";
         h = h.trim();
         if (h.isEmpty()) return "";
-        if (!h.startsWith("http://") && !h.startsWith("https://")) {
-            h = "http://" + h;
+        if (h.startsWith("http://") || h.startsWith("https://")) {
+            if (h.endsWith("/")) h = h.substring(0, h.length() - 1);
+            return h;
         }
-        if (h.endsWith("/")) h = h.substring(0, h.length() - 1);
-        return h;
+        // Strip any trailing path
+        int slash = h.indexOf('/');
+        if (slash >= 0) h = h.substring(0, slash).trim();
+        if (h.isEmpty()) return "";
+        // CRITICAL FIX: LAN IPs are stored without port (e.g. 10.37.163.30) -> append :47110!
+        if (!h.contains(":")) {
+            h = h + ":47110";
+        }
+        return "http://" + h;
     }
 
     private void doSingleSync(String baseUrl) {
@@ -300,6 +328,7 @@ public class PhoneControlService extends Service {
 
             int code = conn.getResponseCode();
             if (code >= 200 && code < 300) {
+                lastSyncOkMs = System.currentTimeMillis();
                 String respStr = readStream(conn.getInputStream());
                 JSONObject resp = new JSONObject(respStr);
                 pcWatchingScreen = resp.optBoolean("screenWatching", false);
@@ -363,7 +392,7 @@ public class PhoneControlService extends Service {
                     : mdl;
             obj.put("deviceName", devName);
             obj.put("androidVersion", "Android " + (Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : ""));
-            obj.put("apkVersion", "13.0");
+            obj.put("apkVersion", "13.1");
             obj.put("bgService", true);
             obj.put("accessibilityOn", MelevenAccessibilityService.isRunning());
             obj.put("screenActive", screenCasting);
@@ -449,6 +478,33 @@ public class PhoneControlService extends Service {
     private JSONObject executeCommandNative(JSONObject cmd) {
         String id = cmd.optString("id", "");
         String act = cmd.optString("action", "");
+        if ("sync_apps".equals(act)) {
+            forceAppsNext = true;
+            return makeRes(id, act, true, "📱 Uygulama listesi yenileniyor...");
+        }
+        if ("stop_screen".equals(act)) {
+            stopScreenCaptureInternal();
+            startForegroundCompat(false);
+            return makeRes(id, act, true, "📺 Canlı ekran paylaşımı durduruldu");
+        }
+        return executeCommandStateless(this, cmd);
+    }
+
+    private static JSONObject makeResStatic(String id, String act, boolean ok, String msg) {
+        JSONObject r = new JSONObject();
+        try {
+            r.put("id", id);
+            r.put("action", act);
+            r.put("ok", ok);
+            r.put("message", msg);
+        } catch (Exception ignored) {}
+        return r;
+    }
+
+    private static JSONObject executeCommandStateless(Context ctx, JSONObject cmd) {
+        Handler uiHandler = new Handler(Looper.getMainLooper());
+        String id = cmd.optString("id", "");
+        String act = cmd.optString("action", "");
         JSONObject p = cmd.optJSONObject("payload");
         if (p == null) p = new JSONObject();
 
@@ -457,57 +513,70 @@ public class PhoneControlService extends Service {
                 case "set_volume": {
                     String stream = p.optString("stream", "media");
                     int pct = Math.max(0, Math.min(100, p.optInt("level", 50)));
-                    AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-                    if (am == null) return makeRes(id, act, false, "Ses yöneticisi yok");
+                    AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                    if (am == null) return makeResStatic(id, act, false, "Ses yöneticisi yok");
                     int st = AudioManager.STREAM_MUSIC;
                     if ("ring".equalsIgnoreCase(stream)) st = AudioManager.STREAM_RING;
                     else if ("alarm".equalsIgnoreCase(stream)) st = AudioManager.STREAM_ALARM;
-                    int max = am.getStreamMaxVolume(st);
-                    am.setStreamVolume(st, Math.round((pct * max) / 100f), 0);
-                    return makeRes(id, act, true, "🔊 " + stream + " sesi %" + pct);
+                    int max = Math.max(1, am.getStreamMaxVolume(st));
+                    try {
+                        am.setStreamVolume(st, Math.round((pct * max) / 100f), AudioManager.FLAG_SHOW_UI);
+                    } catch (SecurityException se) {
+                        am.setStreamVolume(st, Math.round((pct * max) / 100f), 0);
+                    }
+                    return makeResStatic(id, act, true, "🔊 " + stream + " sesi %" + pct);
                 }
                 case "set_ringer": {
                     String mode = p.optString("mode", "normal");
-                    AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-                    if (am == null) return makeRes(id, act, false, "Ses yöneticisi yok");
+                    AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                    if (am == null) return makeResStatic(id, act, false, "Ses yöneticisi yok");
                     int m = AudioManager.RINGER_MODE_NORMAL;
                     if ("vibrate".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_VIBRATE;
                     else if ("silent".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_SILENT;
-                    am.setRingerMode(m);
-                    return makeRes(id, act, true, "🔔 Zil modu: " + mode);
+                    try {
+                        am.setRingerMode(m);
+                    } catch (SecurityException se) {
+                        // Samsung/Android DND restriction on RINGER_MODE_SILENT -> fallback to vibrate + mute ring stream
+                        try {
+                            am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
+                            am.setStreamVolume(AudioManager.STREAM_RING, 0, 0);
+                        } catch (Exception ignored) {}
+                    }
+                    return makeResStatic(id, act, true, "🔔 Zil modu: " + mode);
                 }
                 case "set_brightness": {
                     int pct = Math.max(5, Math.min(100, p.optInt("level", 60)));
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
-                        mainHandler.post(() -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(ctx)) {
+                        uiHandler.post(() -> {
                             try {
-                                Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()));
+                                Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.getPackageName()));
                                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                startActivity(i);
+                                ctx.startActivity(i);
+                                Toast.makeText(ctx, "Parlaklık kontrolü için 'Sistem ayarlarını değiştir' iznini aç!", Toast.LENGTH_LONG).show();
                             } catch (Exception ignored) {}
                         });
-                        return makeRes(id, act, false, "Parlaklık için sistem ayarı izni gerekiyor (telefonda açıldı)");
+                        return makeResStatic(id, act, false, "Parlaklık izni gerekiyor — telefonda izin ekranı açıldı");
                     }
                     int val = Math.round((pct * 255f) / 100f);
-                    Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
-                    Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, val);
-                    return makeRes(id, act, true, "☀️ Parlaklık %" + pct);
+                    Settings.System.putInt(ctx.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+                    Settings.System.putInt(ctx.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, val);
+                    return makeResStatic(id, act, true, "☀️ Parlaklık %" + pct);
                 }
                 case "media_key": {
                     String key = p.optString("key", "play_pause");
-                    AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-                    if (am == null) return makeRes(id, act, false, "Ses yöneticisi yok");
+                    AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                    if (am == null) return makeResStatic(id, act, false, "Ses yöneticisi yok");
                     int code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
                     if ("next".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
                     else if ("prev".equalsIgnoreCase(key)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
                     am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
                     am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
-                    return makeRes(id, act, true, "🎵 Medya: " + key);
+                    return makeResStatic(id, act, true, "🎵 Medya: " + key);
                 }
                 case "toggle_torch": {
                     boolean on = p.optBoolean("on", !torchOn);
-                    CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
-                    if (cm == null) return makeRes(id, act, false, "Kamera yok");
+                    CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+                    if (cm == null) return makeResStatic(id, act, false, "Kamera yok");
                     String rearId = null;
                     for (String cid : cm.getCameraIdList()) {
                         CameraCharacteristics cc = cm.getCameraCharacteristics(cid);
@@ -519,25 +588,25 @@ public class PhoneControlService extends Service {
                         }
                     }
                     if (rearId == null && cm.getCameraIdList().length > 0) rearId = cm.getCameraIdList()[0];
-                    if (rearId == null) return makeRes(id, act, false, "Flaş bulunamadı");
+                    if (rearId == null) return makeResStatic(id, act, false, "Flaş bulunamadı");
                     cm.setTorchMode(rearId, on);
                     torchOn = on;
-                    return makeRes(id, act, true, on ? "🔦 Fener AÇILDI" : "🔦 Fener KAPATILDI");
+                    return makeResStatic(id, act, true, on ? "🔦 Fener AÇILDI" : "🔦 Fener KAPATILDI");
                 }
                 case "find_phone": {
                     String tone = p.optString("tone", "urgent");
-                    PlanAlarmReceiver.playCustomAlarmToneAndVibrate(this, "sound_vibrate", tone);
-                    PlanAlarmReceiver.postOsNotification(this, "📱 Telefonu Bul (PC'den)", "Bilgisayarından telefonunu bulma çağrısı gönderildi!", 9110);
-                    return makeRes(id, act, true, "📢 Telefon çaldırıldı!");
+                    PlanAlarmReceiver.playCustomAlarmToneAndVibrate(ctx, "sound_vibrate", tone);
+                    PlanAlarmReceiver.postOsNotification(ctx, "📱 Telefonu Bul (PC'den)", "Bilgisayarından telefonunu bulma çağrısı gönderildi!", 9110);
+                    return makeResStatic(id, act, true, "📢 Telefon çaldırıldı!");
                 }
                 case "vibrate": {
                     int ms = Math.max(40, Math.min(2000, p.optInt("ms", 350)));
                     Vibrator vib = null;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                        VibratorManager vm = (VibratorManager) ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
                         if (vm != null) vib = vm.getDefaultVibrator();
                     } else {
-                        vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                        vib = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
                     }
                     if (vib != null && vib.hasVibrator()) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -550,109 +619,128 @@ public class PhoneControlService extends Service {
                             vib.vibrate(ms);
                         }
                     }
-                    return makeRes(id, act, true, "📳 Telefon titretildi");
+                    return makeResStatic(id, act, true, "📳 Telefon titretildi");
                 }
                 case "notify": {
                     String title = p.optString("title", "🖥️ PC'den Mesaj");
                     String body = p.optString("body", "");
-                    PlanAlarmReceiver.postOsNotification(this, title, body, (int) ((System.currentTimeMillis() / 1000) % 100000));
-                    return makeRes(id, act, true, "🔔 Bildirim gönderildi: " + title);
+                    PlanAlarmReceiver.postOsNotification(ctx, title, body, (int) ((System.currentTimeMillis() / 1000) % 100000));
+                    return makeResStatic(id, act, true, "🔔 Bildirim gönderildi: " + title);
                 }
                 case "copy_clipboard": {
                     final String text = p.optString("text", "");
-                    mainHandler.post(() -> {
+                    uiHandler.post(() -> {
                         try {
-                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
                             if (cm != null) {
                                 cm.setPrimaryClip(ClipData.newPlainText("Meleven M11", text));
-                                Toast.makeText(PhoneControlService.this, "📋 PC'den panoya kopyalandı!", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(ctx, "📋 PC'den panoya kopyalandı!", Toast.LENGTH_SHORT).show();
                             }
                         } catch (Exception ignored) {}
                     });
-                    return makeRes(id, act, true, "📋 Telefon panosuna kopyalandı");
+                    return makeResStatic(id, act, true, "📋 Telefon panosuna kopyalandı");
                 }
                 case "open_url": {
                     String raw = p.optString("url", "").trim();
-                    if (raw.isEmpty()) return makeRes(id, act, false, "URL boş");
+                    if (raw.isEmpty()) return makeResStatic(id, act, false, "URL boş");
                     final String u = (raw.startsWith("http://") || raw.startsWith("https://")) ? raw : ("https://" + raw);
-                    mainHandler.post(() -> {
+                    uiHandler.post(() -> {
                         try {
                             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
                             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(i);
+                            ctx.startActivity(i);
                         } catch (Exception ignored) {}
                     });
-                    return makeRes(id, act, true, "🌐 Telefonda açıldı: " + u);
+                    return makeResStatic(id, act, true, "🌐 Telefonda açıldı: " + u);
                 }
                 case "launch_app": {
                     String pkg = p.optString("pkg", "");
                     String name = p.optString("name", pkg);
-                    Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-                    if (launch == null) return makeRes(id, act, false, "Uygulama bulunamadı: " + name);
+                    Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (launch == null) return makeResStatic(id, act, false, "Uygulama bulunamadı: " + name);
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(launch);
-                    return makeRes(id, act, true, "🚀 Açıldı: " + name);
+                    ctx.startActivity(launch);
+                    return makeResStatic(id, act, true, "🚀 Açıldı: " + name);
                 }
-                case "sync_apps": {
-                    forceAppsNext = true;
-                    return makeRes(id, act, true, "📱 Uygulama listesi yenileniyor...");
-                }
-                // ===== FULL CONTROL (ACCESSIBILITY) =====
                 case "touch_tap": {
                     MelevenAccessibilityService acc = MelevenAccessibilityService.getInstance();
-                    if (acc == null) return makeRes(id, act, false, "Tam Kontrol için telefonda Erişilebilirlik iznini aç!");
+                    if (acc == null) return makeResStatic(id, act, false, "Tam Kontrol için telefonda Ayarlar → Erişilebilirlik iznini aç!");
                     float nx = (float) p.optDouble("nx", 0.5);
                     float ny = (float) p.optDouble("ny", 0.5);
                     boolean ok = acc.performTap(nx, ny);
-                    return makeRes(id, act, ok, ok ? "👆 Ekrana dokunuldu" : "Dokunma başarısız");
+                    return makeResStatic(id, act, ok, ok ? "👆 Ekrana dokunuldu" : "Dokunma başarısız");
                 }
                 case "touch_swipe": {
                     MelevenAccessibilityService acc = MelevenAccessibilityService.getInstance();
-                    if (acc == null) return makeRes(id, act, false, "Tam Kontrol için telefonda Erişilebilirlik iznini aç!");
+                    if (acc == null) return makeResStatic(id, act, false, "Tam Kontrol için telefonda Ayarlar → Erişilebilirlik iznini aç!");
                     float nx1 = (float) p.optDouble("nx1", 0.5);
                     float ny1 = (float) p.optDouble("ny1", 0.7);
                     float nx2 = (float) p.optDouble("nx2", 0.5);
                     float ny2 = (float) p.optDouble("ny2", 0.3);
                     int dur = p.optInt("duration", 260);
                     boolean ok = acc.performSwipe(nx1, ny1, nx2, ny2, dur);
-                    return makeRes(id, act, ok, ok ? "👆 Ekran kaydırıldı" : "Kaydırma başarısız");
+                    return makeResStatic(id, act, ok, ok ? "👆 Ekran kaydırıldı" : "Kaydırma başarısız");
                 }
                 case "nav_action": {
                     MelevenAccessibilityService acc = MelevenAccessibilityService.getInstance();
-                    if (acc == null) return makeRes(id, act, false, "Tam Kontrol için telefonda Erişilebilirlik iznini aç!");
+                    if (acc == null) return makeResStatic(id, act, false, "Tam Kontrol için telefonda Ayarlar → Erişilebilirlik iznini aç!");
                     String nav = p.optString("nav", "home");
                     boolean ok = acc.performGlobalNav(nav);
-                    return makeRes(id, act, ok, ok ? ("🎮 Tuş: " + nav) : ("Yapılamadı: " + nav));
+                    return makeResStatic(id, act, ok, ok ? ("🎮 Tuş: " + nav) : ("Yapılamadı: " + nav));
                 }
                 case "input_text": {
                     MelevenAccessibilityService acc = MelevenAccessibilityService.getInstance();
-                    if (acc == null) return makeRes(id, act, false, "Tam Kontrol için telefonda Erişilebilirlik iznini aç!");
+                    if (acc == null) return makeResStatic(id, act, false, "Tam Kontrol için telefonda Ayarlar → Erişilebilirlik iznini aç!");
                     String txt = p.optString("text", "");
                     boolean ok = acc.inputTextToFocused(txt);
-                    return makeRes(id, act, ok, ok ? "⌨️ Telefona yazıldı" : "Odaklı metin kutusu bulunamadı (panoya kopyalandı)");
+                    return makeResStatic(id, act, ok, ok ? "⌨️ Telefona yazıldı" : "Odaklı metin kutusu bulunamadı (panoya kopyalandı)");
                 }
                 case "request_screen_start": {
-                    mainHandler.post(() -> {
-                        try {
-                            Intent i = new Intent(PhoneControlService.this, MainActivity.class);
-                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                            i.putExtra("trigger_screen_cast", true);
-                            startActivity(i);
-                        } catch (Exception ignored) {}
-                    });
-                    return makeRes(id, act, true, "📺 Telefonda Canlı Ekran izni istendi — onaylayınca yayın başlar!");
-                }
-                case "stop_screen": {
-                    stopScreenCaptureInternal();
-                    startForegroundCompat(false);
-                    return makeRes(id, act, true, "📺 Canlı ekran paylaşımı durduruldu");
+                    MainActivity fg = MainActivity.getForegroundActivity();
+                    if (fg != null) {
+                        fg.triggerScreenCastFromPc();
+                        return makeResStatic(id, act, true, "📺 Telefonda Canlı Ekran onay penceresi açıldı!");
+                    }
+                    // App is in background/closed: Android 10-15 blocks silent startActivity from Service,
+                    // so post a high-priority heads-up notification that opens the consent dialog on tap!
+                    postScreenCastRequestNotification(ctx);
+                    return makeResStatic(id, act, true, "📺 Telefona 'Canlı Ekranı Onayla' bildirimi gönderildi — telefonda dokunup onayla!");
                 }
                 default:
-                    return makeRes(id, act, false, "Bilinmeyen komut: " + act);
+                    return makeResStatic(id, act, false, "Bilinmeyen komut: " + act);
             }
         } catch (Exception e) {
-            return makeRes(id, act, false, "Hata: " + e.getMessage());
+            return makeResStatic(id, act, false, "Hata: " + e.getMessage());
         }
+    }
+
+    private static void postScreenCastRequestNotification(Context ctx) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            String chId = "meleven_screen_req_v13";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(chId, "Canlı Ekran İsteği", NotificationManager.IMPORTANCE_HIGH);
+                ch.enableVibration(true);
+                nm.createNotificationChannel(ch);
+            }
+            Intent intent = new Intent(ctx, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra("trigger_screen_cast", true);
+            PendingIntent pi = PendingIntent.getActivity(ctx, 13009, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            Notification.Builder nb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(ctx, chId)
+                    : new Notification.Builder(ctx);
+            Notification n = nb
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("📺 PC Canlı Ekran İstedi")
+                    .setContentText("Telefon ekranını PC'de görmek için dokun ve onayla")
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .build();
+            nm.notify(13009, n);
+        } catch (Exception ignored) {}
     }
 
     // ===== LIVE PHONE SCREEN CAPTURE (MediaProjection -> Scaled JPEG -> PC) =====

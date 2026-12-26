@@ -108,6 +108,15 @@ public class MainActivity extends Activity {
     private volatile String cachedInstalledAppsJson = null;
     private final ConcurrentHashMap<String, String> cachedAppIcons = new ConcurrentHashMap<>();
     private volatile boolean isTorchOn = false;
+    private static volatile MainActivity foregroundActivity = null;
+
+    public static MainActivity getForegroundActivity() {
+        return foregroundActivity;
+    }
+
+    public void triggerScreenCastFromPc() {
+        startScreenCastPermissionPrompt();
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -146,7 +155,7 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.1");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -370,6 +379,18 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Canlı ekran paylaşımı iptal edildi.", Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        foregroundActivity = this;
+    }
+
+    @Override
+    protected void onPause() {
+        if (foregroundActivity == this) foregroundActivity = null;
+        super.onPause();
     }
 
     @Override
@@ -1192,6 +1213,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isBgServiceEnabled() {
             return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_BG_ENABLED, true);
+        }
+
+        @JavascriptInterface
+        public boolean isBgServiceConnected() {
+            return PhoneControlService.isConnectedToPc();
+        }
+
+        @JavascriptInterface
+        public String executePcCommandJson(String cmdJson) {
+            return PhoneControlService.executeCommandFromUi(MainActivity.this, cmdJson);
         }
 
         @JavascriptInterface

@@ -2148,7 +2148,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v13.0</span>
+        <span style="color:var(--green);font-weight:800;">v13.1</span>
       </div>
     </div>
   </section>
@@ -6792,6 +6792,12 @@
       const act = cmd.action || "";
       const p = cmd.payload || {};
       const br = window.M11Android;
+      if (br && br.executePcCommandJson) {
+        try {
+          const res = JSON.parse(br.executePcCommandJson(JSON.stringify(cmd)) || "{}");
+          if (res && typeof res.ok === "boolean") return res;
+        } catch {}
+      }
       try {
         if (act === "set_volume") {
           const stream = String(p.stream || "media");
@@ -6865,8 +6871,8 @@
 
     async function syncPcToPhoneControl(forceApps = false) {
       if (!pcConnected || pcCtrlBusy) return;
-      // When native Android Background Service is active, PhoneControlService handles /api/phone-ctrl/sync 24/7 natively in Java!
-      if (window.M11Android && window.M11Android.isBgServiceEnabled && window.M11Android.isBgServiceEnabled()) return;
+      // Only skip WebView sync when the native Android Background Service is ACTUALLY connected and syncing!
+      if (window.M11Android && window.M11Android.isBgServiceConnected && window.M11Android.isBgServiceConnected()) return;
       pcCtrlBusy = true;
       try {
         const telemetry = collectMobTelemetryForPc();

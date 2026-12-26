@@ -1,7 +1,7 @@
 {
-  "uiVersion": "13.0.0",
-  "minApkCode": 130,
+  "uiVersion": "13.1.0",
+  "minApkCode": 131,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Kapalıyken Sürekli Arka Plan Bağlantısı (PC + Android), Canlı Telefon Ekranı & Fareyle Dokunmatik Tam Kontrol (Erişilebilirlik)!"
+  "notes": "Mobil Kontrol arka plan portu (:47110), Canlı Ekran izin penceresi, ses/parlaklık/zil modu ve tüm komutlar düzeltildi!"
 }
