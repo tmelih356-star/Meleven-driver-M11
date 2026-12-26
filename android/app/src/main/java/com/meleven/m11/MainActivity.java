@@ -268,6 +268,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        foregroundActivity = this;
         if (OtaUpdateManager.shouldAutoCheck(this)) {
             triggerOtaCheck(false);
         }
@@ -379,12 +380,6 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Canlı ekran paylaşımı iptal edildi.", Toast.LENGTH_SHORT).show();
             }
         }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        foregroundActivity = this;
     }
 
     @Override
