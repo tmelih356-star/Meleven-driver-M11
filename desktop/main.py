@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "13.1"
+APP_VERSION = "13.2"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"

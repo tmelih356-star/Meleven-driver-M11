@@ -1,7 +1,7 @@
 {
-  "uiVersion": "13.1.0",
-  "minApkCode": 131,
+  "uiVersion": "13.2.0",
+  "minApkCode": 132,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Mobil Kontrol arka plan portu (:47110), Canlı Ekran izin penceresi, ses/parlaklık/zil modu ve tüm komutlar düzeltildi!"
+  "notes": "Sesli/Titreşim/Sessiz DND düzeltmesi, Tam Kontrol (Main Thread Erişilebilirlik), Tüm Telefon Ekranı Canlı Yayın (Android 14/15)!"
 }

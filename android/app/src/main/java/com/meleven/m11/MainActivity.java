@@ -23,6 +23,7 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
 import android.os.BatteryManager;
 import android.os.VibrationEffect;
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.1");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.2");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -417,7 +418,14 @@ public class MainActivity extends Activity {
             try {
                 MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                 if (mpm != null) {
-                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN_CAST);
+                    Intent captureIntent;
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        // Android 14/15: Force ENTIRE DEVICE SCREEN (all apps, Home, WhatsApp, etc. — NOT single app!)
+                        captureIntent = mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay());
+                    } else {
+                        captureIntent = mpm.createScreenCaptureIntent();
+                    }
+                    startActivityForResult(captureIntent, REQ_SCREEN_CAST);
                 }
             } catch (Exception e) {
                 Toast.makeText(this, "Canlı ekran başlatılamadı: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -1218,6 +1226,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String executePcCommandJson(String cmdJson) {
             return PhoneControlService.executeCommandFromUi(MainActivity.this, cmdJson);
+        }
+
+        @JavascriptInterface
+        public void saveActivePcUrl(String rawUrl) {
+            if (rawUrl == null || rawUrl.trim().isEmpty()) return;
+            String u = rawUrl.trim();
+            if (u.startsWith("file://")) return;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_HOST, u).apply();
+            ensureBackgroundServiceRunning();
+        }
+
+        @JavascriptInterface
+        public void openAppDetailsSettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    Toast.makeText(MainActivity.this, "Sağ üst ⋮ → 'Kısıtlanmış ayarlara izin ver'e bas, sonra Erişilebilirliği aç!", Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void openDndPolicySettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    Toast.makeText(MainActivity.this, "Meleven M11'i aç → Sesli / Titreşim / Sessiz geçişi tam çalışır!", Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface

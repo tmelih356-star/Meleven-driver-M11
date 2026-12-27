@@ -2095,9 +2095,13 @@
         <span style="font-size:11.5px;color:var(--muted);">PC'den Tam Kontrol (Dokunma/Tuş):</span>
         <span id="mobAccStatusBadge" class="pill" style="font-size:10px;">Kontrol ediliyor</span>
       </div>
-      <button class="btn primary sm" style="width:100%;margin-bottom:8px;" onclick="openMobAccessibilityPerm()">🔓 Tam Kontrol İznini Aç (Erişilebilirlik)</button>
+      <button class="btn primary sm" style="width:100%;margin-bottom:6px;" onclick="openMobAccessibilityPerm()">🔓 Tam Kontrol İznini Aç (Erişilebilirlik)</button>
+      <div class="grid2" style="margin-bottom:8px;">
+        <button class="btn sm" onclick="openMobAppDetailsPerm()">🛡️ Kısıtlı Ayar İzni</button>
+        <button class="btn sm" onclick="openMobDndPerm()">🔔 Sesli/Sessiz İzni</button>
+      </div>
       <div class="grid2">
-        <button class="btn sm" onclick="startMobLiveScreenCast()">📺 Canlı Ekranı Başlat</button>
+        <button class="btn sm" onclick="startMobLiveScreenCast()">📺 Tüm Ekranı Paylaş</button>
         <button class="btn sm danger" onclick="stopMobLiveScreenCast()">⏹ Ekranı Durdur</button>
       </div>
     </div>
@@ -2148,7 +2152,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v13.1</span>
+        <span style="color:var(--green);font-weight:800;">v13.2</span>
       </div>
     </div>
   </section>
@@ -6711,6 +6715,20 @@
         say("Tam kontrol izni için yerel Android APK gerekir.");
       }
     }
+    function openMobAppDetailsPerm() {
+      if (window.M11Android && window.M11Android.openAppDetailsSettings) {
+        window.M11Android.openAppDetailsSettings();
+      } else {
+        say("Yerel Android APK gerekir.");
+      }
+    }
+    function openMobDndPerm() {
+      if (window.M11Android && window.M11Android.openDndPolicySettings) {
+        window.M11Android.openDndPolicySettings();
+      } else {
+        say("Yerel Android APK gerekir.");
+      }
+    }
     function startMobLiveScreenCast() {
       if (window.M11Android && window.M11Android.requestStartScreenCapture) {
         window.M11Android.requestStartScreenCapture();
@@ -6869,8 +6887,13 @@
       }
     }
 
+    let _savedPcUrlOnce = "";
     async function syncPcToPhoneControl(forceApps = false) {
       if (!pcConnected || pcCtrlBusy) return;
+      if (window.M11Android && window.M11Android.saveActivePcUrl && location.origin && location.origin.startsWith("http") && _savedPcUrlOnce !== location.origin) {
+        _savedPcUrlOnce = location.origin;
+        try { window.M11Android.saveActivePcUrl(location.origin); } catch {}
+      }
       // Only skip WebView sync when the native Android Background Service is ACTUALLY connected and syncing!
       if (window.M11Android && window.M11Android.isBgServiceConnected && window.M11Android.isBgServiceConnected()) return;
       pcCtrlBusy = true;

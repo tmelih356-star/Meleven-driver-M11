@@ -8,20 +8,26 @@ import android.content.Context;
 import android.graphics.Path;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
- * Meleven M11 Full Control Accessibility Service (v13.0):
- * Allows the connected PC to perform real touch taps, swipes, navigation keys
- * (Back/Home/Recents/Notifications/Quick Settings/Lock/Screenshot/Power) and text typing
- * on the Android phone over the existing PC <-> Mobile connection.
+ * Meleven M11 Full Control Accessibility Service (v13.2):
+ * Runs ALL gesture dispatches, global navigation actions, and text inputs on the Android Main Thread
+ * so they work reliably across the ENTIRE phone (Home screen, WhatsApp, Instagram, Settings, all apps — not just M11!).
  */
 public class MelevenAccessibilityService extends AccessibilityService {
 
     private static volatile MelevenAccessibilityService instance;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public static boolean isRunning() {
         return instance != null;
@@ -39,18 +45,38 @@ public class MelevenAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Passive listener — we only act when PC sends a remote control command.
+        // Passive — only acts on remote commands from PC.
     }
 
     @Override
     public void onInterrupt() {
-        // Nothing to interrupt.
     }
 
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
         super.onDestroy();
+    }
+
+    private boolean runOnUiSync(java.util.concurrent.Callable<Boolean> task) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try { return Boolean.TRUE.equals(task.call()); } catch (Exception e) { return false; }
+        }
+        final AtomicBoolean result = new AtomicBoolean(false);
+        final CountDownLatch latch = new CountDownLatch(1);
+        mainHandler.post(() -> {
+            try {
+                result.set(Boolean.TRUE.equals(task.call()));
+            } catch (Exception ignored) {
+                result.set(false);
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(1500, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ignored) {}
+        return result.get();
     }
 
     private int[] getScreenSize() {
@@ -70,93 +96,78 @@ public class MelevenAccessibilityService extends AccessibilityService {
 
     public boolean performTap(float nx, float ny) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false;
-        try {
+        return runOnUiSync(() -> {
             int[] sz = getScreenSize();
-            float x = Math.max(1f, Math.min(sz[0] - 2f, nx * sz[0]));
-            float y = Math.max(1f, Math.min(sz[1] - 2f, ny * sz[1]));
+            float x = Math.max(2f, Math.min(sz[0] - 2f, nx * sz[0]));
+            float y = Math.max(2f, Math.min(sz[1] - 2f, ny * sz[1]));
             Path p = new Path();
             p.moveTo(x, y);
-            GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(p, 0, 45);
+            GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(p, 0, 50);
             return dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
-        } catch (Exception ignored) {
-            return false;
-        }
+        });
     }
 
     public boolean performSwipe(float nx1, float ny1, float nx2, float ny2, int durationMs) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false;
-        try {
+        return runOnUiSync(() -> {
             int[] sz = getScreenSize();
-            float x1 = Math.max(1f, Math.min(sz[0] - 2f, nx1 * sz[0]));
-            float y1 = Math.max(1f, Math.min(sz[1] - 2f, ny1 * sz[1]));
-            float x2 = Math.max(1f, Math.min(sz[0] - 2f, nx2 * sz[0]));
-            float y2 = Math.max(1f, Math.min(sz[1] - 2f, ny2 * sz[1]));
-            int dur = Math.max(60, Math.min(1500, durationMs));
+            float x1 = Math.max(2f, Math.min(sz[0] - 2f, nx1 * sz[0]));
+            float y1 = Math.max(2f, Math.min(sz[1] - 2f, ny1 * sz[1]));
+            float x2 = Math.max(2f, Math.min(sz[0] - 2f, nx2 * sz[0]));
+            float y2 = Math.max(2f, Math.min(sz[1] - 2f, ny2 * sz[1]));
+            int dur = Math.max(80, Math.min(1500, durationMs));
             Path p = new Path();
             p.moveTo(x1, y1);
             p.lineTo(x2, y2);
             GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(p, 0, dur);
             return dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
-        } catch (Exception ignored) {
-            return false;
-        }
+        });
     }
 
     public boolean performGlobalNav(String action) {
         if (action == null) return false;
-        switch (action.toLowerCase()) {
-            case "back":
-                return performGlobalAction(GLOBAL_ACTION_BACK);
-            case "home":
-                return performGlobalAction(GLOBAL_ACTION_HOME);
-            case "recents":
-                return performGlobalAction(GLOBAL_ACTION_RECENTS);
-            case "notifications":
-                return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
-            case "quick_settings":
-                return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
-            case "power_dialog":
-                return performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
-            case "lock_screen":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
-                }
-                return false;
-            case "screenshot":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    return performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
-                }
-                return false;
-            default:
-                return false;
-        }
+        final String act = action.toLowerCase();
+        return runOnUiSync(() -> {
+            switch (act) {
+                case "back":
+                    return performGlobalAction(GLOBAL_ACTION_BACK);
+                case "home":
+                    return performGlobalAction(GLOBAL_ACTION_HOME);
+                case "recents":
+                    return performGlobalAction(GLOBAL_ACTION_RECENTS);
+                case "notifications":
+                    return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
+                case "quick_settings":
+                    return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
+                case "power_dialog":
+                    return performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
+                case "lock_screen":
+                    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+                case "screenshot":
+                    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
+                default:
+                    return false;
+            }
+        });
     }
 
     public boolean inputTextToFocused(String text) {
         if (text == null) return false;
-        try {
+        return runOnUiSync(() -> {
             AccessibilityNodeInfo root = getRootInActiveWindow();
-            AccessibilityNodeInfo target = null;
-            if (root != null) {
-                target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            }
+            AccessibilityNodeInfo target = root != null ? root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) : null;
             if (target != null && target.isEditable()) {
                 CharSequence cur = target.getText();
                 String combined = (cur != null ? cur.toString() : "") + text;
                 Bundle args = new Bundle();
                 args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined);
-                boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                if (ok) return true;
+                if (target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true;
             }
-            // Fallback: copy to clipboard and paste into focused field
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText("Meleven M11", text));
             }
-            if (target != null) {
-                return target.performAction(AccessibilityNodeInfo.ACTION_PASTE);
-            }
-        } catch (Exception ignored) {}
-        return false;
+            return target != null && target.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        });
     }
 }

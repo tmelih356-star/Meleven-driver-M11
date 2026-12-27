@@ -121,6 +121,7 @@ public class PhoneControlService extends Service {
     private volatile boolean forceAppsNext = false;
     private volatile boolean pcWatchingScreen = false;
     private volatile long lastScreenUploadMs = 0L;
+    private volatile byte[] lastJpegFrame = null;
 
     private MediaProjection mediaProjection;
     private VirtualDisplay virtualDisplay;
@@ -392,7 +393,7 @@ public class PhoneControlService extends Service {
                     : mdl;
             obj.put("deviceName", devName);
             obj.put("androidVersion", "Android " + (Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : ""));
-            obj.put("apkVersion", "13.1");
+            obj.put("apkVersion", "13.2");
             obj.put("bgService", true);
             obj.put("accessibilityOn", MelevenAccessibilityService.isRunning());
             obj.put("screenActive", screenCasting);
@@ -527,22 +528,48 @@ public class PhoneControlService extends Service {
                     return makeResStatic(id, act, true, "🔊 " + stream + " sesi %" + pct);
                 }
                 case "set_ringer": {
-                    String mode = p.optString("mode", "normal");
+                    String mode = p.optString("mode", "normal").toLowerCase(Locale.ROOT);
                     AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                    NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
                     if (am == null) return makeResStatic(id, act, false, "Ses yöneticisi yok");
-                    int m = AudioManager.RINGER_MODE_NORMAL;
-                    if ("vibrate".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_VIBRATE;
-                    else if ("silent".equalsIgnoreCase(mode)) m = AudioManager.RINGER_MODE_SILENT;
+
+                    boolean hasDndAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                            || (nm != null && nm.isNotificationPolicyAccessGranted());
+
+                    int targetMode = AudioManager.RINGER_MODE_NORMAL;
+                    if ("vibrate".equals(mode)) targetMode = AudioManager.RINGER_MODE_VIBRATE;
+                    else if ("silent".equals(mode)) targetMode = AudioManager.RINGER_MODE_SILENT;
+
                     try {
-                        am.setRingerMode(m);
+                        // On Samsung/Android, leaving SILENT requires clearing DND interruption filter first!
+                        if (hasDndAccess && nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            if (targetMode != AudioManager.RINGER_MODE_SILENT) {
+                                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
+                            }
+                        }
+                        am.setRingerMode(targetMode);
+                        if (targetMode == AudioManager.RINGER_MODE_NORMAL) {
+                            int curRing = am.getStreamVolume(AudioManager.STREAM_RING);
+                            int maxRing = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_RING));
+                            if (curRing == 0) {
+                                am.setStreamVolume(AudioManager.STREAM_RING, Math.max(1, Math.round(maxRing * 0.6f)), AudioManager.FLAG_SHOW_UI);
+                            }
+                        }
+                        return makeResStatic(id, act, true, "🔔 Zil modu: " + mode);
                     } catch (SecurityException se) {
-                        // Samsung/Android DND restriction on RINGER_MODE_SILENT -> fallback to vibrate + mute ring stream
-                        try {
-                            am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
-                            am.setStreamVolume(AudioManager.STREAM_RING, 0, 0);
-                        } catch (Exception ignored) {}
+                        if (!hasDndAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            uiHandler.post(() -> {
+                                try {
+                                    Intent i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    ctx.startActivity(i);
+                                    Toast.makeText(ctx, "Sesli/Titreşim/Sessiz geçişi için Meleven M11'e 'Rahatsız Etme Erişimi' ver!", Toast.LENGTH_LONG).show();
+                                } catch (Exception ignored) {}
+                            });
+                            return makeResStatic(id, act, false, "Sessizden çıkmak için telefonda 'Rahatsız Etme Erişimi' iznini aç!");
+                        }
+                        return makeResStatic(id, act, false, "Zil modu değiştirilemedi: " + se.getMessage());
                     }
-                    return makeResStatic(id, act, true, "🔔 Zil modu: " + mode);
                 }
                 case "set_brightness": {
                     int pct = Math.max(5, Math.min(100, p.optInt("level", 60)));
@@ -783,11 +810,17 @@ public class PhoneControlService extends Service {
             );
 
             screenCasting = true;
+            pcWatchingScreen = true;
+            lastJpegFrame = null;
             screenThread = new Thread(this::screenStreamLoop, "M11-LiveScreen");
             screenThread.setDaemon(true);
             screenThread.start();
-            mainHandler.post(() -> Toast.makeText(this, "📺 Canlı ekran PC'ye aktarılıyor!", Toast.LENGTH_SHORT).show());
+            pendingResults.add(makeRes("screen", "start_screen", true, "📺 Tüm telefon ekranı PC'ye aktarılıyor!"));
+            mainHandler.post(() -> Toast.makeText(this, "📺 Tüm telefon ekranı PC'ye aktarılıyor!", Toast.LENGTH_SHORT).show());
         } catch (Exception e) {
+            final String err = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            pendingResults.add(makeRes("screen", "start_screen", false, "Canlı ekran hatası: " + err));
+            mainHandler.post(() -> Toast.makeText(this, "Canlı ekran hatası: " + err, Toast.LENGTH_LONG).show());
             stopScreenCaptureInternal();
         }
     }
@@ -796,39 +829,51 @@ public class PhoneControlService extends Service {
         while (screenCasting && imageReader != null) {
             try {
                 if (!pcWatchingScreen) {
-                    Thread.sleep(350);
+                    Thread.sleep(300);
                     continue;
                 }
                 long now = System.currentTimeMillis();
                 if (now - lastScreenUploadMs < 130) {
-                    Thread.sleep(40);
+                    Thread.sleep(35);
                     continue;
                 }
-                Image img = imageReader.acquireLatestImage();
-                if (img == null) {
-                    Thread.sleep(60);
-                    continue;
-                }
-                byte[] jpegBytes = null;
+                Image img = null;
                 try {
-                    Image.Plane[] planes = img.getPlanes();
-                    if (planes != null && planes.length > 0) {
-                        ByteBuffer buf = planes[0].getBuffer();
-                        int pixelStride = planes[0].getPixelStride();
-                        int rowStride = planes[0].getRowStride();
-                        int rowPadding = rowStride - pixelStride * capW;
-                        Bitmap fullBmp = Bitmap.createBitmap(capW + rowPadding / pixelStride, capH, Bitmap.Config.ARGB_8888);
-                        fullBmp.copyPixelsFromBuffer(buf);
-                        Bitmap cropped = (rowPadding == 0) ? fullBmp : Bitmap.createBitmap(fullBmp, 0, 0, capW, capH);
-                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                        cropped.compress(Bitmap.CompressFormat.JPEG, 58, bos);
-                        jpegBytes = bos.toByteArray();
-                        if (cropped != fullBmp) cropped.recycle();
-                        fullBmp.recycle();
+                    img = imageReader.acquireLatestImage();
+                } catch (Exception ignored) {}
+
+                byte[] jpegBytes = null;
+                if (img != null) {
+                    try {
+                        Image.Plane[] planes = img.getPlanes();
+                        if (planes != null && planes.length > 0) {
+                            ByteBuffer buf = planes[0].getBuffer();
+                            int pixelStride = planes[0].getPixelStride();
+                            int rowStride = planes[0].getRowStride();
+                            int rowPadding = rowStride - pixelStride * capW;
+                            Bitmap fullBmp = Bitmap.createBitmap(capW + rowPadding / pixelStride, capH, Bitmap.Config.ARGB_8888);
+                            fullBmp.copyPixelsFromBuffer(buf);
+                            Bitmap cropped = (rowPadding == 0) ? fullBmp : Bitmap.createBitmap(fullBmp, 0, 0, capW, capH);
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                            cropped.compress(Bitmap.CompressFormat.JPEG, 58, bos);
+                            jpegBytes = bos.toByteArray();
+                            if (cropped != fullBmp) cropped.recycle();
+                            fullBmp.recycle();
+                            if (jpegBytes != null && jpegBytes.length > 0) {
+                                lastJpegFrame = jpegBytes;
+                            }
+                        }
+                    } finally {
+                        img.close();
                     }
-                } finally {
-                    img.close();
+                } else if (lastJpegFrame != null && (now - lastScreenUploadMs) > 1200) {
+                    // Static screen keepalive so PC never sees a stale/blank frame
+                    jpegBytes = lastJpegFrame;
+                } else {
+                    Thread.sleep(50);
+                    continue;
                 }
+
                 if (jpegBytes != null && jpegBytes.length > 0) {
                     String host = getTargetPcBaseUrl();
                     if (!host.isEmpty()) {

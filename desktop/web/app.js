@@ -6512,7 +6512,7 @@ async function loadMobileControlState() {
     if ($("mcOfflineBanner")) $("mcOfflineBanner").classList.toggle("hidden", online);
     if ($("mcOldApkBanner")) {
       const av = String(tel.apkVersion || "");
-      const isOld = online && (!av || av === "web" || parseFloat(av) < 13.1);
+      const isOld = online && (!av || av === "web" || parseFloat(av) < 13.2);
       $("mcOldApkBanner").classList.toggle("hidden", !isOld);
       if ($("mcOldApkVer")) $("mcOldApkVer").textContent = av || "v11 veya eski";
     }
