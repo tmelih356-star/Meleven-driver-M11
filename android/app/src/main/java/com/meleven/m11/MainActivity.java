@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/13.2");
+        ws.setUserAgentString(ws.getUserAgentString() + " MelevenM11APK/14.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "M11Android");
 
@@ -610,14 +610,16 @@ public class MainActivity extends Activity {
 
     private void scheduleSingleSlotAlarm(String slotKey, String title, Calendar cal, String timeHm, String alertStyle, String soundTone, int repeatDays) {
         try {
+            String basePlanId = slotKey != null ? slotKey.replaceFirst("_s\\d+$", "") : "";
             Intent intent = new Intent(this, PlanAlarmReceiver.class);
-            intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, slotKey);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_PLAN_ID, basePlanId);
             intent.putExtra(PlanAlarmReceiver.EXTRA_SLOT_KEY, slotKey);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TITLE, title);
             intent.putExtra(PlanAlarmReceiver.EXTRA_TIME, timeHm);
             intent.putExtra(PlanAlarmReceiver.EXTRA_ALERT_STYLE, alertStyle != null ? alertStyle : "sound_vibrate");
             intent.putExtra(PlanAlarmReceiver.EXTRA_SOUND_TONE, (soundTone != null && !soundTone.isEmpty()) ? soundTone : "meleven");
             intent.putExtra(PlanAlarmReceiver.EXTRA_REPEAT_DAYS, repeatDays);
+            intent.putExtra(PlanAlarmReceiver.EXTRA_EPOCH, System.currentTimeMillis());
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -638,6 +640,7 @@ public class MainActivity extends Activity {
     private void scheduleNativeAlarmV3(String planId, String title, String datesJson, String weekdaysJson, String timesJson, String alertStyle, String soundTone) {
         if (planId == null || planId.isEmpty()) return;
         cancelNativeAlarm(planId);
+        PlanAlarmReceiver.markPlanActive(this, planId);
         try {
             JSONArray timesArr = new JSONArray(timesJson != null ? timesJson : "[]");
             JSONArray datesArr = new JSONArray(datesJson != null ? datesJson : "[]");
@@ -705,6 +708,7 @@ public class MainActivity extends Activity {
 
     private void cancelNativeAlarm(String planId) {
         if (planId == null || planId.isEmpty()) return;
+        PlanAlarmReceiver.markPlanCancelled(this, planId);
         try {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am == null) return;
@@ -1278,6 +1282,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void cancelPlanAlarm(String planId) {
             cancelNativeAlarm(planId);
+        }
+
+        @JavascriptInterface
+        public void resetAllNativePlanAlarms() {
+            PlanAlarmReceiver.bumpResetEpoch(MainActivity.this);
         }
 
         @JavascriptInterface

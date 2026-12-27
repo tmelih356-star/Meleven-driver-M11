@@ -3889,7 +3889,13 @@ function bindEvents() {
     if ($("inpLockHr")) $("inpLockHr").value = hrs;
     $("inpLockMin").value = mins; $("inpLockSec").value = 0;
     const act = state.lockTimerAction || "lock";
-    const st = await apiPost("/api/system/lock-timer/start", { seconds: totalMin * 60, action: act });
+    let pwd = "";
+    if (state.lockTimerActive) {
+      pwd = prompt("Süre şu an aktif! Değişiklik yapmak için şifreni gir:") || "";
+      if (!pwd) return;
+    }
+    const st = await apiPost("/api/system/lock-timer/start", { seconds: totalMin * 60, action: act, password: pwd });
+    if (st && st.ok === false) { setStatus(st.error || "Hatalı şifre!"); return; }
     renderLockTimerUI(st);
     setStatus(`${act === "shutdown" ? "PC kapatma" : "Ekran kilitleme"} zamanlayıcısı başladı (${st.formatted}).`);
   }));
@@ -3901,17 +3907,17 @@ function bindEvents() {
     if (total < 5) { setStatus("En az 5 saniye süre girmelisin."); return; }
     if (total > 36000) { setStatus("En fazla 10 saat seçebilirsin."); return; }
     const act = state.lockTimerAction || "lock";
-    const st = await apiPost("/api/system/lock-timer/start", { seconds: total, action: act });
+    let pwd = "";
+    if (state.lockTimerActive) {
+      pwd = prompt("Süre şu an aktif! Süreyi veya işlemi değiştirmek için şifreni gir:") || "";
+      if (!pwd) return;
+    }
+    const st = await apiPost("/api/system/lock-timer/start", { seconds: total, action: act, password: pwd });
+    if (st && st.ok === false) { setStatus(st.error || "Hatalı şifre!"); return; }
     renderLockTimerUI(st);
     setStatus(`${act === "shutdown" ? "PC kapatma" : "Ekran kilitleme"} zamanlayıcısı başladı (${st.formatted}).`);
   });
   $("btnCancelLockTimer").addEventListener("click", async () => {
-    if (state.lockTimerActive && state.activeLockTimerAction === "shutdown") {
-      const res = await apiPost("/api/system/lock-timer/cancel", { password: "" });
-      renderLockTimerUI(res);
-      setStatus(res.message || "PC kapatma zamanlayıcısı iptal edildi.");
-      return;
-    }
     openLockCancelModal();
   });
   $("btnTimerModeLock").addEventListener("click", () => switchTimerMode("lock"));
@@ -6512,7 +6518,7 @@ async function loadMobileControlState() {
     if ($("mcOfflineBanner")) $("mcOfflineBanner").classList.toggle("hidden", online);
     if ($("mcOldApkBanner")) {
       const av = String(tel.apkVersion || "");
-      const isOld = online && (!av || av === "web" || parseFloat(av) < 13.2);
+      const isOld = online && (!av || av === "web" || parseFloat(av) < 14.0);
       $("mcOldApkBanner").classList.toggle("hidden", !isOld);
       if ($("mcOldApkVer")) $("mcOldApkVer").textContent = av || "v11 veya eski";
     }
@@ -6561,8 +6567,20 @@ async function loadMobileControlState() {
       $("mcScreenBadge").textContent = scOn ? "🟢 Canlı" : "Kapalı";
       $("mcScreenBadge").style.color = scOn ? "var(--green)" : "var(--muted)";
     }
-    if (!online || !d.screenActive) {
-      $("mcLiveScreenImg")?.classList.add("hidden");
+    const imgEl = $("mcLiveScreenImg");
+    if (online && d.screenActive && state.activeView === "mobilectrl") {
+      if (imgEl && !imgEl.dataset.streaming) {
+        imgEl.dataset.streaming = "1";
+        imgEl.src = `/api/phone-ctrl/stream.mjpg?t=${Date.now()}`;
+        imgEl.classList.remove("hidden");
+        $("mcScreenPlaceholder")?.classList.add("hidden");
+      }
+    } else {
+      if (imgEl && imgEl.dataset.streaming) {
+        imgEl.dataset.streaming = "";
+        imgEl.src = "";
+      }
+      imgEl?.classList.add("hidden");
       $("mcScreenPlaceholder")?.classList.remove("hidden");
     }
 
@@ -6580,13 +6598,37 @@ async function loadMobileControlState() {
     });
 
     renderMobileControlApps();
+    loadPcTransferFiles();
+  } catch {}
+}
 
-    const hist = Array.isArray(d.history) ? d.history : [];
-    if ($("mcHistoryList")) {
-      $("mcHistoryList").innerHTML = hist.length
-        ? hist.map(h => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,0.03);"><span>${h.ok ? "✅" : "⚠️"} ${escapeHtml(h.message || h.action)}</span><span style="color:var(--muted);font-size:11px;">${escapeHtml(h.at || "")}</span></div>`).join("")
-        : `<div style="color:var(--muted);">Henüz komut gönderilmedi.</div>`;
+async function loadPcTransferFiles() {
+  const listEl = $("mcTransferList");
+  if (!listEl) return;
+  try {
+    const d = await apiGet("/api/transfer/list");
+    const files = (d && Array.isArray(d.files)) ? d.files : [];
+    if (!files.length) {
+      listEl.innerHTML = `<div style="color:var(--muted);">Henüz dosya gönderilmedi. Yukarıdan dosya seçip telefona yollayabilir veya telefondan PC'ye dosya gönderebilirsin.</div>`;
+      return;
     }
+    listEl.innerHTML = files.map(f => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(0,230,100,0.14);">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.sender === "phone" ? "📱→🖥️" : "🖥️→📱"} ${escapeHtml(f.name)}</div>
+          <div style="font-size:11px;color:var(--muted);">${escapeHtml(f.sizeText)} · ${escapeHtml(f.at)}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <a class="btn btn-primary btn-xs" href="/api/transfer/file/${encodeURIComponent(f.id)}" download="${escapeHtml(f.name)}" style="text-decoration:none;">⬇ İndir</a>
+          <button class="btn btn-ghost btn-xs mc-tr-del" data-id="${escapeHtml(f.id)}" type="button">✕</button>
+        </div>
+      </div>`).join("");
+    listEl.querySelectorAll(".mc-tr-del").forEach(b => {
+      b.addEventListener("click", async () => {
+        await apiPost("/api/transfer/delete", { id: b.dataset.id });
+        loadPcTransferFiles();
+      });
+    });
   } catch {}
 }
 
@@ -6618,10 +6660,10 @@ function bindMobileControlWorkspace() {
   $("btnMcVibrate")?.addEventListener("click", () => sendPhoneControlCmd("vibrate", { ms: 400 }, "📳 Telefon titretildi"));
 
   $("btnMcSendNotif")?.addEventListener("click", () => {
-    const title = ($("inpMcNotifTitle")?.value || "").trim() || "🖥️ PC'den Mesaj";
+    const title = ($("inpMcNotifTitle")?.value || "").trim();
     const body = ($("inpMcNotifBody")?.value || "").trim();
     if (!body) { setStatus("Gönderilecek mesajı yaz!"); return; }
-    sendPhoneControlCmd("notify", { title, body }, "🔔 Telefona bildirim gönderildi!");
+    sendPhoneControlCmd("notify", { title, body }, `🔔 Gönderildi: ${body}`);
     if ($("inpMcNotifBody")) $("inpMcNotifBody").value = "";
   });
   $("btnMcSendClip")?.addEventListener("click", () => {
@@ -6697,40 +6739,43 @@ function bindMobileControlWorkspace() {
     stage.addEventListener("pointercancel", () => { isDown = false; });
   }
 
-  // Live Phone Screen Frame Poller (~6 FPS ONLY when Mobil tab is open!)
-  let _mcScreenBusy = false;
-  let _mcLastObjUrl = "";
-  async function pullPhoneScreenFrame() {
-    if (state.activeView !== "mobilectrl" || document.hidden || _mcScreenBusy) return;
-    if (!_mcStateCache || !_mcStateCache.online) return;
-    _mcScreenBusy = true;
-    try {
-      const resp = await fetch(`/api/phone-ctrl/screen.jpg?t=${Date.now()}`, { cache: "no-store" });
-      if (resp.status === 200) {
-        const blob = await resp.blob();
-        if (blob && blob.size > 100) {
-          const url = URL.createObjectURL(blob);
-          const img = $("mcLiveScreenImg");
-          if (img) {
-            img.src = url;
-            img.classList.remove("hidden");
-          }
-          $("mcScreenPlaceholder")?.classList.add("hidden");
-          if (_mcLastObjUrl) URL.revokeObjectURL(_mcLastObjUrl);
-          _mcLastObjUrl = url;
-        }
+  // PC <-> Phone File Transfer bindings (v14.0)
+  $("mcFileInp")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    for (const f of files) {
+      setStatus(`📤 Gönderiliyor: ${f.name}...`);
+      try {
+        const resp = await fetch(`/api/transfer/upload?name=${encodeURIComponent(f.name)}&sender=pc`, {
+          method: "POST",
+          headers: { "X-File-Name": encodeURIComponent(f.name), "X-File-Sender": "pc" },
+          body: f,
+        });
+        const r = await resp.json();
+        if (r && r.ok) setStatus(`✅ Telefona hazır: ${f.name}`);
+        else setStatus((r && r.error) || "Dosya gönderilemedi.");
+      } catch {
+        setStatus(`Dosya gönderilemedi: ${f.name}`);
       }
-    } catch {}
-    _mcScreenBusy = false;
-  }
+    }
+    e.target.value = "";
+    loadPcTransferFiles();
+  });
+  $("btnMcOpenTransferDir")?.addEventListener("click", () => apiPost("/api/transfer/open-folder", {}));
+  $("btnMcRefreshTransfer")?.addEventListener("click", () => loadPcTransferFiles());
 
   if (!_mcPollTimer) {
     _mcPollTimer = setInterval(() => {
-      if (state.activeView === "mobilectrl") loadMobileControlState();
+      if (state.activeView === "mobilectrl") {
+        loadMobileControlState();
+      } else {
+        const imgEl = $("mcLiveScreenImg");
+        if (imgEl && imgEl.dataset.streaming) {
+          imgEl.dataset.streaming = "";
+          imgEl.src = "";
+        }
+      }
     }, 2500);
-    setInterval(() => {
-      if (state.activeView === "mobilectrl") pullPhoneScreenFrame();
-    }, 160);
   }
 }
 

@@ -7,9 +7,13 @@
 """
 from __future__ import annotations
 
+import os
+import re
 import secrets
+import subprocess
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from win32_blic_t60 import BLIC_T60_RGB
@@ -30,12 +34,18 @@ class PhoneRemoteManager:
         self._phone_apps: list[dict[str, Any]] = []
         self._cmd_queue: list[dict[str, Any]] = []
         self._cmd_history: list[dict[str, Any]] = []
-        # Live Phone Screen Mirroring buffer (v13.0)
+        # Live Phone Screen Mirroring buffer (v13.0) + Instant Long-Poll & MJPEG Conditions (v14.0)
+        self._cmd_cond = threading.Condition(self._lock)
+        self._screen_cond = threading.Condition(self._lock)
         self._screen_jpeg: bytes = b""
-        self._screen_w: int = 540
-        self._screen_h: int = 960
+        self._screen_w: int = 440
+        self._screen_h: int = 950
         self._screen_ts: float = 0.0
+        self._screen_seq: int = 0
         self._last_screen_watch_ts: float = 0.0
+        # PC <-> Phone Bidirectional File Transfer (v14.0)
+        self._transfer_dir = Path.home() / "Downloads" / "Meleven_Transfer"
+        self._transfer_files: list[dict[str, Any]] = []
 
     def get_connection_info(self, port: int = 47110) -> dict[str, Any]:
         ip = get_local_ip()
@@ -176,7 +186,21 @@ class PhoneRemoteManager:
             self._cmd_queue.append(cmd)
             if len(self._cmd_queue) > 40:
                 self._cmd_queue = self._cmd_queue[-40:]
+            self._cmd_cond.notify_all()
             return {"ok": True, "command": cmd, "queued": len(self._cmd_queue)}
+
+    def wait_for_phone_commands(self, timeout: float = 18.0) -> dict[str, Any]:
+        """Instant long-poll endpoint for PhoneControlService: wakes up in <10ms on any PC command!"""
+        now = time.monotonic()
+        with self._cmd_cond:
+            self._last_phone_seen = now
+            if not self._cmd_queue:
+                self._cmd_cond.wait(timeout=max(1.0, min(25.0, timeout)))
+            self._last_phone_seen = time.monotonic()
+            pending = list(self._cmd_queue)
+            self._cmd_queue.clear()
+            watching = (self._last_phone_seen - self._last_screen_watch_ts) < 6.0
+        return {"ok": True, "commands": pending, "screenWatching": watching}
 
     def phone_sync_control(
         self,
@@ -219,17 +243,108 @@ class PhoneRemoteManager:
             watching = (now - self._last_screen_watch_ts) < 5.5
         return {"ok": True, "commands": pending, "screenWatching": watching}
 
-    def update_phone_screen_frame(self, jpeg_bytes: bytes, w: int = 540, h: int = 960) -> dict[str, Any]:
+    def update_phone_screen_frame(self, jpeg_bytes: bytes, w: int = 440, h: int = 950) -> dict[str, Any]:
         if not jpeg_bytes or len(jpeg_bytes) > 4_000_000:
             return {"ok": False}
         now = time.monotonic()
         with self._lock:
             self._last_phone_seen = now
             self._screen_jpeg = jpeg_bytes
-            self._screen_w = max(1, int(w or 540))
-            self._screen_h = max(1, int(h or 960))
+            self._screen_w = max(1, int(w or 440))
+            self._screen_h = max(1, int(h or 950))
             self._screen_ts = now
+            self._screen_seq += 1
+            self._screen_cond.notify_all()
+            pending = list(self._cmd_queue)
+            self._cmd_queue.clear()
+            watching = (now - self._last_screen_watch_ts) < 6.0
+        return {"ok": True, "commands": pending, "screenWatching": watching}
+
+    def wait_next_screen_frame(self, last_seq: int, timeout: float = 1.2) -> tuple[bytes, int]:
+        """Blocks until a newer JPEG frame arrives for zero-latency MJPEG streaming."""
+        with self._screen_cond:
+            self._last_screen_watch_ts = time.monotonic()
+            if self._screen_seq == last_seq:
+                self._screen_cond.wait(timeout=timeout)
+            self._last_screen_watch_ts = time.monotonic()
+            if self._screen_jpeg and (time.monotonic() - self._screen_ts) < 12.0:
+                return self._screen_jpeg, self._screen_seq
+            return b"", self._screen_seq
+
+    # ===== PC <-> PHONE BIDIRECTIONAL FILE TRANSFER (v14.0) =====
+    def _ensure_transfer_dir(self) -> Path:
+        self._transfer_dir.mkdir(parents=True, exist_ok=True)
+        return self._transfer_dir
+
+    def add_transfer_file(self, raw_name: str, raw_bytes: bytes, sender: str = "pc") -> dict[str, Any]:
+        if not raw_bytes:
+            return {"ok": False, "error": "Dosya boş."}
+        if len(raw_bytes) > 100 * 1024 * 1024:
+            return {"ok": False, "error": "Maksimum dosya boyutu 100 MB."}
+        tdir = self._ensure_transfer_dir()
+        safe = re.sub(r'[\\/:*?"<>|]+', "_", (raw_name or "dosya.bin").strip()) or "dosya.bin"
+        fid = f"tr_{secrets.token_hex(6)}"
+        dst = tdir / safe
+        if dst.exists():
+            stem, suf = dst.stem, dst.suffix
+            dst = tdir / f"{stem}_{secrets.token_hex(2)}{suf}"
+        dst.write_bytes(raw_bytes)
+        sz = len(raw_bytes)
+        sz_txt = f"{sz / (1024*1024):.1f} MB" if sz >= 1024 * 1024 else (f"{sz / 1024:.0f} KB" if sz >= 1024 else f"{sz} B")
+        item = {
+            "id": fid,
+            "name": dst.name,
+            "size": sz,
+            "sizeText": sz_txt,
+            "sender": "phone" if sender == "phone" else "pc",
+            "at": time.strftime("%H:%M"),
+            "path": str(dst),
+        }
+        with self._lock:
+            self._transfer_files.insert(0, item)
+            self._transfer_files = self._transfer_files[:40]
+        return {"ok": True, "item": {k: v for k, v in item.items() if k != "path"}}
+
+    def list_transfer_files(self) -> dict[str, Any]:
+        with self._lock:
+            alive = [x for x in self._transfer_files if Path(x["path"]).is_file()]
+            self._transfer_files = alive
+            out = [{k: v for k, v in x.items() if k != "path"} for x in alive]
+        return {"ok": True, "folder": str(self._ensure_transfer_dir()), "files": out}
+
+    def get_transfer_file(self, fid: str) -> tuple[Path | None, str]:
+        with self._lock:
+            for x in self._transfer_files:
+                if x["id"] == fid:
+                    p = Path(x["path"])
+                    if p.is_file():
+                        return p, x["name"]
+        return None, ""
+
+    def delete_transfer_file(self, fid: str) -> dict[str, Any]:
+        with self._lock:
+            target = None
+            rest = []
+            for x in self._transfer_files:
+                if x["id"] == fid:
+                    target = x
+                else:
+                    rest.append(x)
+            self._transfer_files = rest
+        if target:
+            try:
+                Path(target["path"]).unlink(missing_ok=True)
+            except Exception:
+                pass
         return {"ok": True}
+
+    def open_transfer_folder(self) -> dict[str, Any]:
+        tdir = self._ensure_transfer_dir()
+        try:
+            subprocess.Popen(["explorer.exe", str(tdir)])
+            return {"ok": True, "folder": str(tdir)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def get_phone_screen_frame(self) -> tuple[bytes, int, int]:
         now = time.monotonic()

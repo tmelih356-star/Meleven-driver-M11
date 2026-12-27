@@ -115,6 +115,7 @@ public class PhoneControlService extends Service {
     private final CopyOnWriteArrayList<JSONObject> pendingResults = new CopyOnWriteArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Thread syncThread;
+    private Thread cmdWaitThread;
     private Thread screenThread;
 
     private volatile boolean appsSentOnce = false;
@@ -245,6 +246,7 @@ public class PhoneControlService extends Service {
 
     private void startSyncLoop() {
         if (!loopActive.compareAndSet(false, true)) return;
+        // 1) Lightweight telemetry heartbeat every 2.5s
         syncThread = new Thread(() -> {
             while (loopActive.get()) {
                 try {
@@ -252,7 +254,7 @@ public class PhoneControlService extends Service {
                     if (host != null && !host.isEmpty()) {
                         doSingleSync(host);
                     }
-                    Thread.sleep(pcWatchingScreen ? 800 : 1800);
+                    Thread.sleep(2500);
                 } catch (InterruptedException ie) {
                     break;
                 } catch (Exception ignored) {
@@ -262,6 +264,26 @@ public class PhoneControlService extends Service {
         }, "M11-BgPhoneSync");
         syncThread.setDaemon(true);
         syncThread.start();
+
+        // 2) Instant Long-Poll command receiver (<30ms delivery for taps, swipes, volume, nav!)
+        cmdWaitThread = new Thread(() -> {
+            while (loopActive.get()) {
+                try {
+                    String host = getTargetPcBaseUrl();
+                    if (host != null && !host.isEmpty()) {
+                        doWaitCommandsLongPoll(host);
+                    } else {
+                        Thread.sleep(2000);
+                    }
+                } catch (InterruptedException ie) {
+                    break;
+                } catch (Exception ignored) {
+                    try { Thread.sleep(1200); } catch (InterruptedException ie2) { break; }
+                }
+            }
+        }, "M11-InstantCmdWait");
+        cmdWaitThread.setDaemon(true);
+        cmdWaitThread.start();
     }
 
     private void stopSyncLoop() {
@@ -269,6 +291,49 @@ public class PhoneControlService extends Service {
         if (syncThread != null) {
             syncThread.interrupt();
             syncThread = null;
+        }
+        if (cmdWaitThread != null) {
+            cmdWaitThread.interrupt();
+            cmdWaitThread = null;
+        }
+    }
+
+    private void doWaitCommandsLongPoll(String baseUrl) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(baseUrl + "/api/phone-ctrl/wait-cmd");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(22000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            conn.setRequestProperty("Connection", "keep-alive");
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write("{}".getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            if (code >= 200 && code < 300) {
+                lastSyncOkMs = System.currentTimeMillis();
+                String respStr = readStream(conn.getInputStream());
+                JSONObject resp = new JSONObject(respStr);
+                pcWatchingScreen = resp.optBoolean("screenWatching", pcWatchingScreen);
+                JSONArray cmds = resp.optJSONArray("commands");
+                if (cmds != null && cmds.length() > 0) {
+                    for (int i = 0; i < cmds.length(); i++) {
+                        JSONObject cmd = cmds.optJSONObject(i);
+                        if (cmd != null) {
+                            JSONObject r = executeCommandNative(cmd);
+                            if (r != null) pendingResults.add(r);
+                        }
+                    }
+                    if (loopActive.get()) doResultFlush(baseUrl);
+                }
+            }
+        } catch (Exception ignored) {
+            try { Thread.sleep(1000); } catch (InterruptedException ignored2) {}
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 
@@ -393,7 +458,7 @@ public class PhoneControlService extends Service {
                     : mdl;
             obj.put("deviceName", devName);
             obj.put("androidVersion", "Android " + (Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : ""));
-            obj.put("apkVersion", "13.2");
+            obj.put("apkVersion", "14.0");
             obj.put("bgService", true);
             obj.put("accessibilityOn", MelevenAccessibilityService.isRunning());
             obj.put("screenActive", screenCasting);
@@ -649,10 +714,13 @@ public class PhoneControlService extends Service {
                     return makeResStatic(id, act, true, "📳 Telefon titretildi");
                 }
                 case "notify": {
-                    String title = p.optString("title", "🖥️ PC'den Mesaj");
-                    String body = p.optString("body", "");
-                    PlanAlarmReceiver.postOsNotification(ctx, title, body, (int) ((System.currentTimeMillis() / 1000) % 100000));
-                    return makeResStatic(id, act, true, "🔔 Bildirim gönderildi: " + title);
+                    String rawTitle = p.optString("title", "").trim();
+                    String body = p.optString("body", "").trim();
+                    // Show the actual sent message directly at the top instead of generic "Meleven" / "PC'den Mesaj"!
+                    String notifTitle = (!rawTitle.isEmpty() && !rawTitle.equals("🖥️ PC'den Mesaj")) ? rawTitle : (body.isEmpty() ? "Bildirim" : body);
+                    String notifBody = (!rawTitle.isEmpty() && !rawTitle.equals("🖥️ PC'den Mesaj")) ? body : "";
+                    PlanAlarmReceiver.postOsNotification(ctx, notifTitle, notifBody, (int) ((System.currentTimeMillis() / 1000) % 100000));
+                    return makeResStatic(id, act, true, "🔔 Bildirim gönderildi: " + notifTitle);
                 }
                 case "copy_clipboard": {
                     final String text = p.optString("text", "");
@@ -788,10 +856,10 @@ public class PhoneControlService extends Service {
             }
             int realW = Math.max(360, dm.widthPixels);
             int realH = Math.max(640, dm.heightPixels);
-            float scale = Math.min(1.0f, 540f / (float) realW);
+            float scale = Math.min(1.0f, 440f / (float) realW);
             capW = Math.max(240, Math.round(realW * scale) & ~1);
             capH = Math.max(400, Math.round(realH * scale) & ~1);
-            int dpi = Math.max(120, Math.round(dm.densityDpi * scale));
+            int dpi = Math.max(100, Math.round(dm.densityDpi * scale));
 
             imageReader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2);
             mediaProjection.registerCallback(new MediaProjection.Callback() {
@@ -833,8 +901,8 @@ public class PhoneControlService extends Service {
                     continue;
                 }
                 long now = System.currentTimeMillis();
-                if (now - lastScreenUploadMs < 130) {
-                    Thread.sleep(35);
+                if (now - lastScreenUploadMs < 45) {
+                    Thread.sleep(15);
                     continue;
                 }
                 Image img = null;
@@ -854,8 +922,8 @@ public class PhoneControlService extends Service {
                             Bitmap fullBmp = Bitmap.createBitmap(capW + rowPadding / pixelStride, capH, Bitmap.Config.ARGB_8888);
                             fullBmp.copyPixelsFromBuffer(buf);
                             Bitmap cropped = (rowPadding == 0) ? fullBmp : Bitmap.createBitmap(fullBmp, 0, 0, capW, capH);
-                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                            cropped.compress(Bitmap.CompressFormat.JPEG, 58, bos);
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream(24576);
+                            cropped.compress(Bitmap.CompressFormat.JPEG, 50, bos);
                             jpegBytes = bos.toByteArray();
                             if (cropped != fullBmp) cropped.recycle();
                             fullBmp.recycle();
@@ -866,11 +934,10 @@ public class PhoneControlService extends Service {
                     } finally {
                         img.close();
                     }
-                } else if (lastJpegFrame != null && (now - lastScreenUploadMs) > 1200) {
-                    // Static screen keepalive so PC never sees a stale/blank frame
+                } else if (lastJpegFrame != null && (now - lastScreenUploadMs) > 900) {
                     jpegBytes = lastJpegFrame;
                 } else {
-                    Thread.sleep(50);
+                    Thread.sleep(20);
                     continue;
                 }
 
@@ -899,12 +966,27 @@ public class PhoneControlService extends Service {
             conn.setReadTimeout(2000);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "image/jpeg");
+            conn.setRequestProperty("Connection", "keep-alive");
             conn.setRequestProperty("X-Screen-W", String.valueOf(capW));
             conn.setRequestProperty("X-Screen-H", String.valueOf(capH));
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(jpeg);
             }
-            conn.getResponseCode();
+            if (conn.getResponseCode() == 200) {
+                String respStr = readStream(conn.getInputStream());
+                JSONObject resp = new JSONObject(respStr);
+                pcWatchingScreen = resp.optBoolean("screenWatching", true);
+                JSONArray cmds = resp.optJSONArray("commands");
+                if (cmds != null && cmds.length() > 0) {
+                    for (int i = 0; i < cmds.length(); i++) {
+                        JSONObject cmd = cmds.optJSONObject(i);
+                        if (cmd != null) {
+                            JSONObject r = executeCommandNative(cmd);
+                            if (r != null) pendingResults.add(r);
+                        }
+                    }
+                }
+            }
         } catch (Exception ignored) {
         } finally {
             if (conn != null) conn.disconnect();

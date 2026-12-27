@@ -277,6 +277,7 @@ class DailyPlannerManager:
                             "alertStyle": astyle,
                             "soundTone": stone,
                             "repeatDaily": bool(times) and (not dates),
+                            "autoDeleteHours": max(0, min(168, int(raw.get("autoDeleteHours") or 0))),
                             "doneDay": done_day,
                             "updatedAt": c_ts,
                             "lastNotifiedSlots": (existing or {}).get("lastNotifiedSlots", []),
@@ -352,6 +353,7 @@ class DailyPlannerManager:
         repeat = bool(times) and (not dates) and (data.get("repeatDaily", True) is not False)
         iid = str(data.get("id") or "").strip()
         now_ms = int(time.time() * 1000)
+        auto_del = max(0, min(168, int(data.get("autoDeleteHours") or 0)))
 
         with self._lock:
             existing = next((x for x in self._items if x.get("id") == iid), None) if iid else None
@@ -367,6 +369,7 @@ class DailyPlannerManager:
                 existing["alertStyle"] = alert_style
                 existing["soundTone"] = sound_tone
                 existing["repeatDaily"] = repeat
+                existing["autoDeleteHours"] = auto_del
                 existing["updatedAt"] = now_ms
                 existing["lastNotifiedSlots"] = []
                 msg = f"✏️ '{title}' güncellendi!"
@@ -386,6 +389,7 @@ class DailyPlannerManager:
                     "alertStyle": alert_style,
                     "soundTone": sound_tone,
                     "repeatDaily": repeat,
+                    "autoDeleteHours": auto_del,
                     "doneDay": "",
                     "updatedAt": now_ms,
                     "lastNotifiedSlots": [],
@@ -418,6 +422,18 @@ class DailyPlannerManager:
             self._save_unlocked()
         return {"ok": True, "message": "Kayıt silindi.", **self.get_snapshot()}
 
+    def reset_all(self) -> dict[str, Any]:
+        """Permanently clears all existing plans & alerts so old plans never notify again."""
+        with self._lock:
+            for it in self._items:
+                if it.get("id"):
+                    self._deleted_ids.add(str(it["id"]))
+            self._items = []
+            self._mobile_alerts = []
+            self._pc_sound_events = []
+            self._save_unlocked()
+        return {"ok": True, "message": "Tüm eski planlar sıfırlandı!", **self.get_snapshot()}
+
     def pop_mobile_alerts(self) -> list[dict[str, Any]]:
         now = time.time()
         with self._lock:
@@ -435,6 +451,28 @@ class DailyPlannerManager:
             pc_fires: list[tuple[str, str, str, str]] = []
             changed = False
             with self._lock:
+                # Optional user-selected auto-delete (ONLY if autoDeleteHours > 0 AND expired by that many hours!)
+                kept_items = []
+                for it in self._items:
+                    ad_hrs = int(it.get("autoDeleteHours") or 0)
+                    if ad_hrs > 0:
+                        times_c, dates_c, _ = self._norm_item_fields(it)
+                        if times_c and dates_c:
+                            try:
+                                latest_d = max(dates_c)
+                                latest_t = max(times_c)
+                                exp_dt = datetime.datetime.strptime(f"{latest_d} {latest_t}", "%Y-%m-%d %H:%M") + datetime.timedelta(hours=ad_hrs)
+                                if now_dt >= exp_dt:
+                                    if it.get("id"):
+                                        self._deleted_ids.add(str(it["id"]))
+                                    changed = True
+                                    continue
+                            except Exception:
+                                pass
+                    kept_items.append(it)
+                if len(kept_items) != len(self._items):
+                    self._items = kept_items
+
                 for it in self._items:
                     if it.get("doneDay") == today:
                         continue

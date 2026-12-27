@@ -467,15 +467,24 @@ class LockTimerManager:
         self._thread = threading.Thread(target=self._loop, name="M11LockTimer", daemon=True)
         self._thread.start()
 
-    def start(self, seconds: int, action: str = "lock") -> dict[str, Any]:
+    def start(self, seconds: int, action: str = "lock", password: str = "") -> dict[str, Any]:
         sec = max(5, min(86400, int(seconds)))
         act = "shutdown" if str(action or "lock").lower() == "shutdown" else "lock"
         with self._lock:
+            if self._active:
+                expected = load_app_settings().get("lockPassword") or LOCK_TIMER_CANCEL_PASSWORD
+                if password.strip() != expected:
+                    return {
+                        "ok": False,
+                        "requirePassword": True,
+                        "error": "Süre aktifken değişiklik yapmak için şifre gerekli!",
+                        **self._status_unlocked(),
+                    }
             self._active = True
             self._action = act
             self._total_sec = sec
             self._end_ts = time.monotonic() + sec
-        return self.get_status()
+        return {"ok": True, **self.get_status()}
 
     def cancel(self, password: str = "", bypass_verified: bool = False) -> dict[str, Any]:
         with self._lock:
@@ -483,16 +492,17 @@ class LockTimerManager:
                 return {"ok": True, "message": "Aktif zamanlayıcı yok.", **self._status_unlocked()}
             was_shutdown = self._action == "shutdown"
             expected = load_app_settings().get("lockPassword") or LOCK_TIMER_CANCEL_PASSWORD
-            if not was_shutdown and not bypass_verified and password.strip() != expected:
+            if not bypass_verified and password.strip() != expected:
                 return {
                     "ok": False,
+                    "requirePassword": True,
                     "error": "Hatalı şifre! Zamanlayıcı çalışmaya devam ediyor.",
                     **self._status_unlocked(),
                 }
             self._active = False
             self._total_sec = 0
             self._end_ts = 0.0
-            msg = "PC kapatma zamanlayıcısı iptal edildi." if was_shutdown else "Şifre doğrulandı — ekran kilidi zamanlayıcısı iptal edildi."
+            msg = "Şifre doğrulandı — PC kapatma zamanlayıcısı iptal edildi." if was_shutdown else "Şifre doğrulandı — ekran kilidi zamanlayıcısı iptal edildi."
             return {"ok": True, "message": msg, **self._status_unlocked()}
 
     def _status_unlocked(self) -> dict[str, Any]:

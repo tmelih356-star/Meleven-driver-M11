@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "13.2"
+APP_VERSION = "14.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -741,6 +741,55 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                 pass
             return
 
+        if path == "/api/phone-ctrl/stream.mjpg":
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=m11frame")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.end_headers()
+            last_seq = -1
+            try:
+                while True:
+                    jpeg, seq = PHONE_REMOTE.wait_next_screen_frame(last_seq, timeout=1.2)
+                    if not jpeg:
+                        continue
+                    last_seq = seq
+                    hdr = (
+                        b"--m11frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        + f"Content-Length: {len(jpeg)}\r\n\r\n".encode("ascii")
+                    )
+                    self.wfile.write(hdr)
+                    self.wfile.write(jpeg)
+                    self.wfile.write(b"\r\n")
+                    self.wfile.flush()
+            except Exception:
+                pass
+            return
+
+        if path == "/api/transfer/list":
+            self._send_json(PHONE_REMOTE.list_transfer_files())
+            return
+
+        if path.startswith("/api/transfer/file/"):
+            fid = urllib.parse.unquote(path[len("/api/transfer/file/"):]).strip()
+            fpath, fname = PHONE_REMOTE.get_transfer_file(fid)
+            if not fpath:
+                self.send_error(404)
+                return
+            try:
+                raw = fpath.read_bytes()
+                ctype = mimetypes.guess_type(fname)[0] or "application/octet-stream"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Content-Disposition", f'attachment; filename="{urllib.parse.quote(fname)}"')
+                self.end_headers()
+                self.wfile.write(raw)
+            except Exception:
+                self.send_error(500)
+            return
+
         if path == "/api/mobile/download-app":
             import base64 as _b64
             import uuid as _uuid
@@ -892,9 +941,24 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             try:
                 clen = int(self.headers.get("Content-Length") or "0")
                 raw = self.rfile.read(min(clen, 4_000_000)) if clen > 0 else b""
-                sw = int(self.headers.get("X-Screen-W") or "540")
-                sh = int(self.headers.get("X-Screen-H") or "960")
+                sw = int(self.headers.get("X-Screen-W") or "440")
+                sh = int(self.headers.get("X-Screen-H") or "950")
                 self._send_json(PHONE_REMOTE.update_phone_screen_frame(raw, sw, sh))
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        # Binary PC <-> Phone file transfer upload (up to 100 MB)
+        if path == "/api/transfer/upload":
+            try:
+                clen = int(self.headers.get("Content-Length") or "0")
+                if clen <= 0 or clen > 100 * 1024 * 1024:
+                    self._send_json({"ok": False, "error": "Dosya boyutu geçersiz (maks 100 MB)."}, status=400)
+                    return
+                raw = self.rfile.read(clen)
+                fname = urllib.parse.unquote(self.headers.get("X-File-Name") or (qs.get("name") or ["dosya.bin"])[0])
+                sender = (self.headers.get("X-File-Sender") or (qs.get("sender") or ["pc"])[0]).lower()
+                self._send_json(PHONE_REMOTE.add_transfer_file(fname, raw, sender=sender))
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=400)
             return
@@ -1127,7 +1191,8 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/system/lock-timer/start":
             sec = int(data.get("seconds", 300))
             act = str(data.get("action", "lock"))
-            self._send_json(LOCK_TIMER.start(sec, action=act))
+            pwd = str(data.get("password", ""))
+            self._send_json(LOCK_TIMER.start(sec, action=act, password=pwd))
             return
 
         if path == "/api/system/lock-timer/cancel":
@@ -1723,6 +1788,22 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                 results=data.get("results") if isinstance(data.get("results"), list) else None,
                 user_agent=ua,
             ))
+            return
+
+        if path == "/api/phone-ctrl/wait-cmd":
+            self._send_json(PHONE_REMOTE.wait_for_phone_commands(timeout=18.0))
+            return
+
+        if path == "/api/transfer/delete":
+            self._send_json(PHONE_REMOTE.delete_transfer_file(str(data.get("id", ""))))
+            return
+
+        if path == "/api/transfer/open-folder":
+            self._send_json(PHONE_REMOTE.open_transfer_folder())
+            return
+
+        if path == "/api/planner/reset-all":
+            self._send_json(DAILY_PLANNER.reset_all())
             return
 
         self.send_error(404)

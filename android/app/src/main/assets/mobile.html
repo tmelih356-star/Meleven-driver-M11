@@ -1210,6 +1210,15 @@
               </select>
               <button class="btn sm" style="padding:8px 11px;flex-shrink:0;" onclick="previewMobAlarmTone()" title="Sesi &amp; Titreşimi Test Et">🔊 Test</button>
             </div>
+            <div style="margin-bottom:7px;">
+              <select id="mobPlanAutoDel" class="m-sel" style="width:100%;">
+                <option value="0">🔒 Süresi bitince silme (Kalıcı)</option>
+                <option value="1">⏳ Süresi bitince 1 saat sonra oto sil</option>
+                <option value="3">⏳ Süresi bitince 3 saat sonra oto sil</option>
+                <option value="6">⏳ Süresi bitince 6 saat sonra oto sil</option>
+                <option value="24">⏳ Süresi bitince 24 saat sonra oto sil</option>
+              </select>
+            </div>
             <button class="btn sm" style="width:100%;" onclick="openPhoneSystemNotifSettings()">🔔 Telefonun Bildirim Ayarlarını Aç</button>
           </div>
           <div class="grid4" style="gap:5px;margin-bottom:9px;">
@@ -2045,6 +2054,20 @@
         <button class="btn primary sm" onclick="importSavedPcCode()">+ Kaydet</button>
       </div>
     </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <div class="kicker" style="margin:0;">📁 TELEFON ↔ PC DOSYA GÖNDERME</div>
+        <button class="btn sm" onclick="loadMobTransferFiles()">↻</button>
+      </div>
+      <label class="btn primary sm" style="display:block;width:100%;text-align:center;cursor:pointer;margin-bottom:9px;">
+        📤 PC'ye Dosya / Fotoğraf Gönder
+        <input id="mobTrFileInp" type="file" multiple style="display:none;" onchange="uploadMobTransferFiles(this)" />
+      </label>
+      <div id="mobTrList" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--muted);">
+        PC bağlıyken gönderilen dosyalar burada görünür.
+      </div>
+    </div>
   </section>
 
   <!-- ==================== TAB 8: MOBİL AYARLAR MENÜSÜ ==================== -->
@@ -2152,7 +2175,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v13.2</span>
+        <span style="color:var(--green);font-weight:800;">v14.0</span>
       </div>
     </div>
   </section>
@@ -2559,7 +2582,7 @@
       if (tab === "apps") { renderMobAppsInstant($("mobAppSearch").value); loadMobileApps(); loadMobUsage(); }
       if (tab === "series") { loadMobSeries(); loadMobYt(); }
       if (tab === "mail") loadMobMail();
-      if (tab === "connect") renderSavedPcs();
+      if (tab === "connect") { renderSavedPcs(); loadMobTransferFiles(); }
       if (tab === "settings") syncMobSettingsUi();
       updateLolBanner(!!(lolCsState && lolCsState.inChampSelect));
     }
@@ -4131,23 +4154,32 @@
     }
     async function lockNow() { await post("/api/system/action", { action: "lock", mode: "direct" }); say("PC ekranı kilitlendi!"); }
     async function startLockMin(mins) {
-      await post("/api/system/lock-timer/start", { seconds: mins * 60, action: mobTimerAction });
+      let r = await post("/api/system/lock-timer/start", { seconds: mins * 60, action: mobTimerAction });
+      if (r && r.requirePassword) {
+        const pwd = prompt("Süre şu an aktif! Değişiklik yapmak için şifreni gir:") || "";
+        if (!pwd) return;
+        r = await post("/api/system/lock-timer/start", { seconds: mins * 60, action: mobTimerAction, password: pwd });
+        if (r && r.ok === false) { say(r.error || "Hatalı şifre!"); return; }
+      }
       say(`${mins} dk ${mobTimerAction === "shutdown" ? "PC kapatma" : "ekran kilidi"} zamanlayıcısı başladı!`);
       poll();
     }
     async function startLockCustom() {
       const tot = wheelVal.lockHr * 3600 + wheelVal.lockMin * 60 + wheelVal.lockSec;
       if (tot < 5) { say("Tekerleği kaydırıp en az 5 saniye seç!"); return; }
-      await post("/api/system/lock-timer/start", { seconds: tot, action: mobTimerAction });
+      let r = await post("/api/system/lock-timer/start", { seconds: tot, action: mobTimerAction });
+      if (r && r.requirePassword) {
+        const pwd = prompt("Süre şu an aktif! Süreyi veya işlemi değiştirmek için şifreni gir:") || "";
+        if (!pwd) return;
+        r = await post("/api/system/lock-timer/start", { seconds: tot, action: mobTimerAction, password: pwd });
+        if (r && r.ok === false) { say(r.error || "Hatalı şifre!"); return; }
+      }
       say(`${wheelVal.lockHr} sa ${wheelVal.lockMin} dk ${wheelVal.lockSec} sn ${mobTimerAction === "shutdown" ? "PC kapatma" : "ekran kilidi"} zamanlayıcısı başladı!`);
       poll();
     }
     async function cancelMobTimer() {
-      let pwd = "";
-      if (lastActiveTimerAction !== "shutdown") {
-        pwd = prompt("Ekran kilidi zamanlayıcısını iptal etmek için şifreni gir:") || "";
-        if (!pwd) return;
-      }
+      const pwd = prompt("Zamanlayıcıyı iptal etmek için şifreni gir:") || "";
+      if (!pwd) return;
       const r = await post("/api/system/lock-timer/cancel", { password: pwd });
       say(r.ok ? (r.message || "Zamanlayıcı iptal edildi!") : (r.error || "İptal edilemedi."));
       poll();
@@ -5516,6 +5548,7 @@
       if ($("mobPlanTarget")) $("mobPlanTarget").value = p.notifyTarget || "both";
       if ($("mobPlanAlertStyle")) $("mobPlanAlertStyle").value = p.alertStyle || "sound_vibrate";
       if ($("mobPlanSoundTone")) $("mobPlanSoundTone").value = p.soundTone || "meleven";
+      if ($("mobPlanAutoDel")) $("mobPlanAutoDel").value = String(p.autoDeleteHours || 0);
       if ($("btnMobPlanSave")) $("btnMobPlanSave").textContent = "💾 Güncelle";
       $("btnMobPlanCancelEdit")?.classList.remove("hidden");
       $("mobPlanTitle")?.focus();
@@ -5538,6 +5571,7 @@
       const notifyTarget = useTime ? ($("mobPlanTarget")?.value || "both") : "none";
       const alertStyle = useTime ? ($("mobPlanAlertStyle")?.value || "sound_vibrate") : "silent";
       const soundTone = useTime ? ($("mobPlanSoundTone")?.value || "meleven") : "meleven";
+      const autoDeleteHours = useTime ? Math.max(0, Number($("mobPlanAutoDel")?.value || 0)) : 0;
       const editId = mobEditingPlanId || "";
       const nowMs = Date.now();
       const dLbl = !useTime ? "Not" : (dates.length ? dates.slice(0, 2).map(fmtMobPlanDate).join(", ") : (weekdays.length ? weekdays.map(w => WD_NAMES[w]).join(", ") : "Her Gün"));
@@ -5546,7 +5580,7 @@
       const newPlan = {
         id: itemId, title, tag, hasTime: useTime,
         date: dates[0] || "", dates, weekdays, dateLabel: dLbl,
-        time: times[0] || "", times, notifyTarget, alertStyle, soundTone,
+        time: times[0] || "", times, notifyTarget, alertStyle, soundTone, autoDeleteHours,
         alertStyleLabel: ALERT_LBL_MAP[alertStyle] || "🔊+📳 Ses & Titreşim",
         soundToneLabel: TONE_LBL_MAP[soundTone] || "⚡ Meleven",
         notifyLabel: !useTime ? "📝 Süresiz Not" : (notifyTarget === "mobile" ? "📱 Sadece Mobil" : (notifyTarget === "pc" ? "🖥️ Sadece PC" : (notifyTarget === "none" ? "🔕 Bildirimsiz" : "🖥️+📱 PC & Mobil"))),
@@ -5564,7 +5598,7 @@
       syncAllNativePlanAlarms(mobPlanCache);
       say(editId ? "✏️ Kayıt güncellendi!" : (useTime ? `📅 Plan kaydedildi (${times.join(", ")})!` : "📝 Hızlı not kaydedildi!"));
       if (pcConnected) {
-        post("/api/planner/save", { id: itemId, title, tag, useTime, dates, weekdays, times, notifyTarget, alertStyle, soundTone }).catch(() => {});
+        post("/api/planner/save", { id: itemId, title, tag, useTime, dates, weekdays, times, notifyTarget, alertStyle, soundTone, autoDeleteHours }).catch(() => {});
       }
     }
     async function toggleMobPlan(id) {
@@ -6562,6 +6596,7 @@
       mobPlanTarget: "BİLDİRİM HEDEFİ",
       mobPlanAlertStyle: "SES & TİTREŞİM",
       mobPlanSoundTone: "ÖZEL ALARM SESİ",
+      mobPlanAutoDel: "OTOMATİK SİLME",
       mobSetDefTone: "VARSAYILAN ALARM SESİ",
       mobSpCustCat: "SPOR KATEGORİSİ",
       phExpCat: "HARCAMA KATEGORİSİ",
@@ -6668,24 +6703,30 @@
     initMelevenCustomSelects();
     applyMobCepRailOrder();
     renderMobSportsCatBar();
-    function setMobDefaultAlarmTone(tone) {
+    function setMobDefaultAlarmTone(tone, silent = false) {
       const t = tone || "meleven";
       localStorage.setItem("m11_mob_def_tone", t);
       if ($("mobPlanSoundTone")) {
         $("mobPlanSoundTone").value = t;
-        $("mobPlanSoundTone").dispatchEvent(new Event("change"));
+        const lbl = $("mobPlanSoundTone").nextElementSibling?.querySelector(".m11-sel-lbl");
+        const opt = $("mobPlanSoundTone").options[$("mobPlanSoundTone").selectedIndex];
+        if (lbl && opt) lbl.textContent = opt.textContent;
       }
-      say("🔔 Varsayılan alarm sesi kaydedildi!");
+      if (!silent) say("🔔 Varsayılan alarm sesi kaydedildi!");
     }
     function syncMobSettingsUi() {
       const defTone = localStorage.getItem("m11_mob_def_tone") || "meleven";
       if ($("mobSetDefTone")) {
         $("mobSetDefTone").value = defTone;
-        $("mobSetDefTone").dispatchEvent(new Event("change"));
+        const lbl = $("mobSetDefTone").nextElementSibling?.querySelector(".m11-sel-lbl");
+        const opt = $("mobSetDefTone").options[$("mobSetDefTone").selectedIndex];
+        if (lbl && opt) lbl.textContent = opt.textContent;
       }
       if ($("mobPlanSoundTone") && !mobEditingPlanId) {
         $("mobPlanSoundTone").value = defTone;
-        $("mobPlanSoundTone").dispatchEvent(new Event("change"));
+        const lbl = $("mobPlanSoundTone").nextElementSibling?.querySelector(".m11-sel-lbl");
+        const opt = $("mobPlanSoundTone").options[$("mobPlanSoundTone").selectedIndex];
+        if (lbl && opt) lbl.textContent = opt.textContent;
       }
       if ($("chkMobSetAutoConn")) $("chkMobSetAutoConn").checked = !!mobAutoConnect;
       if ($("chkMobAutoConn")) $("chkMobAutoConn").checked = !!mobAutoConnect;
@@ -6765,6 +6806,58 @@
       } catch {
         say("Yedek oluşturulurken hata oluştu.");
       }
+    }
+
+    // One-time v14.0 Plan Reset: clears all old plans & cancels all old Android alarms once!
+    if (!localStorage.getItem("m11_plans_reset_v14")) {
+      localStorage.setItem("m11_plans_reset_v14", "1");
+      if (window.M11Android && window.M11Android.resetAllNativePlanAlarms) {
+        try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
+      }
+      mobPlanCache = [];
+      mobPlanDeletedIds = [];
+      phSave("m11_mob_planner", []);
+      phSave("m11_mob_planner_del", []);
+    }
+
+    async function loadMobTransferFiles() {
+      const box = $("mobTrList"); if (!box) return;
+      if (!pcConnected) { box.innerHTML = `<div style="color:var(--muted);">PC bağlıyken gönderilen dosyalar burada görünür.</div>`; return; }
+      try {
+        const d = await get("/api/transfer/list");
+        const files = (d && Array.isArray(d.files)) ? d.files : [];
+        if (!files.length) { box.innerHTML = `<div style="color:var(--muted);">Henüz paylaşılan dosya yok.</div>`; return; }
+        box.innerHTML = files.map(f => `
+          <div class="ph-item-row" style="align-items:center;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.sender === "phone" ? "📱→🖥️" : "🖥️→📱"} ${esc(f.name)}</div>
+              <div style="font-size:10px;color:var(--muted);">${esc(f.sizeText)} · ${esc(f.at)}</div>
+            </div>
+            <a class="btn primary sm" style="padding:5px 9px;text-decoration:none;" href="/api/transfer/file/${encodeURIComponent(f.id)}" download="${esc(f.name)}">⬇ Al</a>
+          </div>`).join("");
+      } catch {}
+    }
+    async function uploadMobTransferFiles(inp) {
+      const files = Array.from(inp?.files || []);
+      if (!files.length) return;
+      if (!pcConnected) { say("Dosya göndermek için önce PC'ye bağlan!"); inp.value = ""; return; }
+      for (const f of files) {
+        say(`📤 PC'ye gönderiliyor: ${f.name}...`);
+        try {
+          const resp = await fetch(`/api/transfer/upload?name=${encodeURIComponent(f.name)}&sender=phone`, {
+            method: "POST",
+            headers: { "X-File-Name": encodeURIComponent(f.name), "X-File-Sender": "phone" },
+            body: f,
+          });
+          const r = await resp.json();
+          if (r && r.ok) say(`✅ PC'ye gönderildi: ${f.name}`);
+          else say((r && r.error) || "Gönderilemedi!");
+        } catch {
+          say(`Gönderilemedi: ${f.name}`);
+        }
+      }
+      inp.value = "";
+      loadMobTransferFiles();
     }
 
     renderBottomTabs(["phone", "connect", "settings"], {});

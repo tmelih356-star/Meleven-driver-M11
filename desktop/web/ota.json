@@ -1,7 +1,7 @@
 {
-  "uiVersion": "13.2.0",
-  "minApkCode": 132,
+  "uiVersion": "14.0.0",
+  "minApkCode": 140,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Sesli/Titreşim/Sessiz DND düzeltmesi, Tam Kontrol (Main Thread Erişilebilirlik), Tüm Telefon Ekranı Canlı Yayın (Android 14/15)!"
+  "notes": "Hızlı MJPEG Canlı Ekran & Anlık Komutlar, PC↔Telefon Dosya Transferi, Plan Sıfırlama & Oto-Silme Seçeneği, Süre Değişikliğinde Şifre Koruması!"
 }

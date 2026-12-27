@@ -38,6 +38,45 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
     public static final String EXTRA_ALERT_STYLE = "alert_style";
     public static final String EXTRA_SOUND_TONE = "sound_tone";
     public static final String EXTRA_REPEAT_DAYS = "repeat_days"; // 0=none, 1=daily, 7=weekly
+    public static final String EXTRA_EPOCH = "plan_epoch";
+
+    private static final String PREFS_CANCEL = "meleven_cancelled_plans_v14";
+    private static final String KEY_CANCEL_IDS = "cancelled_ids";
+    private static final String KEY_RESET_EPOCH = "reset_epoch_ms";
+
+    public static void markPlanCancelled(Context ctx, String planId) {
+        if (ctx == null || planId == null || planId.isEmpty()) return;
+        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
+        java.util.HashSet<String> set = new java.util.HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>()));
+        set.add(planId);
+        sp.edit().putStringSet(KEY_CANCEL_IDS, set).apply();
+    }
+
+    public static void markPlanActive(Context ctx, String planId) {
+        if (ctx == null || planId == null || planId.isEmpty()) return;
+        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE);
+        java.util.HashSet<String> set = new java.util.HashSet<>(sp.getStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>()));
+        if (set.remove(planId)) {
+            sp.edit().putStringSet(KEY_CANCEL_IDS, set).apply();
+        }
+    }
+
+    public static long bumpResetEpoch(Context ctx) {
+        long now = System.currentTimeMillis();
+        if (ctx != null) {
+            ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong(KEY_RESET_EPOCH, now)
+                    .putStringSet(KEY_CANCEL_IDS, new java.util.HashSet<>())
+                    .apply();
+        }
+        return now;
+    }
+
+    public static long getResetEpoch(Context ctx) {
+        if (ctx == null) return 0L;
+        return ctx.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE).getLong(KEY_RESET_EPOCH, 0L);
+    }
 
     private static final long[] VIB_PATTERN = new long[]{0, 380, 150, 380, 150, 480};
 
@@ -108,6 +147,7 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
         nb.setSmallIcon(R.mipmap.ic_launcher)
           .setContentTitle(title)
           .setContentText(body)
+          .setTicker(body != null && !body.isEmpty() ? body : title)
           .setAutoCancel(true)
           .setCategory(Notification.CATEGORY_ALARM)
           .setContentIntent(contentPi);
@@ -286,8 +326,21 @@ public class PlanAlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
+        String planId = intent.getStringExtra(EXTRA_PLAN_ID);
+        long alarmEpoch = intent.getLongExtra(EXTRA_EPOCH, 0L);
+        long resetEpoch = getResetEpoch(context);
+        if (resetEpoch > 0L && alarmEpoch < resetEpoch) {
+            return; // Old pre-reset alarm -> silently ignore forever!
+        }
+        if (planId != null && !planId.isEmpty()) {
+            java.util.Set<String> cancelled = context.getSharedPreferences(PREFS_CANCEL, Context.MODE_PRIVATE)
+                    .getStringSet(KEY_CANCEL_IDS, null);
+            if (cancelled != null && cancelled.contains(planId)) {
+                return; // Deleted plan -> NEVER fire again!
+            }
+        }
         String slotKey = intent.getStringExtra(EXTRA_SLOT_KEY);
-        if (slotKey == null) slotKey = intent.getStringExtra(EXTRA_PLAN_ID);
+        if (slotKey == null) slotKey = planId;
         String title = intent.getStringExtra(EXTRA_TITLE);
         String timeStr = intent.getStringExtra(EXTRA_TIME);
         String alertStyle = intent.getStringExtra(EXTRA_ALERT_STYLE);
