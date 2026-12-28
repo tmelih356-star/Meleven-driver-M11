@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "14.0"
+APP_VERSION = "14.1"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -1550,6 +1550,14 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                 raw_text=str(data.get("rawText", "")),
                 files=data.get("files") if isinstance(data.get("files"), list) else None,
                 sort_mode=str(data.get("sortMode", "manual")),
+                ai_prompt=str(data.get("aiPrompt", "")),
+            ))
+            return
+
+        if path == "/api/study/ask":
+            self._send_json(STUDY_HELPER.ask_entry(
+                str(data.get("id", "")),
+                str(data.get("prompt", "")),
             ))
             return
 

@@ -472,37 +472,146 @@ def _local_summarize_and_guide(
     }
 
 
-def _try_gemini_enhance(title: str, clean_text: str, api_key: str) -> dict[str, Any] | None:
-    """Optional Gemini AI summarization if the user provides their own API key."""
+def _detect_ai_provider(api_key: str) -> str:
+    k = (api_key or "").strip()
+    if not k:
+        return "none"
+    if k.startswith("gsk_"):
+        return "groq"
+    if k.startswith("sk-"):
+        return "openai"
+    return "gemini"
+
+
+def _call_ai_raw(prompt: str, api_key: str, timeout: float = 28.0) -> tuple[str | None, str]:
+    """Calls Gemini, Groq, or OpenAI based on API key prefix. Returns (text, provider_name)."""
+    key = (api_key or "").strip()
+    if not key:
+        return None, "local"
+    prov = _detect_ai_provider(key)
+
+    if prov == "gemini":
+        for model in ("gemini-2.0-flash", "gemini-1.5-flash"):
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+            body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if txt:
+                    return txt, "gemini"
+            except Exception:
+                continue
+        return None, "local"
+
+    if prov == "groq":
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        body = json.dumps({
+            "model": "llama-3.3-70b-versatile",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.35,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=body,
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            txt = data["choices"][0]["message"]["content"].strip()
+            if txt:
+                return txt, "groq"
+        except Exception:
+            return None, "local"
+
+    if prov == "openai":
+        url = "https://api.openai.com/v1/chat/completions"
+        body = json.dumps({
+            "model": "gpt-4o-mini",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.35,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=body,
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            txt = data["choices"][0]["message"]["content"].strip()
+            if txt:
+                return txt, "openai"
+        except Exception:
+            return None, "local"
+
+    return None, "local"
+
+
+def _local_custom_response(user_instruction: str, local_res: dict[str, Any], clean_text: str) -> str:
+    """Offline fallback when user gives a custom instruction without an AI API key."""
+    inst = (user_instruction or "").strip()
+    if not inst:
+        return ""
+    low = inst.lower()
+    pts = local_res.get("summaryPoints") or []
+    terms = local_res.get("keyTerms") or []
+    cards = local_res.get("reviewCards") or []
+    lines = [f"📌 Talimatın: \"{inst}\" (Çevrimdışı Motor — tam yapay zekâ yanıtı için sağ üstten ücretsiz Gemini/Groq API anahtarı ekleyebilirsin)\n"]
+    if any(k in low for k in ("soru", "test", "sınav", "sinav", "quiz")):
+        lines.append("📝 Dokümandan Çıkarılan Çalışma Soruları:")
+        for idx, c in enumerate(cards[:8], start=1):
+            lines.append(f"{idx}. {c.get('question', '')}\n   → İpucu: {c.get('hint', '')}")
+    elif any(k in low for k in ("tanım", "tanim", "kavram", "terim", "formül", "formul")):
+        lines.append("🔑 Anahtar Kavramlar & Tanımlar:")
+        lines.append("• Kavramlar: " + ", ".join(terms[:12]))
+        for c in cards[:6]:
+            lines.append(f"• {c.get('hint', '')}")
+    else:
+        lines.append("⚡ Öne Çıkan Maddeler:")
+        for idx, p in enumerate(pts[:8], start=1):
+            lines.append(f"{idx}. {p}")
+    return "\n".join(lines).strip()
+
+
+def _try_ai_enhance(title: str, clean_text: str, api_key: str, user_instruction: str = "") -> dict[str, Any] | None:
+    """AI summarization supporting Gemini, Groq, and OpenAI with custom user instructions."""
     key = (api_key or "").strip()
     if not key:
         return None
-    excerpt = clean_text[:28000]
+    excerpt = clean_text[:30000]
+    inst = (user_instruction or "").strip()
+    inst_block = (
+        f"\n\nKULLANICININ ÖZEL TALİMATI (BUNU BİREBİR UYGULA VE 'aiCustomResponse' ALANINA DETAYLI YAZ):\n{inst}\n"
+        if inst else
+        "\n\n'aiCustomResponse' alanına kullanıcının en hızlı şekilde konuyu kavraması için net bir özet giriş paragrafı yaz.\n"
+    )
     prompt = (
-        "Sen yardımcı bir ders çalışma rehberisin. Kullanıcının yüklediği ders/doküman metnini BÖLÜM SIRASINI BOZMADAN "
-        "baştan sona Türkçe olarak analiz et ve SADECE geçerli bir JSON döndür (markdown kod bloğu olmadan):\n"
-        '{"sectionSummaries": [{"order": 1, "heading": "1. Bölüm Başlığı", "bullets": ["kısa madde 1", "kısa madde 2"]}], '
+        "Sen güçlü bir Türkçe yapay zekâ ders/PDF asistanısın. Kullanıcının yüklediği PDF/doküman metnini BÖLÜM SIRASINI BOZMADAN "
+        "analiz et ve SADECE geçerli bir JSON döndür (markdown kod bloğu olmadan):\n"
+        '{"aiCustomResponse": "Kullanıcının özel talimatına göre hazırlanmış eksiksiz Türkçe yanıt (maddeli/okunaklı)", '
+        '"sectionSummaries": [{"order": 1, "heading": "1. Bölüm Başlığı", "bullets": ["kısa madde 1", "kısa madde 2"]}], '
         '"summaryPoints": ["madde 1", ... (bölüm sırasına göre 5-8 kısa ve net özet maddesi)], '
         '"keyTerms": ["kavram1", ... (en fazla 10 anahtar terim)], '
         '"sections": ["başlık1", ... (bölüm sırasına göre ana konu başlıkları)], '
         '"studyRoadmap": [{"step": "1. Adım başlığı", "detail": "Sorularda nasıl ilerlemeli, nelere dikkat etmeli"}], '
-        '"reviewCards": [{"question": "Kendini test sorusu", "hint": "Kısa açıklayıcı ipucu"}]}\n\n'
-        f"Doküman Adı: {title}\n\nMetin:\n{excerpt}"
+        '"reviewCards": [{"question": "Kendini test sorusu", "hint": "Kısa açıklayıcı ipucu"}]}'
+        f"{inst_block}\nDoküman Adı: {title}\n\nMetin:\n{excerpt}"
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}"
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    text_out, prov = _call_ai_raw(prompt, key, timeout=30.0)
+    if not text_out:
+        return None
     try:
-        with urllib.request.urlopen(req, timeout=22.0) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        text_out = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        text_out = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.DOTALL).strip()
-        parsed = json.loads(text_out)
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.DOTALL).strip()
+        parsed = json.loads(cleaned)
         if isinstance(parsed.get("summaryPoints"), list) and parsed["summaryPoints"]:
-            parsed["engine"] = "gemini"
+            parsed["engine"] = prov
             return parsed
     except Exception:
-        return None
+        # If AI returned plain text instead of strict JSON, still preserve it as aiCustomResponse!
+        return {"aiCustomResponse": text_out, "engine": prov}
     return None
 
 
@@ -549,13 +658,14 @@ class StudyAssistantManager:
             self._ai_path.write_text(json.dumps({"geminiApiKey": clean}, indent=2), encoding="utf-8")
         except Exception:
             pass
-        return {"ok": True, "hasAiKey": bool(clean)}
+        return {"ok": True, "hasAiKey": bool(clean), "aiProvider": _detect_ai_provider(clean)}
 
     def get_snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
                 "hasAiKey": bool(self._gemini_key),
-                "items": list(self._history),
+                "aiProvider": _detect_ai_provider(self._gemini_key),
+                "items": [{k: v for k, v in x.items() if k != "sourceText"} for x in self._history],
             }
 
     def summarize_payload(
@@ -565,6 +675,7 @@ class StudyAssistantManager:
         raw_text: str = "",
         files: list[dict[str, Any]] | None = None,
         sort_mode: str = "manual",
+        ai_prompt: str = "",
     ) -> dict[str, Any]:
         items_in: list[dict[str, Any]] = []
         if isinstance(files, list) and files:
@@ -649,11 +760,15 @@ class StudyAssistantManager:
         with self._lock:
             gkey = self._gemini_key
 
-        ai_res = _try_gemini_enhance(title, clean, gkey) if gkey else None
+        clean_prompt = (ai_prompt or "").strip()[:1200]
         local_res = _local_summarize_and_guide(title, clean, total_pages, ordered_docs=ordered_docs)
+        ai_res = _try_ai_enhance(title, clean, gkey, user_instruction=clean_prompt) if gkey else None
         merged = {**local_res, **(ai_res or {})}
+        if clean_prompt and not merged.get("aiCustomResponse"):
+            merged["aiCustomResponse"] = _local_custom_response(clean_prompt, local_res, clean)
         merged["wordCount"] = len(clean.split())
         merged["pageCount"] = total_pages
+        merged["aiPrompt"] = clean_prompt
 
         entry_id = uuid.uuid4().hex[:10]
         has_merged_pdf = False
@@ -668,13 +783,61 @@ class StudyAssistantManager:
             "sourceFiles": source_names,
             "hasMergedPdf": has_merged_pdf,
             "createdAt": datetime.datetime.now().strftime("%d.%m.%Y %H:%M"),
+            "sourceText": clean[:40000],
+            "aiChat": [],
             **merged,
         }
         with self._lock:
             self._history.insert(0, entry)
             self._history = self._history[:25]
         self._save_history()
-        return {"ok": True, "entry": entry, **self.get_snapshot()}
+        public_entry = {k: v for k, v in entry.items() if k != "sourceText"}
+        return {"ok": True, "entry": public_entry, **self.get_snapshot()}
+
+    def ask_entry(self, entry_id: str, question: str) -> dict[str, Any]:
+        """Follow-up AI instruction / question on an already uploaded PDF without re-uploading."""
+        q = (question or "").strip()[:1200]
+        if not q:
+            return {"ok": False, "error": "AI'ya ne yapmasını istediğini yaz!"}
+        with self._lock:
+            entry = next((x for x in self._history if x.get("id") == entry_id), None)
+            gkey = self._gemini_key
+        if not entry:
+            return {"ok": False, "error": "PDF kaydı bulunamadı."}
+
+        src_text = str(entry.get("sourceText") or "")
+        if not src_text:
+            src_text = "\n".join(entry.get("summaryPoints") or [])
+        title = str(entry.get("title") or "PDF")
+
+        if gkey:
+            full_prompt = (
+                "Sen Türkçe bir PDF yapay zekâ asistanısın. Aşağıdaki PDF içeriğine dayanarak kullanıcının isteğini "
+                "eksiksiz, net ve okunaklı şekilde yerine getir.\n\n"
+                f"Doküman: {title}\n"
+                f"Kullanıcı İsteği: {q}\n\n"
+                f"PDF Metni:\n{src_text[:30000]}"
+            )
+            ans, prov = _call_ai_raw(full_prompt, gkey, timeout=28.0)
+            if not ans:
+                ans = "AI servisine ulaşılamadı (API anahtarını veya internet bağlantını kontrol et)."
+        else:
+            prov = "local"
+            ans = _local_custom_response(q, entry, src_text)
+
+        msg_item = {
+            "prompt": q,
+            "answer": ans,
+            "engine": prov,
+            "at": datetime.datetime.now().strftime("%H:%M"),
+        }
+        with self._lock:
+            chat = list(entry.get("aiChat") or [])
+            chat.append(msg_item)
+            entry["aiChat"] = chat[-15:]
+        self._save_history()
+        public_entry = {k: v for k, v in entry.items() if k != "sourceText"}
+        return {"ok": True, "reply": msg_item, "entry": public_entry, **self.get_snapshot()}
 
     def get_merged_pdf_path(self, entry_id: str) -> Path | None:
         safe = re.sub(r"[^a-zA-Z0-9_-]", "", entry_id or "")

@@ -1481,6 +1481,33 @@ function renderStudyEntry(entry) {
       </div>`
     : "";
 
+  const engineLabel = entry.engine === "gemini" ? "✨ Gemini AI" : (entry.engine === "groq" ? "⚡ Groq AI" : (entry.engine === "openai" ? "🤖 OpenAI" : "⚡ Yerel Motor"));
+  const aiCustomBlock = entry.aiCustomResponse
+    ? `<div class="study-block" style="margin-top:8px;padding:12px 14px;border-radius:12px;background:rgba(0,230,100,0.07);border:1px solid rgba(0,230,100,0.34);">
+        <div class="card-kicker" style="margin:0 0 6px 0;color:var(--green);">🤖 AI ÖZEL YANITI${entry.aiPrompt ? ` — "${escapeHtml(entry.aiPrompt.slice(0, 70))}${entry.aiPrompt.length > 70 ? "…" : ""}"` : ""}</div>
+        <div style="font-size:12.5px;line-height:1.62;color:var(--text);white-space:pre-wrap;">${escapeHtml(entry.aiCustomResponse)}</div>
+      </div>`
+    : "";
+  const chatItems = Array.isArray(entry.aiChat) ? entry.aiChat : [];
+  const chatHistoryHtml = chatItems.length
+    ? `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+        ${chatItems.map((m) => `
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(0,230,100,0.18);">
+            <div style="font-size:11.5px;font-weight:800;color:var(--green);margin-bottom:4px;">👤 Sen (${escapeHtml(m.at || "")}): ${escapeHtml(m.prompt || "")}</div>
+            <div style="font-size:12.3px;line-height:1.58;color:var(--text);white-space:pre-wrap;">${escapeHtml(m.answer || "")}</div>
+          </div>`).join("")}
+      </div>`
+    : "";
+  const aiFollowupBlock = `
+    <div class="study-block" style="margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(10,20,15,0.7);border:1px solid rgba(0,230,100,0.28);">
+      <div class="card-kicker" style="margin:0 0 8px 0;color:var(--green);">💬 BU PDF HAKKINDA AI'YA YENİ TALİMAT VER / SORU SOR</div>
+      ${chatHistoryHtml}
+      <div style="display:flex;gap:6px;">
+        <input id="inpStudyFollowup" class="dark-input" type="text" placeholder="Örn: '2. bölümü daha detaylı aç', '5 test sorusu daha yaz', 'Bunu tablo yap'..." style="flex:1;font-size:12px;" />
+        <button id="btnStudyFollowupSend" class="btn btn-primary btn-xs" type="button">🤖 AI'ya Gönder</button>
+      </div>
+    </div>`;
+
   panel.innerHTML = `
     <div class="chart-head" style="margin-bottom:6px;align-items:flex-start;gap:8px;flex-wrap:wrap;">
       <div style="min-width:0;flex:1;">
@@ -1490,9 +1517,11 @@ function renderStudyEntry(entry) {
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         ${mergedDlBtn}
-        <span class="badge-ready">${entry.engine === "gemini" ? "✨ Gemini AI" : "⚡ Yerel Motor"}</span>
+        <span class="badge-ready">${engineLabel}</span>
       </div>
     </div>
+    ${aiCustomBlock}
+    ${aiFollowupBlock}
     <div class="study-block" style="margin-top:8px;">
       <div class="card-kicker" style="margin:0;">${entry.sectionSummaries?.length ? "📑 BÖLÜM SIRASINA GÖRE ÖZET" : "📌 KISA & NET ÖZET"}</div>
       ${secCardsHtml}
@@ -1504,13 +1533,38 @@ function renderStudyEntry(entry) {
       ${roadmap}
     </div>
     ${cards}`;
+
+  const doFollowup = async () => {
+    const inp = $("inpStudyFollowup");
+    const btn = $("btnStudyFollowupSend");
+    const q = (inp?.value || "").trim();
+    if (!q) return;
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ AI düşünüyor..."; }
+    try {
+      const res = await apiPost("/api/study/ask", { id: entry.id, prompt: q });
+      if (res && res.ok) {
+        state.selectedStudyId = res.entry?.id || entry.id;
+        renderStudySnapshot(res);
+        setStatus("🤖 AI yanıtı eklendi!");
+      } else {
+        setStatus((res && res.error) || "AI yanıt veremedi.");
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🤖 AI'ya Gönder"; }
+    }
+  };
+  $("btnStudyFollowupSend")?.addEventListener("click", doFollowup);
+  $("inpStudyFollowup")?.addEventListener("keydown", (e) => { if (e.key === "Enter") doFollowup(); });
 }
 
 function renderStudySnapshot(data) {
   if (!data) return;
   state.studyItems = data.items || [];
   if ($("studyEngineBadge")) {
-    $("studyEngineBadge").textContent = data.hasAiKey ? "✨ Gemini AI Aktif" : "⚡ Çevrimdışı Motor Hazır";
+    const prov = data.aiProvider || "none";
+    $("studyEngineBadge").textContent = data.hasAiKey
+      ? (prov === "groq" ? "⚡ Groq AI Aktif" : (prov === "openai" ? "🤖 OpenAI Aktif" : "✨ Gemini AI Aktif"))
+      : "⚡ Çevrimdışı Motor (AI Anahtarı Eklenebilir)";
   }
   if ($("studyHistoryCount")) $("studyHistoryCount").textContent = `${state.studyItems.length} özet`;
   const box = $("studyHistoryList");
@@ -3396,13 +3450,15 @@ function bindEvents() {
     const btn = $("btnRunStudySummarize");
     btn.disabled = true; btn.textContent = _pendingStudyFiles.length > 1 ? `⏳ ${_pendingStudyFiles.length} PDF birleştiriliyor...` : "⏳ Analiz ediliyor...";
     try {
+      const aiPrompt = ($("inpStudyAiPrompt")?.value || "").trim();
       const payload = _pendingStudyFiles.length
         ? {
             files: _pendingStudyFiles.map((f) => ({ filename: f.name, pdfBase64: f.pdfBase64 || "", rawText: f.rawText || "" })),
             rawText: pasted,
             sortMode,
+            aiPrompt,
           }
-        : { filename: "Ders Notu", rawText: pasted, sortMode };
+        : { filename: "Ders Notu", rawText: pasted, sortMode, aiPrompt };
       const res = await apiPost("/api/study/summarize", payload);
       if (res.ok) {
         state.selectedStudyId = res.entry?.id || null;
@@ -3431,6 +3487,12 @@ function bindEvents() {
   if ($("btnStudyGoManual")) $("btnStudyGoManual").addEventListener("click", () => executeStudySummarize("manual"));
   if ($("btnStudyCancelPrompt")) $("btnStudyCancelPrompt").addEventListener("click", () => $("studySortPrompt")?.classList.add("hidden"));
   if ($("btnToggleStudyAiBox")) $("btnToggleStudyAiBox").addEventListener("click", () => $("studyAiKeyBox")?.classList.toggle("hidden"));
+  document.querySelectorAll(".study-ai-preset").forEach((b) => {
+    b.addEventListener("click", () => {
+      const inp = $("inpStudyAiPrompt");
+      if (inp) { inp.value = b.dataset.prompt || ""; inp.focus(); }
+    });
+  });
   if ($("btnSaveStudyAiKey")) $("btnSaveStudyAiKey").addEventListener("click", async () => {
     const res = await apiPost("/api/study/ai-key", { apiKey: $("inpStudyGeminiKey")?.value || "" });
     if (res.ok) {
