@@ -86,6 +86,98 @@
     setStatus(`${meta.icon} ${meta.title} seçildi`);
   }
 
+  function adminBannerHtml() {
+    if (state.mirror.isAdmin) {
+      const rpmTxt = (state.mirror.cpuFanRpm != null || state.mirror.gpuFanRpm != null)
+        ? ` · CPU ${state.mirror.cpuFanRpm ?? 0} RPM · GPU ${state.mirror.gpuFanRpm ?? 0} RPM${state.mirror.cpuTempC ? ` · ${state.mirror.cpuTempC}°C` : ""}`
+        : "";
+      return `<div id="ecLiveBanner" style="padding:7px 10px;border-radius:11px;margin-bottom:9px;background:rgba(var(--accent-rgb),0.10);border:1px solid rgba(var(--accent-rgb),0.36);font-size:11px;font-weight:800;color:var(--green-2);">🛡️ Tam Fiziksel Donanım Kontrolü Aktif (EC)${rpmTxt}</div>`;
+    }
+    return `
+      <div id="ecNeedsAdminBox" style="padding:9px 10px;border-radius:12px;margin-bottom:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.48);font-size:11.5px;line-height:1.4;">
+        <div style="font-weight:900;color:#fbbf24;margin-bottom:6px;">⚠️ Fiziksel Fan, Güç Yanı Işığı &amp; Klavye RGB için Yönetici İzni Gerekli</div>
+        <div class="grid2">
+          <button id="btnInlineElevate" class="btn btn-primary btn-sm" type="button">⚡ Şimdi Yetki Ver</button>
+          <button id="btnInlineAutoAdmin" class="btn btn-sm" type="button">🔒 Kalıcı İzinsiz Kur</button>
+        </div>
+      </div>`;
+  }
+
+  function wireAdminButtons(root) {
+    root?.querySelector("#btnInlineElevate")?.addEventListener("click", triggerElevateNow);
+    root?.querySelector("#btnInlineAutoAdmin")?.addEventListener("click", triggerSetupAutoAdmin);
+  }
+
+  async function triggerElevateNow() {
+    setStatus("🛡️ Windows Yönetici izni bekleniyor...");
+    try {
+      const r = await apiPost("/api/monster/elevate", {});
+      setStatus(r.message || "Yönetici yetkisiyle yeniden başlatılıyor...");
+      if (r.ok && r.restarting) {
+        let tries = 0;
+        const waitRe = setInterval(async () => {
+          tries++;
+          try {
+            const m = await apiGet("/api/system/live-mirror");
+            if (m && m.ok && m.isAdmin) {
+              clearInterval(waitRe);
+              state.mirror = m;
+              updateAdminBadge();
+              renderPartControls(state.selectedPart);
+              setStatus("✅ Tam Fiziksel Donanım Kontrolü (EC) aktif! Artık Fan, Güç LED ve Klavye RGB anında işler.");
+            }
+          } catch {}
+          if (tries > 25) clearInterval(waitRe);
+        }, 650);
+      }
+    } catch {
+      setStatus("⚠️ İzin isteği başlatılamadı.");
+    }
+  }
+
+  async function triggerSetupAutoAdmin() {
+    setStatus("🔒 Kalıcı izinsiz yönetici görevi kuruluyor (1 kere Evet'e bas)...");
+    try {
+      const r = await apiPost("/api/monster/setup-auto-admin", {});
+      setStatus(r.message || "Kalıcı yönetici kısayolu kuruldu!");
+      if (r.ok && r.restarting) {
+        let tries = 0;
+        const waitRe = setInterval(async () => {
+          tries++;
+          try {
+            const m = await apiGet("/api/system/live-mirror");
+            if (m && m.ok && m.isAdmin) {
+              clearInterval(waitRe);
+              state.mirror = m;
+              updateAdminBadge();
+              renderPartControls(state.selectedPart);
+              setStatus("✅ Kalıcı Donanım Kontrolü (EC) aktif! Fan, Güç LED ve Klavye RGB anında çalışır.");
+            }
+          } catch {}
+          if (tries > 28) clearInterval(waitRe);
+        }, 700);
+      }
+    } catch {
+      setStatus("⚠️ Kalıcı görev kurulamadı.");
+    }
+  }
+
+  function updateAdminBadge() {
+    const btn = $("btnAdminStatus");
+    if (!btn) return;
+    if (state.mirror.isAdmin) {
+      btn.textContent = "🛡️ EC Aktif";
+      btn.style.borderColor = "rgba(var(--accent-rgb), 0.55)";
+      btn.style.color = "var(--green-2)";
+      btn.title = "Tam fiziksel donanım kontrolü (Fan + Güç LED + Klavye RGB) aktif!";
+    } else {
+      btn.textContent = "🛡️ Donanım İzni Aç";
+      btn.style.borderColor = "rgba(245, 158, 11, 0.55)";
+      btn.style.color = "#fbbf24";
+      btn.title = "Fiziksel Fan, Güç LED ve Klavye RGB için tıkla ve yetki ver";
+    }
+  }
+
   function renderPartControls(partKey) {
     const body = $("partControlsBody");
     if (!body) return;
@@ -96,6 +188,7 @@
       const curMode = String(state.mirror.fanMode || (m.fan && m.fan.mode) || "gaming").toLowerCase();
       const cpuLim = (m.fan && m.fan.cpuMaxPct) ?? 100;
       body.innerHTML = `
+        ${adminBannerHtml()}
         <div class="grid3" style="margin-bottom:10px;">
           <button class="btn ${curMode === "office" ? "btn-primary" : ""}" data-fan="office">🍃 Ofis (Sessiz)</button>
           <button class="btn ${curMode === "gaming" || curMode === "auto" ? "btn-primary" : ""}" data-fan="gaming">🎮 Oyun</button>
@@ -108,16 +201,16 @@
         <input id="rngCpuLim" type="range" min="40" max="100" value="${cpuLim}" style="margin-bottom:10px;" />
         <button id="btnOpenMonsterCc" class="btn btn-sm" style="width:100%;">⚡ Monster Control Center'ı Aç</button>
       `;
+      wireAdminButtons(body);
       body.querySelectorAll("[data-fan]").forEach((b) => {
         b.addEventListener("click", async () => {
           const mode = b.dataset.fan;
-          setStatus(`🌀 Fan modu değiştiriliyor: ${mode.toUpperCase()}...`);
+          setStatus(`🌀 Fan & Güç LED modu değiştiriliyor: ${mode.toUpperCase()}...`);
           state.viewer?.setFanModeVisual(mode);
-          await apiPost("/api/monster/preset", { preset: mode });
-          await apiPost("/api/monster/fan-mode", { mode });
-          await refreshTelemetry();
+          const r = await apiPost("/api/monster/fan-mode", { mode });
+          if (r && r.fanMode) state.mirror.fanMode = r.fanMode;
+          setStatus(r?.message || `Fan modu: ${mode.toUpperCase()}`);
           renderPartControls("fans");
-          setStatus(`✓ Fan & performans modu: ${mode.toUpperCase()} (3D fanlar güncellendi!)`);
         });
       });
       $("rngCpuLim")?.addEventListener("input", (e) => { if ($("lblCpuLim")) $("lblCpuLim").textContent = `%${e.target.value}`; });
@@ -147,14 +240,18 @@
           <button class="btn btn-sm btn-danger" id="btnScreenOff">🌑 Ekranı Kapat</button>
         </div>
       `;
+      let brDeb = 0;
       $("rngDispBr")?.addEventListener("input", (e) => {
         const v = Number(e.target.value);
         if ($("lblDispBr")) $("lblDispBr").textContent = `%${v}`;
         state.viewer?.updateLiveState({ brightness: v });
+        clearTimeout(brDeb);
+        brDeb = setTimeout(() => apiPost("/api/system/brightness", { brightness: v }), 90);
       });
       $("rngDispBr")?.addEventListener("change", async (e) => {
-        await apiPost("/api/system/brightness", { brightness: Number(e.target.value) });
-        setStatus(`☀️ Ekran parlaklığı %${e.target.value}`);
+        clearTimeout(brDeb);
+        const r = await apiPost("/api/system/brightness", { brightness: Number(e.target.value) });
+        setStatus(r?.message || `☀️ Ekran parlaklığı %${e.target.value}`);
       });
       $("btnHz144")?.addEventListener("click", async () => {
         await apiPost("/api/monster/display/hz", { hz: 144 });
@@ -179,6 +276,7 @@
       const curBrLvl = typeof liveK.brightness === "number" ? liveK.brightness : 4;
       const curPwr = liveK.power !== false && curBrLvl > 0;
       body.innerHTML = `
+        ${adminBannerHtml()}
         <div class="tog-row">
           <span>💡 Klavye Aydınlatması</span>
           <input id="chkLapKbdPwr" type="checkbox" ${curPwr ? "checked" : ""} />
@@ -202,30 +300,37 @@
           <button class="btn btn-sm" id="btnGoExtKbd">⌨️ Harici Klavye (Blic T60)</button>
         </div>
       `;
-      const pushLapKbd = async (hex, brLvl, pwr) => {
+      wireAdminButtons(body);
+      let kbdDebounce = 0;
+      const pushLapKbd = (hex, brLvl, pwr, immediate = false) => {
         state.viewer?.setKeyboardRgbVisual(hex, brLvl, pwr);
         if ($("inpLapRgb")) $("inpLapRgb").value = hex;
-        await apiPost("/api/monster/laptop-kbd", { color: hex, brightness: brLvl, power: pwr, mode: pwr && brLvl > 0 ? "static" : "off" });
-        setStatus(`⌨️ Laptop klavye RGB: ${pwr && brLvl > 0 ? hex.toUpperCase() : "KAPALI"}`);
+        if ($("rngKbBr")) $("rngKbBr").value = brLvl;
+        if ($("lblKbBr")) $("lblKbBr").textContent = `${brLvl}/4`;
+        if ($("chkLapKbdPwr")) $("chkLapKbdPwr").checked = pwr && brLvl > 0;
+        clearTimeout(kbdDebounce);
+        const send = async () => {
+          const r = await apiPost("/api/monster/laptop-kbd", { color: hex, brightness: brLvl, power: pwr, mode: pwr && brLvl > 0 ? "static" : "off" });
+          if (r && r.laptopKbd) state.mirror.laptopKbd = r.laptopKbd;
+          setStatus(r?.message || `⌨️ Laptop klavye RGB: ${pwr && brLvl > 0 ? hex.toUpperCase() : "KAPALI"}`);
+        };
+        if (immediate) send();
+        else kbdDebounce = setTimeout(send, 85);
       };
       $("chkLapKbdPwr")?.addEventListener("change", (e) => {
         const on = e.target.checked;
         const br = on ? Math.max(1, Number($("rngKbBr")?.value || 4)) : 0;
-        if ($("rngKbBr")) $("rngKbBr").value = br;
-        if ($("lblKbBr")) $("lblKbBr").textContent = `${br}/4`;
-        pushLapKbd($("inpLapRgb")?.value || "#00e664", br, on);
+        pushLapKbd($("inpLapRgb")?.value || "#00e664", br, on, true);
       });
-      $("inpLapRgb")?.addEventListener("input", (e) => pushLapKbd(e.target.value, Math.max(1, Number($("rngKbBr")?.value || 4)), true));
-      body.querySelectorAll(".swatch").forEach((s) => s.addEventListener("click", () => pushLapKbd(s.dataset.col, Math.max(1, Number($("rngKbBr")?.value || 4)), true)));
+      $("inpLapRgb")?.addEventListener("input", (e) => pushLapKbd(e.target.value, Math.max(1, Number($("rngKbBr")?.value || 4)), true, false));
+      body.querySelectorAll(".swatch").forEach((s) => s.addEventListener("click", () => pushLapKbd(s.dataset.col, Math.max(1, Number($("rngKbBr")?.value || 4)), true, true)));
       $("rngKbBr")?.addEventListener("input", (e) => {
         const v = Number(e.target.value);
-        if ($("lblKbBr")) $("lblKbBr").textContent = `${v}/4`;
-        state.viewer?.setKeyboardRgbVisual($("inpLapRgb")?.value || "#00e664", v, v > 0);
+        pushLapKbd($("inpLapRgb")?.value || "#00e664", v, v > 0, false);
       });
       $("rngKbBr")?.addEventListener("change", (e) => {
         const v = Number(e.target.value);
-        if ($("chkLapKbdPwr")) $("chkLapKbdPwr").checked = v > 0;
-        pushLapKbd($("inpLapRgb")?.value || "#00e664", v, v > 0);
+        pushLapKbd($("inpLapRgb")?.value || "#00e664", v, v > 0, true);
       });
       $("btnWinKeyLock")?.addEventListener("click", async () => {
         const r = await apiPost("/api/keyboard/gaming-lock", { toggle: true });
@@ -269,8 +374,15 @@
         </div>
         <button id="btnGoAudioDevs" class="btn btn-primary btn-sm" style="width:100%;">🎧 Tüm Ses &amp; Kulaklık Aygıtları</button>
       `;
-      $("rngMainVol")?.addEventListener("input", (e) => { if ($("lblMainVol")) $("lblMainVol").textContent = `%${e.target.value}`; });
+      let volDeb = 0;
+      $("rngMainVol")?.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if ($("lblMainVol")) $("lblMainVol").textContent = `%${v}`;
+        clearTimeout(volDeb);
+        volDeb = setTimeout(() => apiPost("/api/audio/state", { id: "default", volume: v }), 70);
+      });
       $("rngMainVol")?.addEventListener("change", async (e) => {
+        clearTimeout(volDeb);
         await apiPost("/api/audio/state", { id: "default", volume: Number(e.target.value) });
         setStatus(`🔊 Ana ses %${e.target.value}`);
       });
@@ -636,10 +748,16 @@
   async function pollLiveMirror() {
     if (document.hidden) return;
     try {
+      const prevAdmin = state.mirror.isAdmin;
       const m = await apiGet("/api/system/live-mirror");
       if (!m || !m.ok) return;
       state.mirror = m;
       state.viewer?.applyLiveMirror(m);
+      updateAdminBadge();
+
+      if (prevAdmin !== m.isAdmin && (state.selectedPart === "fans" || state.selectedPart === "keyboard")) {
+        renderPartControls(state.selectedPart);
+      }
 
       const wf = (state.tray && state.tray.wifi) || {};
       paintMetrics(
@@ -657,7 +775,7 @@
         state.tray.uptime || ""
       );
 
-      // Live-sync open inspector controls if user physically changed brightness or RGB!
+      // TRUE TWO-WAY LIVE SYNC: Physical hardware changes immediately update open UI controls!
       if (state.selectedPart === "keyboard" && m.laptopKbd && document.activeElement !== $("inpLapRgb") && document.activeElement !== $("rngKbBr")) {
         if ($("inpLapRgb") && m.laptopKbd.color) $("inpLapRgb").value = m.laptopKbd.color;
         if ($("rngKbBr") && typeof m.laptopKbd.brightness === "number") {
@@ -666,15 +784,30 @@
         }
         if ($("chkLapKbdPwr")) $("chkLapKbdPwr").checked = m.laptopKbd.power !== false && (m.laptopKbd.brightness ?? 4) > 0;
       }
-      if (state.selectedPart === "display" && typeof m.brightness === "number" && document.activeElement !== $("rngDispBr")) {
-        if ($("rngDispBr")) $("rngDispBr").value = m.brightness;
-        if ($("lblDispBr")) $("lblDispBr").textContent = `%${m.brightness}`;
+      if (state.selectedPart === "display") {
+        if (typeof m.brightness === "number" && document.activeElement !== $("rngDispBr")) {
+          if ($("rngDispBr")) $("rngDispBr").value = m.brightness;
+          if ($("lblDispBr")) $("lblDispBr").textContent = `%${m.brightness}`;
+        }
+        if (typeof m.refreshHz === "number") {
+          $("btnHz144")?.classList.toggle("btn-primary", m.refreshHz >= 120);
+          $("btnHz60")?.classList.toggle("btn-primary", m.refreshHz < 120);
+        }
       }
-      if (state.selectedPart === "fans" && m.fanMode) {
-        const fm = String(m.fanMode).toLowerCase();
-        document.querySelectorAll("#partControlsBody [data-fan]").forEach((b) => {
-          b.classList.toggle("btn-primary", b.dataset.fan === fm);
-        });
+      if (state.selectedPart === "fans") {
+        if (m.fanMode) {
+          const fm = String(m.fanMode).toLowerCase();
+          document.querySelectorAll("#partControlsBody [data-fan]").forEach((b) => {
+            b.classList.toggle("btn-primary", b.dataset.fan === fm);
+          });
+        }
+        if ($("ecLiveBanner") && m.isAdmin && (m.cpuFanRpm != null || m.gpuFanRpm != null)) {
+          $("ecLiveBanner").textContent = `🛡️ Tam Fiziksel Donanım Kontrolü Aktif (EC) · CPU ${m.cpuFanRpm ?? 0} RPM · GPU ${m.gpuFanRpm ?? 0} RPM${m.cpuTempC ? ` · ${m.cpuTempC}°C` : ""}`;
+        }
+      }
+      if (state.selectedPart === "speakers" && typeof m.volume === "number" && document.activeElement !== $("rngMainVol")) {
+        if ($("rngMainVol")) $("rngMainVol").value = m.volume;
+        if ($("lblMainVol")) $("lblMainVol").textContent = m.muted ? "🔇 Sessiz" : `%${m.volume}`;
       }
     } catch {}
   }
@@ -792,6 +925,12 @@
         state.devFilter = b.dataset.cat;
         renderDeviceList();
       });
+    });
+
+    // Topbar 1-Click Hardware Admin Elevation
+    $("btnAdminStatus")?.addEventListener("click", () => {
+      if (state.mirror.isAdmin) setStatus("✅ Tam fiziksel donanım kontrolü (EC) zaten aktif!");
+      else triggerElevateNow();
     });
 
     // Settings Modal & Theme Studio

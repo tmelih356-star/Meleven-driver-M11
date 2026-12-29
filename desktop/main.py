@@ -81,6 +81,7 @@ from win32_monster import (
     set_cpu_max_percent,
     set_display_color_profile,
     set_display_refresh_rate,
+    set_fast_brightness,
     set_laptop_keyboard_rgb,
     setup_silent_admin_task,
     turn_off_display_screen,
@@ -1175,7 +1176,7 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         # Windows System Tray & Quick Settings
         if path == "/api/system/brightness":
-            self._send_json(set_brightness(int(data.get("brightness", 70))))
+            self._send_json(set_fast_brightness(int(data.get("brightness", 70))))
             return
 
         if path == "/api/system/power-action":
@@ -1765,7 +1766,17 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/monster/setup-auto-admin":
-            self._send_json(setup_silent_admin_task())
+            def _handoff_exit2() -> None:
+                def _die2() -> None:
+                    time.sleep(0.6)
+                    try:
+                        if ACTIVE_SERVER:
+                            ACTIVE_SERVER.server_close()
+                    except Exception:
+                        pass
+                    os._exit(0)
+                threading.Thread(target=_die2, daemon=True).start()
+            self._send_json(setup_silent_admin_task(on_elevated_spawned=_handoff_exit2))
             return
 
         # Phone Remote Control & Biometric Unlock endpoints
