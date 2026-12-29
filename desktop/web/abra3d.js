@@ -202,33 +202,33 @@
       }
     }
 
-    // Side loft quads between consecutive rings
+    // Side loft quads between consecutive rings (outward CCW winding!)
     for (let r = 0; r < rings.length - 1; r++) {
       const a0 = r * ringLen;
       const b0 = (r + 1) * ringLen;
       for (let i = 0; i < ringLen; i++) {
         const next = (i + 1) % ringLen;
-        indices.push(a0 + i, b0 + i, b0 + next);
-        indices.push(a0 + i, b0 + next, a0 + next);
+        indices.push(a0 + i, b0 + next, b0 + i);
+        indices.push(a0 + i, a0 + next, b0 + next);
       }
     }
 
-    // Top cap fan
+    // Top cap fan (normal +Y)
     const topCenterIdx = positions.length / 3;
     positions.push(0, Htop, 0);
     for (let i = 0; i < ringLen; i++) {
       const next = (i + 1) % ringLen;
-      indices.push(topCenterIdx, next, i);
+      indices.push(topCenterIdx, i, next);
     }
 
-    // Bottom cap fan
+    // Bottom cap fan (normal -Y)
     const botCenterIdx = positions.length / 3;
     const lastR = rings.length - 1;
     positions.push(0, Hbot, rings[lastR].zOff);
     const botStart = lastR * ringLen;
     for (let i = 0; i < ringLen; i++) {
       const next = (i + 1) % ringLen;
-      indices.push(botCenterIdx, botStart + i, botStart + next);
+      indices.push(botCenterIdx, botStart + next, botStart + i);
     }
 
     const geo = new THREE.BufferGeometry();
@@ -245,15 +245,15 @@
       this.onSelectPart = onSelectPart;
 
       // Smooth true-360° free orbit angles (unclamped X & Y!) + inertia velocity
-      this.rotY = -0.46;
-      this.rotX = 0.30;
-      this.targetRotY = -0.46;
-      this.targetRotX = 0.30;
+      this.rotY = -0.44;
+      this.rotX = 0.28;
+      this.targetRotY = -0.44;
+      this.targetRotX = 0.28;
       this.velY = 0;
       this.velX = 0;
 
-      this.zoom = 5.15;
-      this.targetZoom = 5.15;
+      this.zoom = 6.95;
+      this.targetZoom = 6.95;
       this.autoSpin = false;
 
       this.fanSpeed = 0.28;
@@ -263,6 +263,7 @@
       this.screenState = { cpu: 18, ram: 32, battery: 100, brightness: 92, hz: 144, fanMode: "Oyun" };
 
       this.interactives = [];
+      this.occluders = [];
       this.fans = [];
       this.pins = [];
       this.origDeckImg = null;
@@ -274,6 +275,15 @@
       this._loadRealPhotoTextures();
       this._build3DPins();
       this._bindEvents();
+      try {
+        const camQ = new URLSearchParams(location.search).get("cam");
+        if (camQ) {
+          this.setCameraPreset(camQ);
+          this.rotX = this.targetRotX;
+          this.rotY = this.targetRotY;
+          this.zoom = this.targetZoom;
+        }
+      } catch {}
       this._animate();
     }
 
@@ -293,15 +303,15 @@
       this.wrapper.appendChild(this.glowBg);
 
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(31, w / h, 0.1, 100);
-      this.camera.position.set(0, 0.15, this.zoom);
+      this.camera = new THREE.PerspectiveCamera(33, w / h, 0.1, 100);
+      this.camera.position.set(0, 0.18, this.zoom);
 
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
       this.renderer.setSize(w, h);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.26;
+      this.renderer.toneMappingExposure = 1.06;
       this.renderer.domElement.style.cssText = "position:relative;z-index:2;display:block;width:100%;height:100%;touch-action:none;";
       this.wrapper.appendChild(this.renderer.domElement);
 
@@ -314,29 +324,35 @@
       // Studio Softbox PBR Environment Reflection Map
       this.scene.environment = createStudioEnvMap(this.renderer);
 
-      // Balanced photographic 4-point studio lighting (zero harsh plastic washout, crystal-clear underside!)
-      this.scene.add(new THREE.AmbientLight(0xf6faf8, 0.78));
+      // Stealth matte-black studio photography lighting (deep obsidian chassis, crisp rim highlights, zero whitewash!)
+      this.scene.add(new THREE.AmbientLight(0xf2f7f4, 0.62));
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-      keyLight.position.set(4.5, 7.5, 6.5);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.72);
+      keyLight.position.set(5.5, 7.0, 5.5);
       this.scene.add(keyLight);
 
-      const fillLight = new THREE.DirectionalLight(0xdcebf7, 0.65);
-      fillLight.position.set(-6.0, 4.0, 4.5);
+      const fillLight = new THREE.DirectionalLight(0xd8e8f5, 0.42);
+      fillLight.position.set(-6.0, 3.5, 4.0);
       this.scene.add(fillLight);
 
-      const rimLight = new THREE.DirectionalLight(0xeef7ff, 0.92);
-      rimLight.position.set(0.5, 5.5, -7.5);
+      const rimLight = new THREE.DirectionalLight(0xeef7ff, 0.82);
+      rimLight.position.set(0.5, 5.0, -7.5);
       this.scene.add(rimLight);
 
-      const underLight = new THREE.DirectionalLight(0xe2f0ea, 0.98);
+      const underLight = new THREE.DirectionalLight(0xe8f5ef, 1.05);
       underLight.position.set(0, -7.5, 2.5);
       this.scene.add(underLight);
 
       this.pivot = new THREE.Group();
       this.scene.add(this.pivot);
 
+      // True geometric-center inner container so 360° flip (including upside-down fans & lid!) stays 100% centered!
+      this.modelRoot = new THREE.Group();
+      this.modelRoot.position.set(0, -0.78, 0.22);
+      this.pivot.add(this.modelRoot);
+
       this.raycaster = new THREE.Raycaster();
+      this.pinRaycaster = new THREE.Raycaster();
       this.pointer = new THREE.Vector2(-99, -99);
     }
 
@@ -356,16 +372,16 @@
       const lidT = 0.054;
 
       const matChassis = new THREE.MeshStandardMaterial({
-        color: 0x16191b,
-        roughness: 0.44,
-        metalness: 0.34,
-        envMapIntensity: 1.15,
+        color: 0x101315,
+        roughness: 0.66,
+        metalness: 0.18,
+        envMapIntensity: 0.36,
       });
       const matHinge = new THREE.MeshStandardMaterial({
-        color: 0x0e1012,
-        roughness: 0.38,
-        metalness: 0.45,
-        envMapIntensity: 1.0,
+        color: 0x0b0d0e,
+        roughness: 0.52,
+        metalness: 0.28,
+        envMapIntensity: 0.40,
       });
       const matRubber = new THREE.MeshStandardMaterial({
         color: 0x08090a,
@@ -376,14 +392,15 @@
       // ===== 1) SMOOTH LOFTED TAPERED WEDGE LOWER CHASSIS =====
       const baseGeo = buildTaperedBaseGeometry(W, D, Htop, Hbot, 0.055, 0.068, 0.042);
       const baseShell = this._tag(new THREE.Mesh(baseGeo, matChassis), "chassis");
-      this.pivot.add(baseShell);
+      this.modelRoot.add(baseShell);
+      this.occluders.push(baseShell);
 
       // ===== 2) FULL-DECK REAL PHOTO SURFACE (Turkish Q RGB Keyboard + Mode/Power Buttons + Touchpad!) =====
       this.deckCanvas = document.createElement("canvas");
       this.deckCanvas.width = 1024;
       this.deckCanvas.height = 694;
       const dCtx = this.deckCanvas.getContext("2d");
-      dCtx.fillStyle = "#141719";
+      dCtx.fillStyle = "#101314";
       dCtx.fillRect(0, 0, 1024, 694);
       this.deckTex = new THREE.CanvasTexture(this.deckCanvas);
       this.deckTex.anisotropy = 8;
@@ -398,19 +415,20 @@
       if (THREE.sRGBEncoding) this.deckEmissiveTex.encoding = THREE.sRGBEncoding;
 
       this.deckMat = new THREE.MeshStandardMaterial({
+        color: 0xd0d4d2,
         map: this.deckTex,
         emissiveMap: this.deckEmissiveTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.72,
-        roughness: 0.50,
-        metalness: 0.22,
-        envMapIntensity: 0.85,
+        emissiveIntensity: 1.85,
+        roughness: 0.90,
+        metalness: 0.04,
+        envMapIntensity: 0.08,
       });
 
       const deckPlane = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.036, D - 0.036), this.deckMat);
       deckPlane.rotation.x = -Math.PI / 2;
       deckPlane.position.y = Htop + 0.0018;
-      this.pivot.add(deckPlane);
+      this.modelRoot.add(deckPlane);
 
       // Precision invisible click hitboxes mapped cleanly over exact photo zones on the top deck
       const addDeckHit = (x, z, w, d, partKey) => {
@@ -420,7 +438,7 @@
         );
         hit.rotation.x = -Math.PI / 2;
         hit.position.set(x, Htop + 0.005, z);
-        this.pivot.add(hit);
+        this.modelRoot.add(hit);
       };
       addDeckHit( 0.00, -0.08, 3.36, 1.24, "keyboard"); // Full Turkish Q RGB keyboard + Numpad
       addDeckHit(-0.27,  0.84, 1.18, 0.74, "touchpad"); // Flush glass touchpad
@@ -432,7 +450,7 @@
       this.botCanvas.width = 1024;
       this.botCanvas.height = 694;
       const bCtx = this.botCanvas.getContext("2d");
-      bCtx.fillStyle = "#141719";
+      bCtx.fillStyle = "#101314";
       bCtx.fillRect(0, 0, 1024, 694);
       this.botTex = new THREE.CanvasTexture(this.botCanvas);
       this.botTex.anisotropy = 8;
@@ -441,9 +459,9 @@
       const botMat = new THREE.MeshStandardMaterial({
         map: this.botTex,
         transparent: true,
-        roughness: 0.54,
-        metalness: 0.24,
-        envMapIntensity: 0.9,
+        roughness: 0.78,
+        metalness: 0.12,
+        envMapIntensity: 0.22,
       });
 
       // Exact orientation verified mathematically: rotateX(+90°) then rotateY(180°) matches abra_tex_bottom.png!
@@ -454,7 +472,7 @@
       botPlane.rotation.x = Math.PI / 2;
       botPlane.rotation.y = Math.PI;
       botPlane.position.set(0, Hbot - 0.0018, -0.012);
-      this.pivot.add(botPlane);
+      this.modelRoot.add(botPlane);
 
       // 2 Real Spinning Multi-Blade Turbine Fans tucked cleanly inside the left & right underside intake bays!
       const fanBladeMat = new THREE.MeshStandardMaterial({ color: 0x3b444a, roughness: 0.38, metalness: 0.58 });
@@ -466,7 +484,7 @@
         );
         backPlate.rotation.x = Math.PI / 2;
         backPlate.position.set(fx, Hbot + 0.022, -0.52);
-        this.pivot.add(backPlate);
+        this.modelRoot.add(backPlate);
 
         const turbine = new THREE.Group();
         turbine.position.set(fx, Hbot + 0.010, -0.52);
@@ -479,7 +497,7 @@
           blade.rotation.y = -ang + 0.38;
           turbine.add(blade);
         }
-        this.pivot.add(turbine);
+        this.modelRoot.add(turbine);
         this.fans.push(turbine);
       });
 
@@ -487,7 +505,7 @@
       [[-1.12, -0.96, 0.54], [1.12, -0.96, 0.54], [-1.18, 0.94, 0.44], [1.18, 0.94, 0.44]].forEach(([fx, fz, fw]) => {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.018, 0.064), matRubber);
         foot.position.set(fx, Hbot - 0.009, fz);
-        this.pivot.add(foot);
+        this.modelRoot.add(foot);
       });
 
       // Front underside battery hitbox
@@ -497,10 +515,10 @@
       );
       batHit.rotation.x = Math.PI / 2;
       batHit.position.set(0, Hbot - 0.006, 0.72);
-      this.pivot.add(batHit);
+      this.modelRoot.add(batHit);
 
       // ===== 4) REAL PHOTO-MAPPED REAR I/O SPINE & LEFT / RIGHT PORT WALLS =====
-      const sideMatOpts = { roughness: 0.46, metalness: 0.30, envMapIntensity: 0.95 };
+      const sideMatOpts = { roughness: 0.74, metalness: 0.16, envMapIntensity: 0.28 };
       this.rearMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
       this.leftMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
       this.rightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
@@ -512,7 +530,7 @@
       const rearStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, wallH), this.rearMat), "ports");
       rearStrip.rotation.y = Math.PI;
       rearStrip.position.set(0, wallY, -D / 2 - 0.0015);
-      this.pivot.add(rearStrip);
+      this.modelRoot.add(rearStrip);
 
       // Specific rear hitboxes for Rear Exhaust Vents & DC-IN Power
       const addRearHit = (x, w, partKey) => {
@@ -522,7 +540,7 @@
         );
         m.rotation.y = Math.PI;
         m.position.set(x, wallY, -D / 2 - 0.005);
-        this.pivot.add(m);
+        this.modelRoot.add(m);
       };
       addRearHit(-1.28, 0.84, "fans");
       addRearHit( 1.28, 0.84, "fans");
@@ -532,7 +550,7 @@
       const leftStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(D - 0.14, wallH), this.leftMat), "speakers");
       leftStrip.rotation.y = -Math.PI / 2;
       leftStrip.position.set(-W / 2 - 0.0015, wallY, 0.02);
-      this.pivot.add(leftStrip);
+      this.modelRoot.add(leftStrip);
 
       const leftVentHit = this._tag(
         new THREE.Mesh(new THREE.PlaneGeometry(0.86, wallH + 0.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
@@ -540,13 +558,13 @@
       );
       leftVentHit.rotation.y = -Math.PI / 2;
       leftVentHit.position.set(-W / 2 - 0.005, wallY, -0.56);
-      this.pivot.add(leftVentHit);
+      this.modelRoot.add(leftVentHit);
 
       // Right side wall (facing +X: SD Card, 2x Blue USB 3.2, Right exhaust vent)
       const rightStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(D - 0.14, wallH), this.rightMat), "ports");
       rightStrip.rotation.y = Math.PI / 2;
       rightStrip.position.set(W / 2 + 0.0015, wallY, 0.02);
-      this.pivot.add(rightStrip);
+      this.modelRoot.add(rightStrip);
 
       const rightVentHit = this._tag(
         new THREE.Mesh(new THREE.PlaneGeometry(0.86, wallH + 0.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
@@ -554,13 +572,13 @@
       );
       rightVentHit.rotation.y = Math.PI / 2;
       rightVentHit.position.set(W / 2 + 0.005, wallY, -0.56);
-      this.pivot.add(rightVentHit);
+      this.modelRoot.add(rightVentHit);
 
       // ===== 5) SLEEK RECESSED HINGE + ULTRA-THIN BEVELED 15.6" LID =====
       this.lidPivot = new THREE.Group();
       this.lidPivot.position.set(0, Htop - 0.006, -D / 2 + 0.068);
       this.lidPivot.rotation.x = -0.32; // Natural ergonomic ~108° open angle
-      this.pivot.add(this.lidPivot);
+      this.modelRoot.add(this.lidPivot);
 
       // Authentic sleek recessed wide central barrel hinge
       const hingeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 2.74, 24), matHinge);
@@ -581,6 +599,7 @@
       lidGeo.translate(0, lidH / 2 + 0.028, -(lidT - 0.020) / 2);
       const lidShell = this._tag(new THREE.Mesh(lidGeo, matChassis), "chassis");
       this.lidPivot.add(lidShell);
+      this.occluders.push(lidShell);
 
       // Front of Lid: FULL-FACE REAL PHOTO SCREEN + THIN BEZELS + WEBCAM BAR + SILVER MONSTER CHIN!
       this.screenCanvas = document.createElement("canvas");
@@ -597,10 +616,10 @@
         map: this.screenTex,
         emissiveMap: this.screenTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.52,
-        roughness: 0.34,
-        metalness: 0.08,
-        envMapIntensity: 0.55,
+        emissiveIntensity: 0.78,
+        roughness: 0.84,
+        metalness: 0.04,
+        envMapIntensity: 0.10,
       });
       const screenFace = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.024, lidH - 0.024), screenFaceMat), "display");
       screenFace.position.set(0, lidH / 2 + 0.028, lidT / 2 + 0.0018);
@@ -617,17 +636,14 @@
       // Back of Lid: FULL-FACE REAL PHOTO MATTE LID + METALLIC SILVER MONSTER EMBLEM!
       this.outerLidMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: 0.42,
-        metalness: 0.28,
-        envMapIntensity: 1.05,
+        roughness: 0.72,
+        metalness: 0.16,
+        envMapIntensity: 0.30,
       });
       const outerLidFace = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.024, lidH - 0.024), this.outerLidMat), "chassis");
       outerLidFace.rotation.y = Math.PI;
       outerLidFace.position.set(0, lidH / 2 + 0.028, -lidT / 2 - 0.0018);
       this.lidPivot.add(outerLidFace);
-
-      // Center pivot nicely vertically
-      this.pivot.position.set(0, -0.56, 0.06);
     }
 
     _loadRealPhotoTextures() {
@@ -764,19 +780,19 @@
       this.botTex.needsUpdate = true;
     }
 
-    // Floating 3D-tracked interactive hardware hotspots (smart back-face culling so pins never bleed through!)
+    // Floating 3D-tracked interactive hardware hotspots (with real 3D raycast occlusion so pins NEVER bleed through!)
     _build3DPins() {
       const specs = [
-        { part: "webcam",   short: "Kamera",       parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 2.24,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
-        { part: "display",  short: "144Hz Ekran",  parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 1.18,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
-        { part: "chassis",  short: "Monster Kapak",parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 1.48, -0.04), normal: new THREE.Vector3( 0,  0, -1) },
-        { part: "keyboard", short: "RGB Klavye",   parent: this.pivot,    pos: new THREE.Vector3( 0.00, 0.10, -0.08), normal: new THREE.Vector3( 0,  1,  0) },
-        { part: "touchpad", short: "Touchpad",     parent: this.pivot,    pos: new THREE.Vector3(-0.27, 0.10,  0.84), normal: new THREE.Vector3( 0,  1,  0) },
-        { part: "power",    short: "Güç",          parent: this.pivot,    pos: new THREE.Vector3( 1.28, 0.10, -0.94), normal: new THREE.Vector3( 0,  1,  0) },
-        { part: "fans",     short: "Alt Fanlar",   parent: this.pivot,    pos: new THREE.Vector3( 0.00,-0.10, -0.45), normal: new THREE.Vector3( 0, -1,  0) },
-        { part: "ports",    short: "Arka Portlar", parent: this.pivot,    pos: new THREE.Vector3( 0.00, 0.01, -1.24), normal: new THREE.Vector3( 0,  0, -1) },
-        { part: "speakers", short: "Ses & Jak",    parent: this.pivot,    pos: new THREE.Vector3(-1.82, 0.01,  0.48), normal: new THREE.Vector3(-1,  0,  0) },
-        { part: "ports",    short: "USB 3.2 & SD", parent: this.pivot,    pos: new THREE.Vector3( 1.82, 0.01,  0.22), normal: new THREE.Vector3( 1,  0,  0) },
+        { part: "webcam",   short: "Kamera",       parent: this.lidPivot,  pos: new THREE.Vector3( 0.00, 2.24,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
+        { part: "display",  short: "144Hz Ekran",  parent: this.lidPivot,  pos: new THREE.Vector3( 0.00, 1.18,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
+        { part: "chassis",  short: "Monster Kapak",parent: this.lidPivot,  pos: new THREE.Vector3( 0.00, 1.48, -0.04), normal: new THREE.Vector3( 0,  0, -1) },
+        { part: "keyboard", short: "RGB Klavye",   parent: this.modelRoot, pos: new THREE.Vector3( 0.00, 0.10, -0.08), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "touchpad", short: "Touchpad",     parent: this.modelRoot, pos: new THREE.Vector3(-0.27, 0.10,  0.84), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "power",    short: "Güç",          parent: this.modelRoot, pos: new THREE.Vector3( 1.28, 0.10, -0.94), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "fans",     short: "Alt Fanlar",   parent: this.modelRoot, pos: new THREE.Vector3( 0.00,-0.10, -0.45), normal: new THREE.Vector3( 0, -1,  0) },
+        { part: "ports",    short: "Arka Portlar", parent: this.modelRoot, pos: new THREE.Vector3( 0.00, 0.01, -1.24), normal: new THREE.Vector3( 0,  0, -1) },
+        { part: "speakers", short: "Ses & Jak",    parent: this.modelRoot, pos: new THREE.Vector3(-1.82, 0.01,  0.48), normal: new THREE.Vector3(-1,  0,  0) },
+        { part: "ports",    short: "USB 3.2 & SD", parent: this.modelRoot, pos: new THREE.Vector3( 1.82, 0.01,  0.22), normal: new THREE.Vector3( 1,  0,  0) },
       ];
 
       this.pins = specs.map((sp) => {
@@ -819,6 +835,7 @@
       const vPos = new THREE.Vector3();
       const vNorm = new THREE.Vector3();
       const camDir = new THREE.Vector3();
+      const rayDir = new THREE.Vector3();
       const normMat = new THREE.Matrix3();
 
       this.pivot.updateMatrixWorld(true);
@@ -828,10 +845,22 @@
         normMat.getNormalMatrix(p.parent.matrixWorld);
         vNorm.copy(p.normal).applyMatrix3(normMat).normalize();
 
-        camDir.subVectors(this.camera.position, vPos).normalize();
+        camDir.subVectors(this.camera.position, vPos);
+        const pinDist = camDir.length();
+        camDir.divideScalar(Math.max(0.0001, pinDist));
         const facing = vNorm.dot(camDir);
 
-        if (facing <= 0.14) {
+        if (facing <= 0.16) {
+          p.el.style.opacity = "0";
+          p.el.style.pointerEvents = "none";
+          continue;
+        }
+
+        // True 3D occlusion check: hide pins physically hidden behind lid or base!
+        rayDir.copy(camDir).negate();
+        this.pinRaycaster.set(this.camera.position, rayDir);
+        this.pinRaycaster.far = Math.max(0.1, pinDist - 0.14);
+        if (this.pinRaycaster.intersectObjects(this.occluders, false).length > 0) {
           p.el.style.opacity = "0";
           p.el.style.pointerEvents = "none";
           continue;
@@ -949,7 +978,7 @@
 
       dom.addEventListener("wheel", (e) => {
         e.preventDefault();
-        this.targetZoom = Math.max(2.6, Math.min(7.8, this.targetZoom + e.deltaY * 0.0038));
+        this.targetZoom = Math.max(3.2, Math.min(10.5, this.targetZoom + e.deltaY * 0.0042));
       }, { passive: false });
 
       window.addEventListener("resize", () => this.resize());
@@ -990,16 +1019,16 @@
       this.autoSpin = false;
       this.velX = 0;
       this.velY = 0;
-      if (preset === "front") { this.targetRotY = -0.36;          this.targetRotX =  0.28; this.targetZoom = 5.10; }
-      if (preset === "left")  { this.targetRotY =  0.72;          this.targetRotX =  0.26; this.targetZoom = 4.95; }
-      if (preset === "right") { this.targetRotY = -0.78;          this.targetRotX =  0.26; this.targetZoom = 4.95; }
+      if (preset === "front") { this.targetRotY = -0.42;          this.targetRotX =  0.28; this.targetZoom = 6.95; }
+      if (preset === "left")  { this.targetRotY =  0.72;          this.targetRotX =  0.26; this.targetZoom = 6.80; }
+      if (preset === "right") { this.targetRotY = -0.78;          this.targetRotX =  0.26; this.targetZoom = 6.80; }
       if (preset === "fans" || preset === "bottom") {
-        this.targetRotY = 0.0; this.targetRotX = -1.48; this.targetZoom = 4.45;
+        this.targetRotY = 0.0; this.targetRotX = -1.48; this.targetZoom = 6.75;
       }
-      if (preset === "kb")    { this.targetRotY =  0.0;           this.targetRotX =  0.94; this.targetZoom = 3.95; }
-      if (preset === "rear")  { this.targetRotY =  Math.PI;       this.targetRotX =  0.12; this.targetZoom = 4.65; }
-      if (preset === "lid")   { this.targetRotY =  Math.PI - 0.36;this.targetRotX =  0.22; this.targetZoom = 4.95; }
-      if (preset === "spin")  { this.autoSpin = true; this.targetRotX = 0.24; this.targetZoom = 5.15; }
+      if (preset === "kb")    { this.targetRotY =  0.0;           this.targetRotX =  0.94; this.targetZoom = 5.45; }
+      if (preset === "rear")  { this.targetRotY =  Math.PI;       this.targetRotX =  0.14; this.targetZoom = 6.55; }
+      if (preset === "lid")   { this.targetRotY =  Math.PI - 0.38;this.targetRotX =  0.22; this.targetZoom = 7.15; }
+      if (preset === "spin")  { this.autoSpin = true; this.targetRotX = 0.26; this.targetZoom = 6.95; }
     }
 
     setFanModeVisual(mode) {
