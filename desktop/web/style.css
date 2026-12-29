@@ -171,6 +171,215 @@ body {
   position: relative;
 }
 
+/* ===== REAL-PHOTO 360° TURNTABLE & INTERACTIVE HOTSPOTS ===== */
+.abra-photo-stage {
+  --abra-glow: var(--green);
+  --abra-pad-x: 108px;
+  --abra-pad-y: 116px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.abra-photo-stage.dragging { cursor: grabbing; }
+
+.abra-studio-glow {
+  position: absolute;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--abra-glow) 0%, transparent 68%);
+  opacity: 0.16;
+  filter: blur(42px);
+  pointer-events: none;
+  transition: background 0.4s ease, opacity 0.35s ease;
+}
+.abra-photo-stage[data-fan-mode="turbo"] .abra-studio-glow { opacity: 0.25; }
+
+.abra-ground-shadow {
+  position: absolute;
+  bottom: 13%;
+  width: 58%;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, transparent 72%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.abra-tilt-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  will-change: transform;
+  z-index: 2;
+}
+
+.abra-photo-wrap {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  transition: opacity 0.13s ease, transform 0.15s ease;
+}
+.abra-photo-wrap.switching {
+  opacity: 0.32;
+  transform: scale(0.975);
+}
+
+.abra-photo-img {
+  display: block;
+  max-width: calc(100cqw - var(--abra-pad-x));
+  max-height: calc(100cqh - var(--abra-pad-y));
+  width: auto;
+  height: auto;
+  filter: drop-shadow(0 26px 36px rgba(0, 0, 0, 0.82));
+  pointer-events: none;
+}
+
+.abra-hotspot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.abra-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+}
+.abra-hotspot:hover,
+.abra-hotspot.active { z-index: 12; }
+
+.abra-hs-pulse {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--abra-glow);
+  opacity: 0.55;
+  animation: abraHsPulse 2.2s ease-out infinite;
+}
+.abra-photo-stage[data-fan-mode="turbo"] .abra-hs-pulse { animation-duration: 1.25s; }
+.abra-hotspot.active .abra-hs-pulse {
+  border-color: #ffffff;
+  opacity: 0.9;
+  animation-duration: 1.4s;
+}
+
+.abra-hs-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--abra-glow);
+  border: 2px solid rgba(5, 12, 9, 0.92);
+  box-shadow: 0 0 12px var(--abra-glow), 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.abra-hotspot:hover .abra-hs-dot,
+.abra-hotspot.active .abra-hs-dot {
+  transform: scale(1.38);
+  background: #ffffff;
+  box-shadow: 0 0 16px var(--abra-glow), 0 0 0 2px var(--abra-glow);
+}
+
+.abra-hs-tag {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(5, 12, 9, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 230, 100, 0.5);
+  color: #f4faf7;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.abra-hs-tag.below {
+  bottom: auto;
+  top: calc(100% + 6px);
+  transform: translateX(-50%) translateY(-4px);
+}
+.abra-hotspot:hover .abra-hs-tag,
+.abra-hotspot.active .abra-hs-tag {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.abra-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 14;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 13, 10, 0.72);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  font-size: 24px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.abra-nav-arrow.left { left: 14px; }
+.abra-nav-arrow.right { right: 14px; }
+.abra-nav-arrow:hover {
+  background: rgba(0, 230, 100, 0.2);
+  border-color: rgba(0, 230, 100, 0.55);
+  color: var(--green-2);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.abra-angle-pill {
+  position: absolute;
+  left: 16px;
+  bottom: 60px;
+  z-index: 10;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(6, 13, 10, 0.74);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--sec);
+  font-size: 10.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+@keyframes abraHsPulse {
+  0% { transform: scale(0.7); opacity: 0.75; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
 .abra-tooltip {
   position: absolute; z-index: 25; pointer-events: none;
   padding: 8px 12px; border-radius: 13px;

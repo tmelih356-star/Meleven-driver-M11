@@ -67,10 +67,81 @@
     .kpi .k { font-size: 9.5px; color: var(--muted); font-weight: 800; }
     .kpi .v { font-size: 17px; font-weight: 900; color: var(--green-2); margin-top: 2px; }
     .stage-3d {
-      width: 100%; height: 290px; border-radius: 18px; overflow: hidden; position: relative;
+      width: 100%; height: 295px; border-radius: 18px; overflow: hidden; position: relative;
       background: radial-gradient(circle at 50% 45%, rgba(0,230,100,0.14), rgba(5,10,8,0.92));
-      border: 1px solid rgba(0,230,100,0.28); margin-bottom: 10px; touch-action: none;
+      border: 1px solid rgba(0,230,100,0.28); margin-bottom: 8px; touch-action: none;
     }
+    .stage-3d .abra-photo-stage {
+      --abra-glow: var(--green); --abra-pad-x: 46px; --abra-pad-y: 34px;
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .stage-3d .abra-studio-glow {
+      position: absolute; width: 72%; height: 72%; border-radius: 50%;
+      background: radial-gradient(circle, var(--abra-glow) 0%, transparent 68%);
+      opacity: 0.18; filter: blur(30px); pointer-events: none; transition: background 0.35s ease;
+    }
+    .stage-3d .abra-ground-shadow {
+      position: absolute; bottom: 8%; width: 64%; height: 20px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, transparent 72%);
+      filter: blur(7px); pointer-events: none;
+    }
+    .stage-3d .abra-tilt-layer {
+      position: relative; width: 100%; height: 100%; display: grid; place-items: center;
+      container-type: size; will-change: transform; z-index: 2;
+    }
+    .stage-3d .abra-photo-wrap { position: relative; display: inline-block; line-height: 0; transition: opacity 0.13s ease, transform 0.15s ease; }
+    .stage-3d .abra-photo-wrap.switching { opacity: 0.35; transform: scale(0.97); }
+    .stage-3d .abra-photo-img {
+      display: block; max-width: calc(100cqw - var(--abra-pad-x)); max-height: calc(100cqh - var(--abra-pad-y));
+      width: auto; height: auto; filter: drop-shadow(0 16px 24px rgba(0,0,0,0.82)); pointer-events: none;
+    }
+    .stage-3d .abra-hotspot-layer { position: absolute; inset: 0; pointer-events: none; }
+    .stage-3d .abra-hotspot {
+      position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px;
+      border: 0; background: transparent; padding: 0; cursor: pointer; pointer-events: auto;
+      display: grid; place-items: center; z-index: 4;
+    }
+    .stage-3d .abra-hotspot.active { z-index: 12; }
+    .stage-3d .abra-hs-pulse {
+      position: absolute; width: 20px; height: 20px; border-radius: 50%;
+      border: 1.5px solid var(--abra-glow); opacity: 0.55; animation: mobHsPulse 2.2s ease-out infinite;
+    }
+    .stage-3d .abra-hs-dot {
+      position: relative; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--abra-glow); border: 1.8px solid rgba(5,12,9,0.92);
+      box-shadow: 0 0 10px var(--abra-glow);
+    }
+    .stage-3d .abra-hotspot.active .abra-hs-dot { background: #fff; transform: scale(1.3); }
+    .stage-3d .abra-hs-tag {
+      position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+      white-space: nowrap; padding: 3px 7px; border-radius: 999px;
+      background: rgba(5,12,9,0.92); border: 1px solid rgba(0,230,100,0.5);
+      color: #f4faf7; font-size: 9.5px; font-weight: 800; line-height: 1.2;
+      opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
+    }
+    .stage-3d .abra-hs-tag.below { bottom: auto; top: calc(100% + 4px); }
+    .stage-3d .abra-hotspot.active .abra-hs-tag { opacity: 1; }
+    .stage-3d .abra-nav-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%); z-index: 14;
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(6,13,10,0.72); color: var(--text); font-size: 20px; line-height: 1;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .stage-3d .abra-nav-arrow.left { left: 8px; }
+    .stage-3d .abra-nav-arrow.right { right: 8px; }
+    .stage-3d .abra-angle-pill {
+      position: absolute; left: 10px; bottom: 8px; z-index: 10;
+      padding: 3px 8px; border-radius: 999px; background: rgba(6,13,10,0.78);
+      border: 1px solid rgba(255,255,255,0.09); color: var(--muted); font-size: 9.5px; font-weight: 800; pointer-events: none;
+    }
+    .mob-angle-bar { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 9px; padding-bottom: 2px; }
+    .mob-angle-btn {
+      flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.09);
+      background: rgba(255,255,255,0.04); color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .mob-angle-btn.active { background: rgba(0,230,100,0.18); border-color: rgba(0,230,100,0.48); color: var(--green-2); }
+    @keyframes mobHsPulse { 0% { transform: scale(0.7); opacity: 0.75; } 100% { transform: scale(1.75); opacity: 0; } }
     .status-toast {
       position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 200;
       padding: 8px 14px; border-radius: 999px; background: rgba(5,14,10,0.94);
@@ -116,16 +187,23 @@
   <section id="pane-pc">
     <div class="card">
       <div class="row" style="margin-bottom:8px;">
-        <div class="kicker" style="margin:0;">💻 MONSTER ABRA A5 V20.4 (360° 3D)</div>
-        <button class="btn" style="padding:5px 9px;font-size:10.5px;" onclick="mobViewer&&mobViewer.setCameraPreset('fans')">🌀 Alt Fanlar</button>
+        <div class="kicker" style="margin:0;">💻 MONSTER ABRA A5 V20.4 (360°)</div>
+        <button class="btn" style="padding:5px 9px;font-size:10.5px;" onclick="mobCam('fans')">🌀 Alt Fanlar</button>
       </div>
       <div id="mob3dStage" class="stage-3d">
         <div id="mob3dFallback" style="display:grid;place-items:center;height:100%;text-align:center;padding:18px;color:var(--muted);font-size:12px;">
-          360° 3D Monster Abra A5 V20.4 modeli yükleniyor...<br/>PC'ye bağlandığında canlı 3D etkileşim açılır.
+          Orijinal Monster Abra A5 V20.4 görünümü yükleniyor...<br/>PC'ye bağlandığında canlı 360° etkileşim açılır.
         </div>
       </div>
+      <div class="mob-angle-bar">
+        <button class="mob-angle-btn active" data-cam="front" onclick="mobCam('front')">🖥️ Ön</button>
+        <button class="mob-angle-btn" data-cam="left" onclick="mobCam('left')">↙️ Sol</button>
+        <button class="mob-angle-btn" data-cam="right" onclick="mobCam('right')">↘️ Sağ</button>
+        <button class="mob-angle-btn" data-cam="lid" onclick="mobCam('lid')">⚡ Kapak</button>
+        <button class="mob-angle-btn" data-cam="fans" onclick="mobCam('fans')">🌀 Alt Fan</button>
+      </div>
       <div id="mobPartPrompt" style="font-size:12px;color:var(--green-2);margin-bottom:10px;padding:8px 10px;border-radius:12px;background:rgba(0,230,100,0.1);border:1px solid rgba(0,230,100,0.28);">
-        Parmağınla 3D modeli 360° çevirip istediğin parçaya dokun!
+        Parmağınla sürükleyip 360° döndür veya istediğin parçaya dokun!
       </div>
       <div class="grid3" style="margin-bottom:10px;">
         <div class="kpi"><div class="k">CPU</div><div id="mCpu" class="v">--%</div></div>
@@ -268,24 +346,28 @@
       } catch {}
     }
 
+    function mobCam(cam) {
+      document.querySelectorAll(".mob-angle-btn").forEach(b => b.classList.toggle("active", b.dataset.cam === cam));
+      mobViewer?.setCameraPreset(cam);
+    }
+
     function tryInit3D() {
       if (mobViewer || !location.origin.startsWith("http")) return;
-      const s1 = document.createElement("script");
-      s1.src = "/three.min.js";
-      s1.onload = () => {
-        const s2 = document.createElement("script");
-        s2.src = "/abra3d.js";
-        s2.onload = () => {
-          if (window.AbraA5V204Viewer && $("mob3dStage")) {
-            mobViewer = new window.AbraA5V204Viewer($("mob3dStage"), null, (part, meta) => {
-              $("mobPartPrompt").innerHTML = `<strong>${meta.icon} ${meta.title}:</strong> ${meta.question}`;
-              say(`${meta.icon} ${meta.title}`);
-            });
-          }
-        };
-        document.body.appendChild(s2);
+      const s = document.createElement("script");
+      s.src = "/abra3d.js?v=1602";
+      s.onload = () => {
+        if (window.AbraA5V204Viewer && $("mob3dStage")) {
+          mobViewer = new window.AbraA5V204Viewer($("mob3dStage"), null, (part, meta) => {
+            $("mobPartPrompt").innerHTML = `<strong>${meta.icon} ${meta.title}:</strong> ${meta.question}`;
+            say(`${meta.icon} ${meta.title}`);
+          });
+          $("mob3dStage").addEventListener("abra-view-change", (ev) => {
+            const c = ev.detail && ev.detail.camKey;
+            if (c) document.querySelectorAll(".mob-angle-btn").forEach(b => b.classList.toggle("active", b.dataset.cam === c));
+          });
+        }
       };
-      document.body.appendChild(s1);
+      document.body.appendChild(s);
     }
 
     async function poll() {

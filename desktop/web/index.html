@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=1602" />
 </head>
 <body>
   <div class="shell">
@@ -15,7 +15,7 @@
         <img src="/icon-192.png" alt="M11" class="brand-logo" />
         <div>
           <div class="brand-title">Meleven <span>Driver</span> <span class="ver-pill">v1.0</span></div>
-          <div class="brand-sub">Monster Abra A5 V20.4 · 360° 3D Donanım &amp; Aygıt Sürücü Merkezi</div>
+          <div class="brand-sub">Monster Abra A5 V20.4 · Gerçek Görünümlü 360° Donanım &amp; Aygıt Sürücü Merkezi</div>
         </div>
       </div>
 
@@ -23,7 +23,7 @@
       <nav class="main-nav" aria-label="Ana Bölümler">
         <button id="tabBtnPc" class="nav-pill active" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
-          Ana PC (3D Abra A5)
+          Ana PC (Abra A5 V20.4)
         </button>
         <button id="tabBtnDevices" class="nav-pill" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
@@ -56,10 +56,10 @@
           <div class="stage-head">
             <div class="stage-badge">
               <span class="live-dot"></span>
-              <span>Monster Abra A5 V20.4 · 360° Etkileşimli 3D Model</span>
+              <span>Monster Abra A5 V20.4 · Orijinal 360° Etkileşimli Görünüm</span>
             </div>
             <div class="stage-badge" style="color:var(--sec);font-weight:700;">
-              🖱️ Sürükle: 360° Çevir · Tekerlek: Yakınlaştır · Parçaya Tıkla: Kontrol Et
+              🖱️ Sürükle: 360° Döndür · Tekerlek: Yakınlaştır · Parçaya Tıkla: Kontrol Et
             </div>
           </div>
 
@@ -67,11 +67,11 @@
           <div id="abra3dTooltip" class="abra-tooltip hidden"></div>
 
           <div class="camera-dock">
-            <button class="cam-btn active" data-cam="front" type="button">🖥️ Ön Görünüm</button>
-            <button class="cam-btn" data-cam="fans" type="button">🌀 Alt Fanlar (Ters Çevir)</button>
-            <button class="cam-btn" data-cam="kb" type="button">⌨️ RGB Klavye</button>
-            <button class="cam-btn" data-cam="rear" type="button">🔌 Arka Portlar</button>
-            <button class="cam-btn" data-cam="lid" type="button">⚡ Monster Kapağı</button>
+            <button class="cam-btn active" data-cam="front" type="button">🖥️ Ön</button>
+            <button class="cam-btn" data-cam="left" type="button">↙️ Sol Açı</button>
+            <button class="cam-btn" data-cam="right" type="button">↘️ Sağ Açı</button>
+            <button class="cam-btn" data-cam="lid" type="button">⚡ Kapak</button>
+            <button class="cam-btn" data-cam="fans" type="button">🌀 Alt Fan &amp; Arka Portlar</button>
             <button class="cam-btn" data-cam="spin" type="button">↻ 360° Tur</button>
           </div>
         </div>
@@ -86,7 +86,7 @@
             </div>
             <h2 id="partTitle" style="font-size:16.5px;font-weight:900;margin-bottom:8px;">Parça Seç &amp; Kontrol Et</h2>
             <div id="partQuestion" class="part-question">
-              Soldaki 3D <strong>Monster Abra A5 V20.4</strong> modelini 360° çevirip istediğin yere tıkla (örneğin altını çevirip <strong>fanlara</strong>, <strong>ekrana</strong>, <strong>RGB klavyeye</strong> veya <strong>arka portlara</strong>). Tıkladığın parçada yapabileceğin tüm ayarlar anında burada açılır!
+              Soldaki orijinal <strong>Monster Abra A5 V20.4</strong> fotoğrafını sürükleyerek 360° döndür ve istediğin parçaya tıkla (örneğin <strong>Alt Fan &amp; Arka Portlar</strong>, <strong>144Hz Ekran</strong>, <strong>RGB Klavye</strong>, <strong>Touchpad</strong> veya <strong>Kapak</strong>). Tıkladığın parçanın tüm kontrolleri anında burada açılır!
             </div>
             <div id="partControlsBody"></div>
           </div>
@@ -170,7 +170,7 @@
 
     <!-- FOOTER STATUS BAR -->
     <footer class="statusbar">
-      <span id="statusText">● Meleven Driver v1.0 hazır — 3D Monster Abra A5 V20.4 etkileşimli.</span>
+      <span id="statusText">● Meleven Driver v1.0 hazır — Orijinal Monster Abra A5 V20.4 etkileşimli.</span>
       <span>Monster Abra A5 V20.4 · Intel i5-12450H · NVIDIA RTX 4050</span>
     </footer>
   </div>
@@ -225,8 +225,7 @@
     </div>
   </div>
 
-  <script src="/three.min.js"></script>
-  <script src="/abra3d.js"></script>
-  <script src="/app.js"></script>
+  <script src="/abra3d.js?v=1602"></script>
+  <script src="/app.js?v=1602"></script>
 </body>
 </html>

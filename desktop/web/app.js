@@ -627,10 +627,17 @@
     $("tabBtnPc")?.addEventListener("click", () => switchTab("pc"));
     $("tabBtnDevices")?.addEventListener("click", () => switchTab("devices"));
 
-    // Init 360° 3D Monster Abra A5 V20.4 Engine
+    // Init Real-Photo 360° Monster Abra A5 V20.4 Viewer
     if (window.AbraA5V204Viewer && $("abra3dStage")) {
       state.viewer = new window.AbraA5V204Viewer($("abra3dStage"), $("abra3dTooltip"), (partKey, meta) => {
         select3DPart(partKey, meta);
+      });
+      $("abra3dStage").addEventListener("abra-view-change", (ev) => {
+        const camKey = ev.detail && ev.detail.camKey;
+        if (!camKey || (state.viewer && state.viewer.autoSpin)) return;
+        document.querySelectorAll(".cam-btn").forEach((x) => {
+          x.classList.toggle("active", x.dataset.cam === camKey);
+        });
       });
     }
 
