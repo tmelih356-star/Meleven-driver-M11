@@ -958,7 +958,9 @@
         btn.addEventListener("pointerdown", (e) => e.stopPropagation());
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          this._selectPart(sp.part);
+          const ax = parseFloat(btn.style.left) || (this.wrapper.clientWidth * 0.5);
+          const ay = parseFloat(btn.style.top) || (this.wrapper.clientHeight * 0.5);
+          this._selectPart(sp.part, { x: ax, y: ay, from3D: true });
         });
         btn.addEventListener("pointerenter", () => {
           if (this.tooltip) this.tooltip.classList.add("hidden");
@@ -968,11 +970,11 @@
       });
     }
 
-    _selectPart(partKey) {
+    _selectPart(partKey, anchor = null) {
       this.activePart = partKey;
       this.pins.forEach((p) => p.el.classList.toggle("active", p.part === partKey));
       if (this.onSelectPart) {
-        this.onSelectPart(partKey, PART_META[partKey] || PART_META.chassis);
+        this.onSelectPart(partKey, PART_META[partKey] || PART_META.chassis, anchor);
       }
     }
 
@@ -1092,6 +1094,7 @@
           this.targetRotX += dy * 0.0095;
           this.velY = dx * 0.0045;
           this.velX = dy * 0.0045;
+          if (moved > 8) this.container.dispatchEvent(new CustomEvent("abra-drag-start"));
           if (this.tooltip) this.tooltip.classList.add("hidden");
           this._wake();
         } else {
@@ -1118,7 +1121,8 @@
           this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           const hit = this._pickPart();
-          if (hit) this._selectPart(hit);
+          if (hit) this._selectPart(hit, { x: e.clientX - rect.left, y: e.clientY - rect.top, from3D: true });
+          else this.container.dispatchEvent(new CustomEvent("abra-drag-start"));
         }
         this._wake();
       };

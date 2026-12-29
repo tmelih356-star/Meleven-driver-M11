@@ -6,7 +6,7 @@
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
   <meta name="color-scheme" content="dark" />
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css?v=1710" />
+  <link rel="stylesheet" href="/style.css?v=1730" />
 </head>
 <body>
   <div class="shell">
@@ -67,6 +67,8 @@
 
           <div id="abra3dStage" class="stage-canvas-wrap"></div>
           <div id="abra3dTooltip" class="abra-tooltip hidden"></div>
+          <div id="abra3dPopover" class="abra-popover hidden"></div>
+          <button id="btnOpenGuideCorner" class="stage-guide-btn" type="button" title="PC Kullanım Kılavuzu &amp; Kısayollar">📖 Kullanım Kılavuzu</button>
 
           <div class="camera-dock">
             <button class="cam-btn active" data-cam="front" type="button">🖥️ Ön</button>
@@ -255,8 +257,28 @@
     </div>
   </div>
 
+  <!-- PC KULLANIM KILAVUZU MODAL -->
+  <div id="pcGuideModal" class="modal-bg hidden">
+    <div class="modal-card guide-modal">
+      <div class="row" style="margin-bottom:10px;">
+        <div>
+          <div class="kicker" style="margin:0;">📖 PC KULLANIM KILAVUZU</div>
+          <div id="guidePcModelSub" style="font-size:12px;color:var(--sec);margin-top:2px;">Monster Abra A5 V20.4 · Hızlı Başvuru &amp; Kısayollar</div>
+        </div>
+        <button id="btnCloseGuide" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <div class="guide-tabs" id="guideTabBar">
+        <button class="part-chip active" data-gtab="keys" type="button">⌨️ Klavye &amp; Fn</button>
+        <button class="part-chip" data-gtab="ports" type="button">🔌 Portlar</button>
+        <button class="part-chip" data-gtab="care" type="button">🌀 Fan &amp; Pil</button>
+        <button class="part-chip" data-gtab="app" type="button">🖱️ 360° Rehber</button>
+      </div>
+      <div id="guideTabBody" class="guide-body"></div>
+    </div>
+  </div>
+
   <script src="/three.min.js"></script>
-  <script src="/abra3d.js?v=1720"></script>
-  <script src="/app.js?v=1720"></script>
+  <script src="/abra3d.js?v=1730"></script>
+  <script src="/app.js?v=1730"></script>
 </body>
 </html>

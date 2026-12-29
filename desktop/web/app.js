@@ -63,8 +63,290 @@
     }
   }
 
-  // ===== 3D PART INTERACTIVE CONTEXT INSPECTOR =====
-  function select3DPart(partKey, metaOverride) {
+  // ===== 3D PART INTERACTIVE CONTEXT INSPECTOR + FLOATING ON-MODEL POPOVER =====
+  let activePopoverPart = null;
+
+  function close3DPopover() {
+    activePopoverPart = null;
+    $("abra3dPopover")?.classList.add("hidden");
+  }
+
+  function open3DPopover(partKey, meta, anchor) {
+    const pop = $("abra3dPopover");
+    const stage = $("abra3dStage");
+    if (!pop || !stage) return;
+    activePopoverPart = partKey;
+    const t = state.tray || {};
+    const m = state.monster || {};
+    const hp = state.hwProfile || {};
+
+    let bodyHtml = "";
+    if (partKey === "fans") {
+      const curMode = String(state.mirror.fanMode || (m.fan && m.fan.mode) || "gaming").toLowerCase();
+      const rpmLine = state.mirror.isAdmin
+        ? `<div id="popRpmTxt" style="font-size:10.5px;color:var(--green-2);font-weight:800;">🛡️ EC Aktif${state.mirror.cpuFanRpm != null ? ` · CPU ${state.mirror.cpuFanRpm} / GPU ${state.mirror.gpuFanRpm ?? 0} RPM` : ""}${state.mirror.cpuTempC ? ` · ${state.mirror.cpuTempC}°C` : ""}</div>`
+        : `<button id="popBtnElev" class="btn btn-sm" style="border-color:rgba(245,158,11,0.55);color:#fbbf24;">⚠️ Fiziksel Fan/LED için Yetki Aç</button>`;
+      bodyHtml = `
+        ${rpmLine}
+        <div class="grid3">
+          <button class="btn btn-sm ${curMode === "office" ? "btn-primary" : ""}" data-pfan="office">🍃 Ofis</button>
+          <button class="btn btn-sm ${curMode === "gaming" || curMode === "auto" ? "btn-primary" : ""}" data-pfan="gaming">🎮 Oyun</button>
+          <button class="btn btn-sm ${curMode === "turbo" ? "btn-primary" : ""}" data-pfan="turbo">🔥 Turbo</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sec);"><span>CPU Güç Limiti</span><strong id="popCpuLim">%${(m.fan && m.fan.cpuMaxPct) ?? 100}</strong></div>
+        <input id="popRngCpu" type="range" min="40" max="100" value="${(m.fan && m.fan.cpuMaxPct) ?? 100}" />
+      `;
+    } else if (partKey === "keyboard") {
+      const lk = state.mirror.laptopKbd || m.laptopKbd || {};
+      const col = lk.color || "#00e664";
+      const br = typeof lk.brightness === "number" ? lk.brightness : 4;
+      const pwr = lk.power !== false && br > 0;
+      bodyHtml = `
+        ${state.mirror.isAdmin ? "" : `<button id="popBtnElev" class="btn btn-sm" style="border-color:rgba(245,158,11,0.55);color:#fbbf24;">⚠️ Fiziksel Klavye Işığı için Yetki Aç</button>`}
+        <div class="row" style="margin:0;"><span>💡 Klavye Işığı</span><input id="popKbPwr" type="checkbox" ${pwr ? "checked" : ""} /></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sec);"><span>Parlaklık (0–4)</span><strong id="popKbBrLbl">${br}/4</strong></div>
+        <input id="popKbBr" type="range" min="0" max="4" value="${br}" />
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            ${["#00e664","#38bdf8","#a855f7","#ff4d6d","#f59e0b","#ffffff"].map(c => `<span class="swatch" data-pcol="${c}" style="background:${c};width:20px;height:20px;"></span>`).join("")}
+          </div>
+          <input id="popKbCol" type="color" value="${esc(col)}" style="width:30px;height:24px;" />
+        </div>
+        <button id="popWinLock" class="btn btn-sm">🔒 Win Tuşu Kilitle / Aç</button>
+      `;
+    } else if (partKey === "display") {
+      const br = typeof state.mirror.brightness === "number" ? state.mirror.brightness : (typeof t.brightness === "number" ? t.brightness : 80);
+      const hz = Number(state.mirror.refreshHz || (m.display && m.display.refreshHz) || 144);
+      bodyHtml = `
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sec);"><span>☀️ Ekran Parlaklığı</span><strong id="popDispBrLbl">%${br}</strong></div>
+        <input id="popDispBr" type="range" min="5" max="100" value="${br}" />
+        <div class="grid2">
+          <button id="popHz144" class="btn btn-sm ${hz >= 120 ? "btn-primary" : ""}">⚡ 144 Hz</button>
+          <button id="popHz60" class="btn btn-sm ${hz < 120 ? "btn-primary" : ""}">🔋 60 Hz</button>
+        </div>
+        <div class="grid2">
+          <button id="popNight" class="btn btn-sm">🌙 Gece Işığı</button>
+          <button id="popScrOff" class="btn btn-sm btn-danger">🌑 Ekranı Kapat</button>
+        </div>
+      `;
+    } else if (partKey === "speakers") {
+      const vol = typeof state.mirror.volume === "number" ? state.mirror.volume : (typeof t.volume === "number" ? t.volume : 50);
+      bodyHtml = `
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sec);"><span>🔊 Ana Ses</span><strong id="popVolLbl">${state.mirror.muted ? "🔇 Sessiz" : `%${vol}`}</strong></div>
+        <input id="popVol" type="range" min="0" max="100" value="${vol}" />
+        <div class="grid2">
+          <button id="popMuteSpk" class="btn btn-sm">🔇 Sesi Sustur</button>
+          <button id="popMuteMic" class="btn btn-sm">🎙️ Mic Sustur</button>
+        </div>
+      `;
+    } else if (partKey === "touchpad") {
+      bodyHtml = `
+        <div style="font-size:11px;color:var(--sec);">Touchpad Durumu: <strong class="t-green">${state.mirror.touchpadEnabled === false ? "Kapalı (Fn+F5)" : "Açık"}</strong></div>
+        <div class="grid2">
+          <button id="popWinTp" class="btn btn-primary btn-sm">⚙️ Touchpad Ayarları</button>
+          <button id="popTpGuide" class="btn btn-sm">📖 Fn Kısayolu</button>
+        </div>
+      `;
+    } else if (partKey === "webcam") {
+      bodyHtml = `
+        <div style="font-size:11px;color:var(--sec);">Durum: <strong class="t-green">${state.mirror.webcamActive ? "🔴 Kamera Kullanımda" : "Beklemede"}</strong></div>
+        <div class="grid2">
+          <button id="popCamTest" class="btn btn-primary btn-sm">📷 Canlı Test Et</button>
+          <button id="popCamStop" class="btn btn-sm btn-danger">⏹ Durdur</button>
+        </div>
+      `;
+    } else if (partKey === "power") {
+      bodyHtml = `
+        <div style="font-size:11px;color:var(--sec);">Batarya: <strong class="t-green">%${Math.round(state.mirror.batteryPercent ?? 100)}</strong> · ${state.mirror.batteryPlugged ? "⚡ Prizde" : "🔋 Pilde"}</div>
+        <div class="grid3">
+          <button class="btn btn-sm" data-ppwr="lock">🔒 Kilitle</button>
+          <button class="btn btn-sm" data-ppwr="sleep">🌙 Uyku</button>
+          <button class="btn btn-sm btn-danger" data-ppwr="shutdown">⏻ Kapat</button>
+        </div>
+      `;
+    } else if (partKey === "ports") {
+      bodyHtml = `
+        <div style="font-size:11px;color:var(--sec);">Wi-Fi: <strong class="t-green">${esc(t.wifiName || "Bağlı")}</strong></div>
+        <div class="grid2">
+          <button class="btn btn-sm" data-pact="wifi">📶 Wi-Fi</button>
+          <button class="btn btn-sm" data-pact="bluetooth">🔵 Bluetooth</button>
+          <button class="btn btn-sm" data-pact="display">🖥️ HDMI Çıkış</button>
+          <button id="popPortsGuide" class="btn btn-sm">📖 Port Haritası</button>
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div style="font-size:11px;color:var(--sec);line-height:1.45;">
+          <strong style="color:var(--text);">${esc(hp.displayName || "Monster Abra A5 V20.4")}</strong><br/>
+          ${esc((hp.cpuName || "").slice(0, 36))}<br/>
+          <span style="color:var(--green-2);">${esc((hp.gpuName || "").slice(0, 36))}</span>
+        </div>
+        <div class="grid3">
+          <button class="btn btn-sm" data-pfan="office">🍃 Ofis</button>
+          <button class="btn btn-sm" data-pfan="gaming">🎮 Oyun</button>
+          <button class="btn btn-sm" data-pfan="turbo">🔥 Turbo</button>
+        </div>
+        <button id="popOpenGuide" class="btn btn-primary btn-sm" style="width:100%;">📖 PC Kullanım Kılavuzu</button>
+      `;
+    }
+
+    pop.innerHTML = `
+      <div class="abra-pop-head">
+        <div class="abra-pop-title"><span>${meta.icon || "⚡"}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(meta.badge || meta.title)}</span></div>
+        <button id="btnClosePop" class="abra-pop-close" type="button">✕</button>
+      </div>
+      <div class="abra-pop-body">${bodyHtml}</div>
+    `;
+    pop.classList.remove("hidden");
+
+    // Position cleanly beside/above the clicked 3D dot, clamped inside stage bounds
+    const sw = stage.clientWidth || 720;
+    const sh = stage.clientHeight || 520;
+    const pw = pop.offsetWidth || 286;
+    const ph = pop.offsetHeight || 190;
+    const ax = anchor && typeof anchor.x === "number" ? anchor.x : sw * 0.5;
+    const ay = anchor && typeof anchor.y === "number" ? anchor.y : sh * 0.45;
+    let left = ax + 18;
+    if (left + pw > sw - 14) left = ax - pw - 18;
+    left = Math.max(12, Math.min(sw - pw - 12, left));
+    let top = ay - ph * 0.45;
+    top = Math.max(54, Math.min(sh - ph - 62, top));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+
+    // Wire popover actions (mirrors to real PC + right panel!)
+    $("btnClosePop")?.addEventListener("click", close3DPopover);
+    $("popBtnElev")?.addEventListener("click", triggerElevateNow);
+    pop.querySelectorAll("[data-pfan]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const mode = b.dataset.pfan;
+        state.viewer?.setFanModeVisual(mode);
+        const r = await apiPost("/api/monster/fan-mode", { mode });
+        if (r && r.fanMode) state.mirror.fanMode = r.fanMode;
+        setStatus(r?.message || `Fan modu: ${mode.toUpperCase()}`);
+        renderPartControls(state.selectedPart);
+        open3DPopover(partKey, meta, anchor);
+      });
+    });
+    $("popRngCpu")?.addEventListener("input", (e) => { if ($("popCpuLim")) $("popCpuLim").textContent = `%${e.target.value}`; });
+    $("popRngCpu")?.addEventListener("change", (e) => apiPost("/api/monster/cpu-max", { percent: Number(e.target.value) }).then(() => setStatus(`✓ CPU güç limiti %${e.target.value}`)));
+
+    let popKbDeb = 0;
+    const sendPopKb = (hex, br, pwr, imm = false) => {
+      state.viewer?.setKeyboardRgbVisual(hex, br, pwr);
+      if ($("popKbBrLbl")) $("popKbBrLbl").textContent = `${br}/4`;
+      if ($("popKbBr")) $("popKbBr").value = br;
+      if ($("popKbCol")) $("popKbCol").value = hex;
+      if ($("popKbPwr")) $("popKbPwr").checked = pwr && br > 0;
+      clearTimeout(popKbDeb);
+      const go = async () => {
+        const r = await apiPost("/api/monster/laptop-kbd", { color: hex, brightness: br, power: pwr, mode: pwr && br > 0 ? "static" : "off" });
+        if (r && r.laptopKbd) state.mirror.laptopKbd = r.laptopKbd;
+        setStatus(r?.message || "⌨️ Klavye güncellendi");
+        if (state.selectedPart === "keyboard") renderPartControls("keyboard");
+      };
+      if (imm) go(); else popKbDeb = setTimeout(go, 85);
+    };
+    $("popKbPwr")?.addEventListener("change", (e) => sendPopKb($("popKbCol")?.value || "#00e664", e.target.checked ? Math.max(1, Number($("popKbBr")?.value || 4)) : 0, e.target.checked, true));
+    $("popKbBr")?.addEventListener("input", (e) => sendPopKb($("popKbCol")?.value || "#00e664", Number(e.target.value), Number(e.target.value) > 0, false));
+    $("popKbBr")?.addEventListener("change", (e) => sendPopKb($("popKbCol")?.value || "#00e664", Number(e.target.value), Number(e.target.value) > 0, true));
+    $("popKbCol")?.addEventListener("input", (e) => sendPopKb(e.target.value, Math.max(1, Number($("popKbBr")?.value || 4)), true, false));
+    pop.querySelectorAll("[data-pcol]").forEach((s) => s.addEventListener("click", () => sendPopKb(s.dataset.pcol, Math.max(1, Number($("popKbBr")?.value || 4)), true, true)));
+    $("popWinLock")?.addEventListener("click", () => apiPost("/api/keyboard/gaming-lock", { toggle: true }).then((r) => setStatus(r.enabled ? "🔒 Win tuşu kilitlendi" : "🔓 Win tuşu açıldı")));
+
+    let popBrDeb = 0;
+    $("popDispBr")?.addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      if ($("popDispBrLbl")) $("popDispBrLbl").textContent = `%${v}`;
+      state.viewer?.updateLiveState({ brightness: v });
+      clearTimeout(popBrDeb);
+      popBrDeb = setTimeout(() => apiPost("/api/system/brightness", { brightness: v }), 90);
+    });
+    $("popDispBr")?.addEventListener("change", (e) => apiPost("/api/system/brightness", { brightness: Number(e.target.value) }).then((r) => setStatus(r?.message || `☀️ Parlaklık %${e.target.value}`)));
+    $("popHz144")?.addEventListener("click", async () => { await apiPost("/api/monster/display/hz", { hz: 144 }); state.mirror.refreshHz = 144; setStatus("⚡ 144Hz aktif!"); open3DPopover(partKey, meta, anchor); });
+    $("popHz60")?.addEventListener("click", async () => { await apiPost("/api/monster/display/hz", { hz: 60 }); state.mirror.refreshHz = 60; setStatus("🔋 60Hz aktif!"); open3DPopover(partKey, meta, anchor); });
+    $("popNight")?.addEventListener("click", () => apiPost("/api/system/action", { action: "nightlight", mode: "settings" }));
+    $("popScrOff")?.addEventListener("click", () => { close3DPopover(); apiPost("/api/monster/display/off", {}); });
+
+    let popVolDeb = 0;
+    $("popVol")?.addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      if ($("popVolLbl")) $("popVolLbl").textContent = `%${v}`;
+      clearTimeout(popVolDeb);
+      popVolDeb = setTimeout(() => apiPost("/api/audio/state", { id: "default", volume: v }), 70);
+    });
+    $("popMuteSpk")?.addEventListener("click", () => apiPost("/api/audio/state", { id: "default", toggleMute: true }).then(() => setStatus("🔊 Ses susturma değiştirildi")));
+    $("popMuteMic")?.addEventListener("click", () => apiPost("/api/audio/mic-toggle", {}).then((r) => setStatus(r.muted ? "🔇 Mikrofon kapatıldı" : "🎙️ Mikrofon açık")));
+
+    $("popWinTp")?.addEventListener("click", () => apiPost("/api/touchpad/open-windows", {}));
+    $("popTpGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("keys"); });
+    $("popCamTest")?.addEventListener("click", () => { close3DPopover(); $("btnStartCam")?.click(); });
+    $("popCamStop")?.addEventListener("click", () => { stopCamera(); setStatus("Kamera kapatıldı"); });
+    pop.querySelectorAll("[data-ppwr]").forEach((b) => b.addEventListener("click", () => {
+      const act = b.dataset.ppwr;
+      if (act === "shutdown" && !confirm("Bilgisayarı kapatmak istediğine emin misin?")) return;
+      apiPost("/api/system/power-action", { action: act, delaySec: 2 });
+    }));
+    pop.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => apiPost("/api/system/action", { action: b.dataset.pact, mode: "settings" })));
+    $("popPortsGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("ports"); });
+    $("popOpenGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("keys"); });
+  }
+
+  // ===== PC KULLANIM KILAVUZU (INTERACTIVE USER GUIDE MODAL) =====
+  function renderGuideTab(tabKey) {
+    document.querySelectorAll("#guideTabBar .part-chip").forEach((b) => b.classList.toggle("active", b.dataset.gtab === tabKey));
+    const body = $("guideTabBody");
+    if (!body) return;
+    const hp = state.hwProfile || {};
+    if ($("guidePcModelSub")) $("guidePcModelSub").textContent = `${hp.displayName || "Monster Abra A5 V20.4"} · Hızlı Başvuru & Donanım Rehberi`;
+
+    if (tabKey === "keys") {
+      body.innerHTML = `
+        <div class="guide-tip"><strong>Güç Tuşu Yanı Mod Tuşu Işıkları:</strong> Sönük = <strong>Ofis (Sessiz)</strong> · 1 Işık = <strong>Oyun (Dengeli)</strong> · 2 Işık = <strong>Turbo (Maks. Fan)</strong>. Bu tuşa fiziksel basınca 360° uygulama anında algılar.</div>
+        <div class="guide-row"><span>Klavye Işığı Parlaklık Kıs / Artır</span><span class="guide-kbd">Fn + F6 / F7</span></div>
+        <div class="guide-row"><span>Ekran Parlaklığını Azalt / Artır</span><span class="guide-kbd">Fn + F11 / F12</span></div>
+        <div class="guide-row"><span>Ses Sustur / Kıs / Aç</span><span class="guide-kbd">Fn + F1 / F2 / F3</span></div>
+        <div class="guide-row"><span>Touchpad Aç / Kapat (Oyun için)</span><span class="guide-kbd">Fn + F5</span></div>
+        <div class="guide-row"><span>Windows Tuşunu Kilitle / Aç</span><span class="guide-kbd">Fn + Win</span></div>
+        <div class="guide-row"><span>Ekranı Kapat / İkinci Ekran Seçimi</span><span class="guide-kbd">Win + P</span></div>
+      `;
+    } else if (tabKey === "ports") {
+      body.innerHTML = `
+        <div class="guide-row"><span><strong>Arka Panel:</strong> Mini-DP, USB-C, HDMI, RJ-45 Ethernet, DC-IN Şarj</span><button class="btn btn-sm" id="gJumpRear">3D'de Gör</button></div>
+        <div class="guide-row"><span><strong>Sol Yan:</strong> Kensington Kilit, Egzoz Izgarası, USB-A, 3.5mm Kulaklık &amp; Mic</span><button class="btn btn-sm" id="gJumpLeft">3D'de Gör</button></div>
+        <div class="guide-row"><span><strong>Sağ Yan:</strong> SD Kart Okuyucu, 2× Hızlı USB 3.2 (Mavi), Egzoz</span><button class="btn btn-sm" id="gJumpRight">3D'de Gör</button></div>
+        <div class="guide-row"><span><strong>Alt Kapak:</strong> Çift Soğutma Fanı Hava Girişleri (Hava akışı için düz zemin!)</span><button class="btn btn-sm" id="gJumpFans">3D'de Gör</button></div>
+        <div class="guide-tip">💡 Harici 144Hz monitör bağlarken en yüksek performans için <strong>Arka HDMI</strong> veya <strong>Mini-DisplayPort</strong> çıkışını kullan.</div>
+      `;
+      $("gJumpRear")?.addEventListener("click", () => { $("pcGuideModal")?.classList.add("hidden"); state.viewer?.setCameraPreset("rear"); });
+      $("gJumpLeft")?.addEventListener("click", () => { $("pcGuideModal")?.classList.add("hidden"); state.viewer?.setCameraPreset("left"); });
+      $("gJumpRight")?.addEventListener("click", () => { $("pcGuideModal")?.classList.add("hidden"); state.viewer?.setCameraPreset("right"); });
+      $("gJumpFans")?.addEventListener("click", () => { $("pcGuideModal")?.classList.add("hidden"); state.viewer?.setCameraPreset("fans"); });
+    } else if (tabKey === "care") {
+      body.innerHTML = `
+        <div class="guide-row"><span><strong>🍃 Ofis Modu:</strong> Ders, tarayıcı ve film için en sessiz fan &amp; düşük güç</span><span class="guide-kbd">0–45 dB</span></div>
+        <div class="guide-row"><span><strong>🎮 Oyun Modu:</strong> Günlük oyunlarda dengeli fan + tam CPU gücü</span><span class="guide-kbd">Dengeli</span></div>
+        <div class="guide-row"><span><strong>🔥 Turbo Modu:</strong> Ağır oyun / render sırasında maksimum soğutma</span><span class="guide-kbd">Max RPM</span></div>
+        <div class="guide-tip">🔋 <strong>Pil Ömrü İpucu:</strong> Pilde kullanırken 360° ekrandan <strong>60 Hz</strong> + <strong>Ofis Modu</strong> seçmek pil süresini %40'a kadar uzatır.</div>
+        <div class="guide-tip">🧹 <strong>Bakım Önerisi:</strong> Alt hava girişlerini yatak/yastık üzerinde kapatma; 6 ayda bir fan tozu temizliği sıcaklıkları 10–15°C düşürür.</div>
+      `;
+    } else {
+      body.innerHTML = `
+        <div class="guide-row"><span>Laptopu her yöne serbest 360° çevir</span><span class="guide-kbd">Sol Tık + Sürükle</span></div>
+        <div class="guide-row"><span>Parça kontrollerini direkt nokta üzerinde aç</span><span class="guide-kbd">Noktaya / Parçaya Tıkla</span></div>
+        <div class="guide-row"><span>Yakınlaştır / Uzaklaştır</span><span class="guide-kbd">Fare Tekerleği</span></div>
+        <div class="guide-row"><span>Kamerayı ön görünüme sıfırla</span><span class="guide-kbd">Çift Tık</span></div>
+        <div class="guide-tip">🛡️ <strong>Tam Fiziksel Kontrol (EC):</strong> Sağ paneldeki <strong>🔒 Kalıcı İzinsiz Kur</strong> butonuna 1 kez onay verince Fan, Güç Yanı Mod Işığı ve Klavye RGB her açılışta izin sormadan PC donanımına anında işler.</div>
+      `;
+    }
+  }
+
+  function openPcGuide(defaultTab = "keys") {
+    renderGuideTab(defaultTab);
+    $("pcGuideModal")?.classList.remove("hidden");
+  }
+
+  function select3DPart(partKey, metaOverride, anchor = null) {
     stopCamera();
     state.selectedPart = partKey;
     const meta = metaOverride || (window.ABRA_PART_META && window.ABRA_PART_META[partKey]) || {
@@ -83,6 +365,9 @@
     if ($("partQuestion")) $("partQuestion").textContent = meta.question;
 
     renderPartControls(partKey);
+    if (anchor && anchor.from3D) {
+      open3DPopover(partKey, meta, anchor);
+    }
     setStatus(`${meta.icon} ${meta.title} seçildi`);
   }
 
@@ -468,19 +753,20 @@
       <div class="tog-row"><span>İşlemci</span><strong style="font-size:11px;text-align:right;">${esc(hp.cpuName || "Intel Core")}</strong></div>
       <div class="tog-row"><span>Ekran Kartı</span><strong class="t-green" style="font-size:11px;text-align:right;">${esc(hp.gpuName || "GPU")}</strong></div>
       <div class="tog-row"><span>Ekran</span><strong>${esc(hp.screenText || "1920x1080")}</strong></div>
-      <div class="grid3" style="margin-top:8px;">
+      <div class="grid3" style="margin-top:8px;margin-bottom:8px;">
         <button class="btn btn-sm" data-qfan="office">🍃 Ofis</button>
         <button class="btn btn-sm btn-primary" data-qfan="gaming">🎮 Oyun</button>
         <button class="btn btn-sm" data-qfan="turbo">🔥 Turbo</button>
       </div>
+      <button id="btnChassisGuide" class="btn btn-primary btn-sm" style="width:100%;">📖 PC Kullanım Kılavuzu &amp; Kısayollar</button>
     `;
+    $("btnChassisGuide")?.addEventListener("click", () => openPcGuide("keys"));
     body.querySelectorAll("[data-qfan]").forEach((b) => {
       b.addEventListener("click", async () => {
         const mode = b.dataset.qfan;
         state.viewer?.setFanModeVisual(mode);
-        await apiPost("/api/monster/preset", { preset: mode });
-        await apiPost("/api/monster/fan-mode", { mode });
-        setStatus(`⚡ Performans profili: ${mode.toUpperCase()}`);
+        const r = await apiPost("/api/monster/fan-mode", { mode });
+        setStatus(r?.message || `⚡ Performans profili: ${mode.toUpperCase()}`);
       });
     });
   }
@@ -809,6 +1095,26 @@
         if ($("rngMainVol")) $("rngMainVol").value = m.volume;
         if ($("lblMainVol")) $("lblMainVol").textContent = m.muted ? "🔇 Sessiz" : `%${m.volume}`;
       }
+      // Also live-sync open floating 3D popover if visible!
+      if (activePopoverPart && !$("abra3dPopover")?.classList.contains("hidden")) {
+        if (activePopoverPart === "keyboard" && m.laptopKbd && document.activeElement !== $("popKbCol") && document.activeElement !== $("popKbBr")) {
+          if ($("popKbBr") && typeof m.laptopKbd.brightness === "number") { $("popKbBr").value = m.laptopKbd.brightness; if ($("popKbBrLbl")) $("popKbBrLbl").textContent = `${m.laptopKbd.brightness}/4`; }
+          if ($("popKbCol") && m.laptopKbd.color) $("popKbCol").value = m.laptopKbd.color;
+          if ($("popKbPwr")) $("popKbPwr").checked = m.laptopKbd.power !== false && (m.laptopKbd.brightness ?? 4) > 0;
+        }
+        if (activePopoverPart === "display" && typeof m.brightness === "number" && document.activeElement !== $("popDispBr")) {
+          if ($("popDispBr")) $("popDispBr").value = m.brightness;
+          if ($("popDispBrLbl")) $("popDispBrLbl").textContent = `%${m.brightness}`;
+        }
+        if (activePopoverPart === "speakers" && typeof m.volume === "number" && document.activeElement !== $("popVol")) {
+          if ($("popVol")) $("popVol").value = m.volume;
+          if ($("popVolLbl")) $("popVolLbl").textContent = m.muted ? "🔇 Sessiz" : `%${m.volume}`;
+        }
+        if (activePopoverPart === "fans" && m.fanMode) {
+          const fm = String(m.fanMode).toLowerCase();
+          document.querySelectorAll("#abra3dPopover [data-pfan]").forEach((b) => b.classList.toggle("btn-primary", b.dataset.pfan === fm));
+        }
+      }
     } catch {}
   }
 
@@ -886,9 +1192,10 @@
 
     // Init Real-Photo 360° Monster Abra A5 V20.4 Viewer
     if (window.AbraA5V204Viewer && $("abra3dStage")) {
-      state.viewer = new window.AbraA5V204Viewer($("abra3dStage"), $("abra3dTooltip"), (partKey, meta) => {
-        select3DPart(partKey, meta);
+      state.viewer = new window.AbraA5V204Viewer($("abra3dStage"), $("abra3dTooltip"), (partKey, meta, anchor) => {
+        select3DPart(partKey, meta, anchor);
       });
+      $("abra3dStage").addEventListener("abra-drag-start", close3DPopover);
       $("abra3dStage").addEventListener("abra-view-change", (ev) => {
         const camKey = ev.detail && ev.detail.camKey;
         if (!camKey || (state.viewer && state.viewer.autoSpin)) return;
@@ -898,9 +1205,18 @@
       });
     }
 
+    // PC Kullanım Kılavuzu Corner Button & Modal
+    $("btnOpenGuideCorner")?.addEventListener("click", () => openPcGuide("keys"));
+    $("btnCloseGuide")?.addEventListener("click", () => $("pcGuideModal")?.classList.add("hidden"));
+    $("pcGuideModal")?.addEventListener("click", (e) => { if (e.target === $("pcGuideModal")) $("pcGuideModal").classList.add("hidden"); });
+    document.querySelectorAll("#guideTabBar .part-chip").forEach((b) => {
+      b.addEventListener("click", () => renderGuideTab(b.dataset.gtab));
+    });
+
     // Camera Presets
     document.querySelectorAll(".cam-btn").forEach((b) => {
       b.addEventListener("click", () => {
+        close3DPopover();
         document.querySelectorAll(".cam-btn").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
         state.viewer?.setCameraPreset(b.dataset.cam);
