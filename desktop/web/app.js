@@ -171,7 +171,7 @@
       btn.style.color = "var(--green-2)";
       btn.title = "Tam fiziksel donanım kontrolü (Fan + Güç LED + Klavye RGB) aktif!";
     } else {
-      btn.textContent = "🛡️ Donanım İzni Aç";
+      btn.textContent = "🛡️ Yetki Aç";
       btn.style.borderColor = "rgba(245, 158, 11, 0.55)";
       btn.style.color = "#fbbf24";
       btn.title = "Fiziksel Fan, Güç LED ve Klavye RGB için tıkla ve yetki ver";
@@ -727,7 +727,7 @@
       const hp = await apiGet("/api/system/hardware-profile");
       state.hwProfile = hp;
       if ($("brandPcSub")) $("brandPcSub").textContent = `${hp.displayName} · Gerçek Fotoğraflı 360° 3D Donanım Merkezi`;
-      if ($("tabPcLabel")) $("tabPcLabel").textContent = `Ana PC (${hp.displayName.slice(0, 22)})`;
+      if ($("tabPcLabel")) $("tabPcLabel").textContent = "Ana PC (360°)";
       if ($("stagePcTitle")) $("stagePcTitle").textContent = `${hp.displayName} · Serbest 360° 3D`;
       if ($("footerHwText")) $("footerHwText").textContent = `${hp.displayName} · ${hp.cpuName} · ${hp.gpuName}`;
       if ($("kpiCpuName")) $("kpiCpuName").textContent = (hp.cpuName || "İŞLEMCİ").replace(/\(R\)|\(TM\)|12th Gen |13th Gen |14th Gen /gi, "").slice(0, 24);
