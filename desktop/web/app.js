@@ -710,11 +710,29 @@
     } catch {}
   }
 
-  // ===== SETTINGS & UPDATER =====
-  function applyAccent(hex) {
-    document.documentElement.style.setProperty("--green", hex);
-    document.documentElement.style.setProperty("--green-2", hex);
+  // ===== SETTINGS & THEME ENGINE =====
+  const DRV_THEME_KEY = "meleven_driver_theme_v1";
+  function hexToRgbStr(hex) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#00e664");
+    return m ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}` : "0, 230, 100";
   }
+  function applyDriverTheme(accent, bg, bg2, persist = true) {
+    const r = document.documentElement.style;
+    const hex = accent || "#00e664";
+    r.setProperty("--green", hex);
+    r.setProperty("--green-2", hex);
+    r.setProperty("--accent-rgb", hexToRgbStr(hex));
+    if (bg) r.setProperty("--bg", bg);
+    if (bg2) r.setProperty("--bg-2", bg2);
+    if ($("inpAccentColor")) $("inpAccentColor").value = hex;
+    if (persist) {
+      const cur = JSON.parse(localStorage.getItem(DRV_THEME_KEY) || "{}");
+      const next = { accent: hex, bg: bg || cur.bg || "#05080a", bg2: bg2 || cur.bg2 || "#070e0c" };
+      try { localStorage.setItem(DRV_THEME_KEY, JSON.stringify(next)); } catch {}
+      apiPost("/api/settings", { accent: hex }).catch(() => {});
+    }
+  }
+  function applyAccent(hex) { applyDriverTheme(hex, null, null, true); }
 
   async function checkUpdater() {
     try {
@@ -775,11 +793,28 @@
       });
     });
 
-    // Settings Modal
+    // Settings Modal & Theme Studio
     $("btnOpenSettings")?.addEventListener("click", () => $("settingsModal")?.classList.remove("hidden"));
     $("btnCloseSettings")?.addEventListener("click", () => $("settingsModal")?.classList.add("hidden"));
-    $("inpAccentColor")?.addEventListener("input", (e) => { applyAccent(e.target.value); apiPost("/api/settings", { accent: e.target.value }); });
-    $("btnResetAccent")?.addEventListener("click", () => { $("inpAccentColor").value = "#00e664"; applyAccent("#00e664"); apiPost("/api/settings", { accent: "#00e664" }); });
+    $("inpAccentColor")?.addEventListener("input", (e) => applyDriverTheme(e.target.value, null, null, true));
+    $("btnResetAccent")?.addEventListener("click", () => applyDriverTheme("#00e664", "#05080a", "#070e0c", true));
+    document.querySelectorAll(".drv-theme-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        applyDriverTheme(b.dataset.accent, b.dataset.bg, b.dataset.bg2, true);
+        setStatus(`🎨 Tema değiştirildi: ${b.textContent.trim()}`);
+      });
+    });
+    document.querySelectorAll(".drv-bg-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const cur = JSON.parse(localStorage.getItem(DRV_THEME_KEY) || "{}");
+        applyDriverTheme(cur.accent || "#00e664", b.dataset.bg, b.dataset.bg2, true);
+        setStatus(`🎨 Arka plan tonu: ${b.textContent.trim()}`);
+      });
+    });
+    try {
+      const savedTheme = JSON.parse(localStorage.getItem(DRV_THEME_KEY) || "null");
+      if (savedTheme && savedTheme.accent) applyDriverTheme(savedTheme.accent, savedTheme.bg, savedTheme.bg2, false);
+    } catch {}
     $("chkAutoStart")?.addEventListener("change", (e) => apiPost("/api/settings", { autoStart: e.target.checked }));
     $("btnSetupAdmin")?.addEventListener("click", () => apiPost("/api/monster/setup-auto-admin", {}).then((r) => setStatus(r.message || "Yönetici izni ayarlandı!")));
     $("btnFetch3dModel")?.addEventListener("click", async () => {

@@ -115,6 +115,14 @@ public class MainActivity extends Activity {
         return foregroundActivity;
     }
 
+    public void notifyCapturedNotificationsChanged() {
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.onNativeNotifsUpdated){window.onNativeNotifsUpdated();}", null);
+            }
+        });
+    }
+
     public void triggerScreenCastFromPc() {
         startScreenCastPermissionPrompt();
     }
@@ -137,11 +145,11 @@ public class MainActivity extends Activity {
         }
 
         FrameLayout rootLayout = new FrameLayout(this);
-        rootLayout.setBackgroundColor(Color.parseColor("#050806"));
+        rootLayout.setBackgroundColor(Color.parseColor("#070606"));
         setContentView(rootLayout);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#050806"));
+        webView.setBackgroundColor(Color.parseColor("#070606"));
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -1337,6 +1345,97 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
             });
+        }
+
+        // ===== 7-DAY PHONE NOTIFICATION VAULT (NotificationListenerService) =====
+        @JavascriptInterface
+        public boolean isNotificationListenerEnabled() {
+            return MelevenNotificationListener.isEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openNotificationListenerSettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                    Toast.makeText(MainActivity.this, "Meleven Plan'ı AÇ → Gelen tüm bildirimler 7 gün boyunca burada depolanır!", Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getCapturedNotificationsJson() {
+            return MelevenNotificationListener.getStoredJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void deleteCapturedNotification(String id) {
+            MelevenNotificationListener.deleteById(MainActivity.this, id);
+        }
+
+        @JavascriptInterface
+        public void clearCapturedNotifications() {
+            MelevenNotificationListener.clearAll(MainActivity.this);
+        }
+
+        // ===== STANDALONE MULTI-ACCOUNT LIVE IMAP EMAIL CLIENT (2-3+ ACCOUNTS SIMULTANEOUSLY!) =====
+        @JavascriptInterface
+        public String getEmailAccountsJson() {
+            return StandaloneImapClient.getPublicAccountsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getCachedEmailsJson() {
+            return StandaloneImapClient.getCachedEmailsJson(MainActivity.this);
+        }
+
+        private String safeJsonForJs(String json) {
+            if (json == null || json.isEmpty()) return "{}";
+            return json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        }
+
+        @JavascriptInterface
+        public void addEmailAccountAsync(String email, String password, String label, String customHost, int customPort, String color) {
+            new Thread(() -> {
+                String resJson = safeJsonForJs(StandaloneImapClient.addAndTestAccount(MainActivity.this, email, password, label, customHost, customPort, color));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeEmailAddResult){window.onNativeEmailAddResult(" + resJson + ");}", null);
+                    }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void removeEmailAccount(String accountId) {
+            StandaloneImapClient.removeAccount(MainActivity.this, accountId);
+        }
+
+        @JavascriptInterface
+        public void syncAllEmailsAsync(boolean notifyNew) {
+            new Thread(() -> {
+                String resJson = safeJsonForJs(StandaloneImapClient.syncAllAccounts(MainActivity.this, notifyNew));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeEmailsSynced){window.onNativeEmailsSynced(" + resJson + ");}", null);
+                    }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void fetchEmailBodyAsync(String accountId, String uid) {
+            new Thread(() -> {
+                String resJson = safeJsonForJs(StandaloneImapClient.fetchEmailBody(MainActivity.this, accountId, uid));
+                mainHandler.post(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onNativeEmailBody){window.onNativeEmailBody(" + resJson + ");}", null);
+                    }
+                });
+            }).start();
         }
     }
 }

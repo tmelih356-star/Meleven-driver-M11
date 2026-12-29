@@ -1,7 +1,7 @@
 {
-  "uiVersion": "16.2.0",
+  "uiVersion": "17.0.0",
   "minApkCode": 140,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Meleven Plan v16.2: PC Bağlan ekranı tamamen kaldırıldı! Bağımsız kişisel planlayıcı, bildirim takip merkezi, hızlı şablonlar ve odak sayacı!"
+  "notes": "Meleven Plan v17.0: Turuncu-Siyah Karbon tema, Çoklu E-Posta (2-3+ hesap eşzamanlı IMAP), 7 Günlük Otomatik Temizlenen Telefon Bildirim Kasası ve planlayıcı!"
 }

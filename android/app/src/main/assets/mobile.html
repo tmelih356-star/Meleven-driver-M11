@@ -3,26 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Meleven Plan — Kişisel Planlama &amp; Bildirim Takibi</title>
-  <meta name="theme-color" content="#05080a" />
+  <title>Meleven Plan — Planlama, E-Posta &amp; Bildirim Kasası</title>
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070606" />
   <link rel="icon" href="icon-192.png" />
   <style>
+    /* ===== MELEVEN PLAN — CARBON BLACK & BLAZE SOLAR ORANGE THEME ===== */
     :root {
-      --bg: #05080a;
-      --surface: rgba(12, 22, 18, 0.86);
-      --surface-2: rgba(18, 32, 26, 0.84);
-      --border: rgba(255, 255, 255, 0.085);
-      --green: #00e664;
-      --green-2: #34ffa0;
-      --teal: #06d6a0;
-      --warn: #f59e0b;
-      --danger: #ff4d6d;
+      --bg: #070606;
+      --bg-2: #0f0b09;
+      --surface: rgba(20, 15, 12, 0.88);
+      --surface-2: rgba(28, 20, 15, 0.86);
+      --accent-rgb: 255, 106, 0;
+      --border: rgba(var(--accent-rgb), 0.14);
+      --border-hi: rgba(var(--accent-rgb), 0.48);
+      --accent: #ff6a00;
+      --accent-2: #ffa048;
+      --amber: #ffbe55;
+      --danger: #ff4757;
       --blue: #38bdf8;
-      --purple: #a855f7;
-      --text: #f4faf7;
-      --sec: #9cb6a8;
-      --muted: #647d70;
+      --purple: #c084fc;
+      --green: #22c55e;
+      --text: #fff8f2;
+      --sec: #c2a998;
+      --muted: #7d6658;
     }
+
     * {
       box-sizing: border-box; margin: 0; padding: 0;
       font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -30,14 +36,18 @@
       -webkit-user-select: none; user-select: none;
     }
     input, textarea { -webkit-user-select: text !important; user-select: text !important; }
-    html { background: #05080a; min-height: 100%; overflow-x: clip; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    html { background: var(--bg) !important; min-height: 100%; overflow-x: clip; overscroll-behavior: none !important; }
     body {
       width: 100%; min-height: 100vh; color: var(--text); max-width: 500px; margin: 0 auto; overflow-x: clip;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(106px + env(safe-area-inset-bottom, 0px));
-      background:
-        radial-gradient(ellipse 92% 44% at 50% -10%, rgba(0, 230, 100, 0.17), transparent 64%),
-        radial-gradient(ellipse 68% 36% at 96% 24%, rgba(6, 214, 160, 0.09), transparent 60%),
-        linear-gradient(180deg, #05080a 0%, #07100c 100%);
+      overscroll-behavior: none !important;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(108px + env(safe-area-inset-bottom, 0px));
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 96% 42% at 50% -12%, rgba(var(--accent-rgb), 0.22), transparent 64%),
+        radial-gradient(ellipse 70% 34% at 95% 28%, rgba(var(--accent-rgb), 0.10), transparent 60%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
     }
     .hidden { display: none !important; }
 
@@ -46,124 +56,159 @@
       position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 60;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 13px; border-radius: 20px; margin-bottom: 12px;
-      background: rgba(9, 17, 14, 0.88); backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      background: rgba(16, 12, 9, 0.90); backdrop-filter: blur(22px);
+      border: 1px solid rgba(var(--accent-rgb), 0.24); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { width: 34px; height: 34px; border-radius: 11px; border: 1.5px solid rgba(0, 230, 100, 0.6); }
+    .brand img { width: 34px; height: 34px; border-radius: 11px; border: 1.5px solid rgba(var(--accent-rgb), 0.65); }
     .b-title { font-size: 15.5px; font-weight: 900; letter-spacing: -0.3px; }
-    .b-title span { color: var(--green); }
+    .b-title span { color: var(--accent); }
     .b-sub { font-size: 10.5px; color: var(--muted); }
     .pill {
       padding: 5px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
-      background: rgba(0, 230, 100, 0.14); border: 1px solid rgba(0, 230, 100, 0.38); color: var(--green-2);
+      background: rgba(var(--accent-rgb), 0.16); border: 1px solid rgba(var(--accent-rgb), 0.44); color: var(--accent-2);
     }
 
     /* ===== CARDS & TYPOGRAPHY ===== */
     .card {
       background: var(--surface); backdrop-filter: blur(20px); border: 1px solid var(--border);
-      border-radius: 22px; padding: 15px; margin-bottom: 12px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      border-radius: 22px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 192, 120, 0.08);
     }
-    .card.glow { border-color: rgba(0, 230, 100, 0.32); }
+    .card.glow { border-color: rgba(var(--accent-rgb), 0.36); }
     .kicker {
-      font-size: 10px; font-weight: 900; letter-spacing: 1px; color: var(--teal);
+      font-size: 10px; font-weight: 900; letter-spacing: 1px; color: var(--amber);
       text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700; }
+
+    /* UPDATE / PERMISSION BANNER */
+    .banner {
+      padding: 11px 13px; border-radius: 17px; margin-bottom: 11px;
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 160, 72, 0.08));
+      border: 1px solid rgba(var(--accent-rgb), 0.5); display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .banner-txt { font-size: 11.5px; line-height: 1.35; color: var(--text); font-weight: 700; }
+    .banner-txt span { display: block; font-size: 10.5px; color: var(--sec); font-weight: 600; margin-top: 2px; }
 
     /* ===== HERO RING SUMMARY ===== */
     .hero-grid { display: flex; align-items: center; gap: 14px; }
     .ring-box { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
     .ring-box svg { width: 72px; height: 72px; transform: rotate(-90deg); }
     .ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 6.5; }
-    .ring-fg { fill: none; stroke: var(--green); stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 0.4s ease; }
+    .ring-fg { fill: none; stroke: var(--accent); stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 0.4s ease; }
     .ring-txt {
       position: absolute; inset: 0; display: grid; place-items: center;
-      font-size: 15px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums;
+      font-size: 15px; font-weight: 900; color: var(--accent-2); font-variant-numeric: tabular-nums;
     }
     .hero-meta { min-width: 0; flex: 1; }
     .hero-meta h2 { font-size: 16px; font-weight: 900; margin-bottom: 3px; }
     .hero-meta p { font-size: 11.5px; color: var(--sec); line-height: 1.4; }
     .next-alarm-bar {
       margin-top: 11px; padding: 8px 11px; border-radius: 13px; font-size: 11.5px; font-weight: 700;
-      background: linear-gradient(135deg, rgba(0, 230, 100, 0.14), rgba(6, 214, 160, 0.04));
-      border: 1px solid rgba(0, 230, 100, 0.28); color: var(--green-2);
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.17), rgba(255, 160, 72, 0.05));
+      border: 1px solid rgba(var(--accent-rgb), 0.34); color: var(--accent-2);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .stat-strip {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px;
-    }
+    .stat-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
     .stat-mini {
-      padding: 8px 6px; border-radius: 13px; text-align: center;
-      background: rgba(5, 11, 9, 0.72); border: 1px solid var(--border);
+      min-width: 0; padding: 8px 4px; border-radius: 13px; text-align: center;
+      background: rgba(10, 7, 5, 0.78); border: 1px solid var(--border);
     }
-    .stat-mini strong { display: block; font-size: 16px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums; }
-    .stat-mini span { font-size: 9.5px; font-weight: 800; color: var(--muted); }
+    .stat-mini strong { display: block; font-size: 16px; font-weight: 900; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+    .stat-mini span { font-size: 9px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 
     /* ===== 7-DAY HORIZONTAL STRIP ===== */
-    .day-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 12px; }
+    .day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
     .day-cell {
-      padding: 8px 2px; border-radius: 15px; text-align: center; cursor: pointer;
+      min-width: 0; padding: 8px 1px; border-radius: 14px; text-align: center; cursor: pointer;
       background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); transition: 0.16s;
     }
     .day-cell .dn { font-size: 9.5px; font-weight: 800; color: var(--muted); }
     .day-cell .dd { font-size: 14px; font-weight: 900; margin-top: 2px; color: var(--text); }
     .day-cell .dot { width: 5px; height: 5px; border-radius: 50%; margin: 3px auto 0; background: transparent; }
-    .day-cell.has-plan .dot { background: var(--green); }
+    .day-cell.has-plan .dot { background: var(--accent); }
     .day-cell.active {
-      background: linear-gradient(155deg, rgba(0, 230, 100, 0.25), rgba(6, 214, 160, 0.08));
-      border-color: rgba(0, 230, 100, 0.62); box-shadow: 0 6px 18px rgba(0, 230, 100, 0.18);
+      background: linear-gradient(155deg, rgba(var(--accent-rgb), 0.30), rgba(255, 160, 72, 0.10));
+      border-color: rgba(var(--accent-rgb), 0.68); box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.22);
     }
-    .day-cell.active .dn, .day-cell.active .dd { color: var(--green-2); }
+    .day-cell.active .dn, .day-cell.active .dd { color: var(--amber); }
 
     /* ===== QUICK TEMPLATES ===== */
     .tpl-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 3px; margin-bottom: 12px; }
     .tpl-pill {
       flex: 0 0 auto; padding: 7px 11px; border-radius: 14px;
-      background: rgba(12, 22, 18, 0.85); border: 1px solid rgba(0, 230, 100, 0.22);
+      background: rgba(22, 16, 12, 0.88); border: 1px solid rgba(var(--accent-rgb), 0.26);
       color: var(--sec); font-size: 11px; font-weight: 800; cursor: pointer;
     }
-    .tpl-pill:active { transform: scale(0.95); background: rgba(0, 230, 100, 0.18); color: var(--green-2); }
+    .tpl-pill:active { transform: scale(0.95); background: rgba(var(--accent-rgb), 0.22); color: var(--amber); }
 
-    /* ===== PLAN / TASK CARDS ===== */
+    /* ===== PLAN / MAIL / NOTIFICATION CARDS ===== */
     .plan-card {
       position: relative; display: flex; align-items: flex-start; gap: 11px;
       padding: 12px; border-radius: 17px; margin-bottom: 8px;
       background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
-      border-left: 3.5px solid var(--green); transition: 0.16s;
+      border-left: 3.5px solid var(--accent); transition: 0.16s;
     }
     .plan-card.prio-urgent { border-left-color: var(--danger); }
     .plan-card.prio-work { border-left-color: var(--blue); }
-    .plan-card.prio-shop { border-left-color: var(--warn); }
+    .plan-card.prio-shop { border-left-color: var(--amber); }
     .plan-card.prio-habit { border-left-color: var(--purple); }
-    .plan-card.done { opacity: 0.52; }
+    .plan-card.done { opacity: 0.5; }
     .plan-card.done .p-title { text-decoration: line-through; }
 
     .done-ring {
       width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
-      border: 2px solid rgba(0, 230, 100, 0.6); background: rgba(0, 230, 100, 0.06);
-      display: grid; place-items: center; cursor: pointer; color: #03150b; font-size: 13px; font-weight: 900;
+      border: 2px solid rgba(var(--accent-rgb), 0.65); background: rgba(var(--accent-rgb), 0.08);
+      display: grid; place-items: center; cursor: pointer; color: #160902; font-size: 13px; font-weight: 900;
     }
-    .plan-card.done .done-ring { background: var(--green); border-color: var(--green); }
+    .plan-card.done .done-ring { background: var(--accent); border-color: var(--accent); }
     .p-body { flex: 1; min-width: 0; }
     .p-title { font-size: 13.5px; font-weight: 800; line-height: 1.3; margin-bottom: 3px; word-break: break-word; }
-    .p-note { font-size: 11.5px; color: var(--sec); margin-bottom: 5px; line-height: 1.35; }
+    .p-note { font-size: 11.5px; color: var(--sec); margin-bottom: 5px; line-height: 1.38; word-break: break-word; }
     .p-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .tag {
       padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
       background: rgba(255, 255, 255, 0.06); color: var(--sec); border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .tag.time { background: rgba(0, 230, 100, 0.14); border-color: rgba(0, 230, 100, 0.34); color: var(--green-2); }
+    .tag.time { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.38); color: var(--accent-2); }
+    .tag.exp { background: rgba(255, 190, 85, 0.12); border-color: rgba(255, 190, 85, 0.32); color: var(--amber); }
     .p-acts { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
     .mini-btn {
       width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 13px;
       display: grid; place-items: center; cursor: pointer;
     }
-    .mini-btn.del { color: #ff8097; border-color: rgba(255, 77, 109, 0.3); }
+    .mini-btn.del { color: #ff8090; border-color: rgba(255, 71, 87, 0.34); }
 
-    /* ===== SLEEK ON/OFF (AÇIK = SOL · KAPALI = SAĞ) SLIDING SWITCH ===== */
+    /* EMAIL CARD */
+    .mail-card {
+      padding: 12px; border-radius: 17px; margin-bottom: 8px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent); transition: 0.15s;
+    }
+    .mail-card.unread { background: rgba(var(--accent-rgb), 0.075); border-color: rgba(var(--accent-rgb), 0.28); }
+    .mail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+    .mail-from { font-size: 12.5px; font-weight: 900; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mail-date { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .mail-subj { font-size: 12.5px; font-weight: 700; color: var(--accent-2); margin-bottom: 5px; line-height: 1.3; }
+    .acc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+
+    /* SUB-SEGMENTED TABS */
+    .seg-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px;
+      border-radius: 15px; background: rgba(12, 9, 7, 0.85); border: 1px solid var(--border); margin-bottom: 11px;
+    }
+    .seg-t {
+      padding: 8px 6px; border-radius: 11px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .seg-t.active {
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.26), rgba(255, 160, 72, 0.10));
+      border-color: rgba(var(--accent-rgb), 0.55); color: var(--amber);
+    }
+
+    /* ===== SLEEK ON/OFF (AÇIK = SOL TURUNCU · KAPALI = SAĞ KOYU) SLIDING SWITCH ===== */
     input[type="checkbox"] {
       appearance: none; -webkit-appearance: none; position: relative;
       width: 76px; height: 28px; border-radius: 999px; flex-shrink: 0; cursor: pointer; outline: none;
@@ -177,31 +222,31 @@
     }
     input[type="checkbox"]::after {
       content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%;
-      background: #6c8075; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+      background: #736055; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
       transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
     }
     input[type="checkbox"]:checked {
-      background: linear-gradient(135deg, rgba(0, 230, 100, 0.28), rgba(6, 214, 160, 0.16));
-      border-color: rgba(0, 230, 100, 0.75); box-shadow: 0 0 14px rgba(0, 230, 100, 0.24);
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.32), rgba(255, 160, 72, 0.18));
+      border-color: rgba(var(--accent-rgb), 0.8); box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.30);
     }
-    input[type="checkbox"]:checked::before { content: "AÇIK"; justify-content: flex-end; padding-left: 0; padding-right: 11px; color: var(--green-2); }
+    input[type="checkbox"]:checked::before { content: "AÇIK"; justify-content: flex-end; padding-left: 0; padding-right: 11px; color: var(--amber); }
     input[type="checkbox"]:checked::after {
-      background: linear-gradient(135deg, #34ffa0, #00e664); box-shadow: 0 0 10px rgba(0, 230, 100, 0.85);
+      background: linear-gradient(135deg, #ffbe55, #ff6a00); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9);
       transform: translateX(-48px);
     }
 
     /* ===== BUTTONS, CHIPS, INPUTS ===== */
     .btn {
-      padding: 10px 13px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 12px; font-weight: 800;
+      padding: 10px 13px; border-radius: 13px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.045); color: var(--text); font-size: 12px; font-weight: 800;
       cursor: pointer; text-align: center; transition: transform 0.13s ease;
     }
     .btn:active { transform: scale(0.96); }
     .btn.primary {
-      background: linear-gradient(135deg, #00f06a, #00c456); color: #03150b;
-      border-color: rgba(52, 255, 160, 0.55); box-shadow: 0 6px 20px rgba(0, 230, 100, 0.28);
+      background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #1a0902;
+      border-color: rgba(var(--accent-rgb), 0.72); box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.32);
     }
-    .btn.danger { background: rgba(255, 77, 109, 0.14); border-color: rgba(255, 77, 109, 0.42); color: #ff8097; }
+    .btn.danger { background: rgba(255, 71, 87, 0.14); border-color: rgba(255, 71, 87, 0.44); color: #ff8090; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
     .chip-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
@@ -209,95 +254,87 @@
       flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 11px; font-weight: 800; cursor: pointer;
     }
-    .chip.active { background: rgba(0, 230, 100, 0.2); border-color: rgba(0, 230, 100, 0.55); color: var(--green-2); }
+    .chip.active { background: rgba(var(--accent-rgb), 0.24); border-color: rgba(var(--accent-rgb), 0.62); color: var(--amber); }
     .inp, textarea {
       width: 100%; padding: 10px 12px; border-radius: 13px;
-      background: rgba(5, 11, 9, 0.9); border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(10, 7, 5, 0.92); border: 1px solid var(--border);
       color: var(--text); font-size: 13px; outline: none;
     }
-    .inp:focus, textarea:focus { border-color: var(--green); }
+    .inp:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12); }
 
     /* ===== FLOATING ADD FAB ===== */
     .fab {
       position: fixed; right: max(18px, calc(50% - 232px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-      z-index: 85; width: 54px; height: 54px; border-radius: 19px; border: 1px solid rgba(52, 255, 160, 0.65);
-      background: linear-gradient(135deg, #00f06a, #00bf55); color: #03150b;
+      z-index: 85; width: 54px; height: 54px; border-radius: 19px; border: 1px solid rgba(var(--accent-rgb), 0.78);
+      background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #190802;
       font-size: 28px; font-weight: 900; display: grid; place-items: center; cursor: pointer;
-      box-shadow: 0 12px 30px rgba(0, 230, 100, 0.42);
+      box-shadow: 0 12px 30px rgba(var(--accent-rgb), 0.45);
     }
 
-    /* ===== CUSTOM BOTTOM SHEET MODAL (ZERO UGLY ANDROID SYSTEM POPUPS!) ===== */
+    /* ===== CUSTOM BOTTOM SHEET MODALS ===== */
     .sheet-bg {
-      position: fixed; inset: 0; z-index: 150; background: rgba(2, 6, 4, 0.78); backdrop-filter: blur(8px);
+      position: fixed; inset: 0; z-index: 150; background: rgba(5, 3, 2, 0.80); backdrop-filter: blur(8px);
       display: flex; align-items: flex-end; justify-content: center;
     }
     .sheet {
-      width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto;
-      background: #09130f; border: 1px solid rgba(0, 230, 100, 0.34); border-bottom: 0;
+      width: 100%; max-width: 500px; max-height: 89vh; overflow-y: auto;
+      background: #120d0a; border: 1px solid rgba(var(--accent-rgb), 0.38); border-bottom: 0;
       border-radius: 26px 26px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px));
-      box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.75);
+      box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.78);
     }
-    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.18); margin: 0 auto 12px; }
+    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: rgba(255, 190, 120, 0.24); margin: 0 auto 12px; }
 
-    /* CUSTOM TIME STEPPER (NO UGLY ANDROID CLOCK DIALOG!) */
+    /* CUSTOM TIME STEPPER */
     .time-picker-box {
       display: flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 10px; border-radius: 16px; background: rgba(4, 10, 8, 0.85);
-      border: 1px solid rgba(0, 230, 100, 0.25); margin-bottom: 8px;
+      padding: 10px; border-radius: 16px; background: rgba(10, 7, 5, 0.88);
+      border: 1px solid rgba(var(--accent-rgb), 0.28); margin-bottom: 8px;
     }
     .tp-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .tp-btn {
       width: 44px; height: 28px; border-radius: 9px; border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.06); color: var(--green-2); font-size: 15px; font-weight: 900; cursor: pointer;
+      background: rgba(var(--accent-rgb), 0.12); color: var(--amber); font-size: 15px; font-weight: 900; cursor: pointer;
     }
     .tp-val { font-size: 26px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
-
     .wd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 9px; }
     .wd-btn {
       padding: 7px 0; border-radius: 10px; border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04); color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
     }
-    .wd-btn.on { background: rgba(0, 230, 100, 0.22); border-color: rgba(0, 230, 100, 0.6); color: var(--green-2); }
-
+    .wd-btn.on { background: rgba(var(--accent-rgb), 0.26); border-color: rgba(var(--accent-rgb), 0.65); color: var(--amber); }
     .date-preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
     .dp-btn {
       padding: 7px 4px; border-radius: 10px; border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 10.5px; font-weight: 800; cursor: pointer;
     }
-    .dp-btn.on { background: rgba(0, 230, 100, 0.2); border-color: rgba(0, 230, 100, 0.55); color: var(--green-2); }
-
-    .focus-clock {
-      text-align: center; font-size: 46px; font-weight: 900; color: var(--green-2);
-      font-variant-numeric: tabular-nums; letter-spacing: 1px; margin: 8px 0 12px;
-    }
     .swatch-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); cursor: pointer; }
 
-    /* TOAST & BOTTOM DOCK */
+    /* TOAST & 5-TAB BOTTOM DOCK */
     .toast {
       position: fixed; top: calc(68px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 220;
-      padding: 8px 15px; border-radius: 999px; background: rgba(5, 14, 10, 0.96);
-      border: 1px solid rgba(0, 230, 100, 0.55); color: var(--green-2); font-size: 11.5px; font-weight: 800;
+      padding: 8px 15px; border-radius: 999px; background: rgba(18, 12, 8, 0.96);
+      border: 1px solid rgba(var(--accent-rgb), 0.6); color: var(--amber); font-size: 11.5px; font-weight: 800;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .toast.show { opacity: 1; }
     .dock {
-      position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-      max-width: 476px; margin: 0 auto; z-index: 90;
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      max-width: 480px; margin: 0 auto; z-index: 90;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px;
       padding: 6px; border-radius: 24px;
-      background: rgba(9, 17, 14, 0.92); backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+      background: rgba(16, 12, 9, 0.94); backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 165, 90, 0.14); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
     }
     .dock-btn {
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      padding: 8px 4px; border-radius: 17px; border: 1px solid transparent;
-      background: transparent; color: var(--muted); font-size: 10px; font-weight: 800; cursor: pointer;
+      min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 8px 2px; border-radius: 16px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 9.5px; font-weight: 800; cursor: pointer;
     }
-    .dock-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .dock-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; }
     .dock-btn.active {
-      background: linear-gradient(155deg, rgba(0, 230, 100, 0.24), rgba(6, 214, 160, 0.08));
-      border-color: rgba(0, 230, 100, 0.5); color: var(--green-2);
+      background: linear-gradient(155deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.10));
+      border-color: rgba(var(--accent-rgb), 0.56); color: var(--amber);
     }
   </style>
 </head>
@@ -307,13 +344,22 @@
       <img src="icon-192.png" alt="M11" />
       <div>
         <div class="b-title">Meleven <span>Plan</span></div>
-        <div id="topDateSub" class="b-sub">Kişisel Plan &amp; Bildirim Takibi</div>
+        <div id="topDateSub" class="b-sub">Planlama · E-Posta · Bildirim Kasası</div>
       </div>
     </div>
     <span id="topActiveCount" class="pill">0 Aktif</span>
   </header>
 
   <div id="toast" class="toast"></div>
+
+  <!-- NATIVE APK UPGRADE BANNER (shown ONLY if older v14 APK needs 1-tap upgrade for IMAP & 7-day Notification Listener!) -->
+  <div id="apkUpgradeBanner" class="banner hidden">
+    <div class="banner-txt">
+      ⚡ E-Posta &amp; 7 Günlük Bildirim Kasası Hazır!
+      <span>Tek dokunuşla yeni v15 APK'yı kur (verilerin silinmez)</span>
+    </div>
+    <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="installNativeApk()">⬆ Yükle</button>
+  </div>
 
   <!-- ==================== TAB 1: BUGÜN (GÜNLÜK AKIŞ & TAKVİM) ==================== -->
   <section id="pane-today">
@@ -328,7 +374,7 @@
         </div>
         <div class="hero-meta">
           <h2 id="heroGreeting">Bugünün Akışı</h2>
-          <p id="heroSub">Bugün için plan oluşturmak için + tuşuna bas.</p>
+          <p id="heroSub">Plan eklemek için + butonuna dokun.</p>
         </div>
       </div>
       <div id="nextAlarmBar" class="next-alarm-bar">
@@ -337,14 +383,13 @@
       </div>
       <div class="stat-strip">
         <div class="stat-mini"><strong id="stTodayRem">0</strong><span>KALAN</span></div>
-        <div class="stat-mini"><strong id="stAlarmsOn">0</strong><span>BİLDİRİM</span></div>
-        <div class="stat-mini"><strong id="stTotalDone">0</strong><span>TAMAMLANAN</span></div>
+        <div class="stat-mini"><strong id="stMailUnread">0</strong><span>E-POSTA</span></div>
+        <div class="stat-mini"><strong id="stVaultCnt">0</strong><span>7G BİLDİRİM</span></div>
       </div>
     </div>
 
     <div id="dayStrip" class="day-strip"></div>
 
-    <!-- ONE-TAP QUICK PLAN TEMPLATES -->
     <div class="tpl-row">
       <button class="tpl-pill" onclick="openTemplate('💧 Su İç', 'habit', 'daily', ['10:00','14:00','18:00','21:00'])">💧 Su Hatırlat</button>
       <button class="tpl-pill" onclick="openTemplate('📚 Ders / Çalışma', 'work', 'daily', ['19:00'])">📚 Ders Planla</button>
@@ -362,7 +407,7 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 2: GÖREVLER, EKSİKLER & NOTLAR ==================== -->
+  <!-- ==================== TAB 2: PLANLAR, EKSİKLER & NOTLAR ==================== -->
   <section id="pane-all" class="hidden">
     <div class="card">
       <div class="kicker">📋 TÜM PLANLAR, EKSİKLER &amp; NOTLAR</div>
@@ -385,66 +430,118 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: BİLDİRİM TAKİP MERKEZİ ==================== -->
-  <section id="pane-notifs" class="hidden">
+  <!-- ==================== TAB 3: ÇOKLU E-POSTA MERKEZİ (2-3+ HESAP AYNI ANDA!) ==================== -->
+  <section id="pane-mail" class="hidden">
     <div class="card glow">
       <div class="kicker">
-        <span>🔔 YAKLAŞAN BİLDİRİMLER</span>
-        <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendTestNotif()">🔊 Test Et</button>
+        <span>📧 ÇOKLU E-POSTA KUTUSU</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="syncEmailsNow(false)">🔄 Yenile</button>
+          <button class="btn primary" style="padding:4px 9px;font-size:10.5px;" onclick="openMailAddModal()">+ Hesap</button>
+        </div>
       </div>
-      <div id="upcomingNotifList" style="font-size:12px;color:var(--muted);">Zamanlanmış bildirim bulunmuyor.</div>
+
+      <div id="mailAccBar" class="chip-bar"></div>
+      <input id="inpMailSearch" class="inp" type="search" placeholder="E-postalarda gönderen veya konu ara..." oninput="renderEmails()" style="margin-bottom:9px;" />
+      <div id="mailSyncInfo" style="font-size:11px;color:var(--sec);margin-bottom:8px;">Bağlı e-posta hesapların anlık olarak buraya düşer.</div>
+      <div id="mailList"></div>
     </div>
 
     <div class="card">
-      <div class="kicker">
-        <span>📜 BİLDİRİM GEÇMİŞİ</span>
-        <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="clearHistory()">Temizle</button>
-      </div>
-      <div id="notifHistoryList" style="font-size:12px;color:var(--muted);">Henüz tetiklenen bildirim yok.</div>
+      <div class="kicker">🔗 BAĞLI HESAPLARIN (SINIRSIZ)</div>
+      <div id="mailAccountsList" style="font-size:12px;color:var(--muted);">Henüz e-posta hesabı eklenmedi. Yukarıdaki <strong>+ Hesap</strong> butonundan 2-3 farklı e-posta hesabını aynı anda bağlayabilirsin!</div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 7 GÜNLÜK TELEFON BİLDİRİM KASASI & ALARMLAR ==================== -->
+  <section id="pane-notifs" class="hidden">
+    <div class="seg-tabs">
+      <button id="segNotifVault" class="seg-t active" onclick="switchNotifSub('vault')">📥 Telefon Bildirimleri (7 Gün)</button>
+      <button id="segNotifAlarms" class="seg-t" onclick="switchNotifSub('alarms')">⏰ Plan Alarmları</button>
     </div>
 
-    <div class="card">
-      <div class="kicker">📲 TELEFON BİLDİRİM İZİNLERİ</div>
-      <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
-        Uygulama kapalıyken bile bildirimlerin tam vaktinde üst bildirim çubuğundan düşmesi için sistem bildirimlerini açık tut.
+    <!-- SUB-VIEW A: 7-DAY CAPTURED PHONE NOTIFICATIONS VAULT -->
+    <div id="sub-vault">
+      <div id="notifListenerBanner" class="banner hidden">
+        <div class="banner-txt">
+          🔔 Telefon Bildirim Kasası Kapalı
+          <span>WhatsApp, Instagram, Banka, SMS tüm bildirimlerin 7 gün burada saklanması için izni aç</span>
+        </div>
+        <button class="btn primary" style="padding:7px 11px;font-size:11px;white-space:nowrap;" onclick="openListenerPerm()">İzni Aç</button>
       </div>
-      <div class="grid2">
-        <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim Ayarları</button>
-        <button class="btn" onclick="resyncAllAlarms()">🔄 Alarmları Yenile</button>
+
+      <div class="card glow">
+        <div class="kicker">
+          <span>📥 GELEN BİLDİRİMLER (7 GÜNDE OTO SİLİNİR)</span>
+          <div style="display:flex;gap:5px;">
+            <button class="btn" style="padding:4px 8px;font-size:10.5px;" onclick="refreshCapturedNotifs()">↻</button>
+            <button class="btn danger" style="padding:4px 8px;font-size:10.5px;" onclick="clearVault()">Temizle</button>
+          </div>
+        </div>
+        <input id="inpVaultSearch" class="inp" type="search" placeholder="Bildirimlerde uygulama, kişi veya mesaj ara..." oninput="renderVault()" style="margin-bottom:8px;" />
+        <div id="vaultAppChips" class="chip-bar"></div>
+        <div id="vaultList"></div>
+      </div>
+    </div>
+
+    <!-- SUB-VIEW B: PLANNED REMINDERS & HISTORY -->
+    <div id="sub-alarms" class="hidden">
+      <div class="card glow">
+        <div class="kicker">
+          <span>⏰ YAKLAŞAN PLAN ALARMLARI</span>
+          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendTestNotif()">🔊 Test Et</button>
+        </div>
+        <div id="upcomingNotifList" style="font-size:12px;color:var(--muted);">Zamanlanmış alarm yok.</div>
+      </div>
+
+      <div class="card">
+        <div class="kicker">
+          <span>📜 ÇALAN ALARM GEÇMİŞİ</span>
+          <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="clearHistory()">Temizle</button>
+        </div>
+        <div id="notifHistoryList" style="font-size:12px;color:var(--muted);">Henüz tetiklenen alarm yok.</div>
+      </div>
+
+      <div class="card">
+        <div class="grid2">
+          <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim İzni</button>
+          <button class="btn" onclick="resyncAllAlarms()">🔄 Alarmları Yenile</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TAB 4: ODAK & AYARLAR ==================== -->
+  <!-- ==================== TAB 5: TEMA & AYARLAR ==================== -->
   <section id="pane-settings" class="hidden">
-    <div class="card">
-      <div class="kicker">🎯 ODAK SAYACI (POMODORO)</div>
-      <div id="focusClock" class="focus-clock">25:00</div>
-      <div class="grid3" style="margin-bottom:8px;">
-        <button class="btn" onclick="setFocusMins(15)">15 dk</button>
-        <button class="btn" onclick="setFocusMins(25)">25 dk</button>
-        <button class="btn" onclick="setFocusMins(45)">45 dk</button>
+    <div class="card glow">
+      <div class="kicker">🎨 TEMA &amp; RENK STÜDYOSU</div>
+      <div class="grid3" style="margin-bottom:10px;">
+        <button class="btn" onclick="applyPlanPreset('#ff6a00','#ffa048','#ffbe55','#070606','#0f0b09')">🟠 Turuncu</button>
+        <button class="btn" onclick="applyPlanPreset('#f59e0b','#fbbf24','#fde68a','#080705','#120e07')">🟡 Amber</button>
+        <button class="btn" onclick="applyPlanPreset('#00e664','#5ef7a0','#86efac','#050907','#08120c')">🟢 Zümrüt</button>
+        <button class="btn" onclick="applyPlanPreset('#4ef2c8','#98ffe6','#22d3ee','#050c10','#08151b')">🩵 Aqua Cam</button>
+        <button class="btn" onclick="applyPlanPreset('#a855f7','#d8b4fe','#e9d5ff','#08050f','#110a1d')">🟣 Mor</button>
+        <button class="btn" onclick="applyPlanPreset('#f43f5e','#fda4af','#fecdd3','#0c0507','#16090c')">🔴 Kızıl</button>
       </div>
-      <div class="grid2">
-        <button id="btnFocusToggle" class="btn primary" onclick="toggleFocus()">▶ Başlat</button>
-        <button class="btn" onclick="resetFocus()">↺ Sıfırla</button>
+      <div class="row">
+        <span>Özel Vurgu Rengi</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input id="inpThemeCol" type="color" value="#ff6a00" oninput="setTheme(this.value)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid var(--border-hi);" />
+          <button class="btn" style="padding:6px 10px;" onclick="resetPlanTheme()">↺ Varsayılan</button>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <span>Arka Plan Tonu</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn" style="padding:6px 9px;" onclick="setPlanBg('#070606','#0f0b09')">Karbon</button>
+          <button class="btn" style="padding:6px 9px;" onclick="setPlanBg('#050914','#0a1224')">Gece</button>
+          <button class="btn" style="padding:6px 9px;" onclick="setPlanBg('#000000','#040404')">OLED</button>
+        </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="kicker">⚙️ UYGULAMA AYARLARI</div>
-      <div class="row">
-        <span>🎨 Tema Vurgu Rengi</span>
-        <input id="inpThemeCol" type="color" value="#00e664" oninput="setTheme(this.value)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid rgba(0,230,100,0.45);" />
-      </div>
-      <div class="swatch-row">
-        <span class="swatch" style="background:#00e664;" onclick="setTheme('#00e664')"></span>
-        <span class="swatch" style="background:#06d6a0;" onclick="setTheme('#06d6a0')"></span>
-        <span class="swatch" style="background:#38bdf8;" onclick="setTheme('#38bdf8')"></span>
-        <span class="swatch" style="background:#a855f7;" onclick="setTheme('#a855f7')"></span>
-        <span class="swatch" style="background:#ff4d6d;" onclick="setTheme('#ff4d6d')"></span>
-        <span class="swatch" style="background:#f59e0b;" onclick="setTheme('#f59e0b')"></span>
-      </div>
+      <div class="kicker">⚙️ BİLDİRİM &amp; UYGULAMA AYARLARI</div>
       <div class="row">
         <span>📳 Bildirimlerde Titreşim</span>
         <input id="chkDefVib" type="checkbox" checked onchange="savePrefs()" />
@@ -461,10 +558,10 @@
         <button class="btn" onclick="exportBackup()">📤 Yedek Kopyala</button>
         <button class="btn" onclick="importBackup()">📥 Yedek Yükle</button>
       </div>
-      <div id="otaStatusTxt" style="font-size:11px;color:var(--green-2);margin-top:10px;min-height:15px;"></div>
+      <div id="otaStatusTxt" style="font-size:11px;color:var(--amber);margin-top:10px;min-height:15px;"></div>
       <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
-        <span>Meleven Plan · Bağımsız Mobil Uygulama</span>
-        <strong id="verLabel" style="color:var(--green-2);">v16.2</strong>
+        <span>Meleven Plan · Turuncu-Siyah</span>
+        <strong id="verLabel" style="color:var(--amber);">v17.0</strong>
       </div>
     </div>
   </section>
@@ -472,7 +569,7 @@
   <!-- FLOATING + BUTTON -->
   <button class="fab" onclick="openComposer()" title="Yeni Plan Ekle">+</button>
 
-  <!-- CUSTOM BOTTOM SHEET PLAN COMPOSER -->
+  <!-- BOTTOM SHEET 1: PLAN COMPOSER -->
   <div id="composerBg" class="sheet-bg hidden" onclick="if(event.target===this)closeComposer()">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -480,7 +577,6 @@
         <span id="compHeading">✨ YENİ PLAN / HATIRLATMA</span>
         <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeComposer()">✕</button>
       </div>
-
       <input id="fTitle" class="inp" placeholder="Ne planlıyorsun? (örn: İlaç al, Ders çalış, Toplantı)" style="margin-bottom:8px;" />
       <textarea id="fNote" rows="2" placeholder="Ek açıklama / detay (isteğe bağlı)..." style="margin-bottom:10px;resize:none;"></textarea>
 
@@ -500,14 +596,13 @@
       </div>
 
       <div id="alarmFieldsBox">
-        <!-- CUSTOM TOUCH-FRIENDLY TIME STEPPER -->
         <div class="time-picker-box">
           <div class="tp-col">
             <button class="tp-btn" type="button" onclick="stepTime('h', 1)">+</button>
             <div id="tpH" class="tp-val">18</div>
             <button class="tp-btn" type="button" onclick="stepTime('h', -1)">−</button>
           </div>
-          <div style="font-size:26px;font-weight:900;color:var(--green);">:</div>
+          <div style="font-size:26px;font-weight:900;color:var(--accent);">:</div>
           <div class="tp-col">
             <button class="tp-btn" type="button" onclick="stepTime('m', 5)">+</button>
             <div id="tpM" class="tp-val">00</div>
@@ -515,14 +610,12 @@
           </div>
           <button class="btn primary" type="button" style="margin-left:6px;" onclick="addPickedTime()">+ Saat Ekle</button>
         </div>
-
         <div class="chip-bar" style="margin-bottom:6px;">
           <button class="chip" type="button" onclick="addQuickTime('08:30')">08:30</button>
           <button class="chip" type="button" onclick="addQuickTime('12:00')">12:00</button>
           <button class="chip" type="button" onclick="addQuickTime('15:00')">15:00</button>
           <button class="chip" type="button" onclick="addQuickTime('18:00')">18:00</button>
           <button class="chip" type="button" onclick="addQuickTime('21:00')">21:00</button>
-          <button class="chip" type="button" onclick="addQuickTime('23:00')">23:00</button>
         </div>
         <div id="pickedTimesBox" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
 
@@ -533,7 +626,6 @@
           <button class="chip" data-r="weekdays" onclick="pickRepeat('weekdays', this)">💼 Hafta İçi</button>
           <button class="chip" data-r="custom" onclick="pickRepeat('custom', this)">🗓 Özel Günler</button>
         </div>
-
         <div id="customDaysWrap" class="wd-grid hidden">
           <button class="wd-btn" data-d="1" type="button" onclick="toggleWd(this)">Pzt</button>
           <button class="wd-btn" data-d="2" type="button" onclick="toggleWd(this)">Sal</button>
@@ -543,7 +635,6 @@
           <button class="wd-btn" data-d="6" type="button" onclick="toggleWd(this)">Cmt</button>
           <button class="wd-btn" data-d="0" type="button" onclick="toggleWd(this)">Paz</button>
         </div>
-
         <div id="onceDateWrap" style="margin-bottom:9px;">
           <div class="date-preset-row">
             <button class="dp-btn" type="button" onclick="pickDateOffset(0)">Bugün</button>
@@ -567,12 +658,51 @@
           <input id="fAutoDel" type="checkbox" />
         </div>
       </div>
-
       <button class="btn primary" style="width:100%;padding:12px;font-size:13.5px;" onclick="savePlan()">💾 Planı Kaydet</button>
     </div>
   </div>
 
-  <!-- BOTTOM 4-TAB NAVIGATION (NO PC CONNECT / NO BAĞLAN TAB!) -->
+  <!-- BOTTOM SHEET 2: ADD EMAIL ACCOUNT (MULTI-ACCOUNT IMAP) -->
+  <div id="mailAddBg" class="sheet-bg hidden" onclick="if(event.target===this)closeMailAddModal()">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="kicker">
+        <span>📧 E-POSTA HESABI BAĞLA</span>
+        <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailAddModal()">✕</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
+        Gmail, Outlook, Hotmail, Yahoo, iCloud veya Yandex hesabını bağlayabilirsin (2–3+ hesap aynı anda!).<br/>
+        <strong style="color:var(--amber);">Gmail için:</strong> Google Hesabı → Güvenlik → <em>Uygulama Şifreleri</em>'nden 16 haneli şifre oluşturup aşağıya yaz.
+      </div>
+      <input id="mAccEmail" class="inp" type="email" placeholder="E-posta adresi (örn: adin@gmail.com)" style="margin-bottom:8px;" />
+      <input id="mAccPass" class="inp" type="password" placeholder="Uygulama Şifresi (16 haneli veya IMAP şifresi)" style="margin-bottom:8px;" />
+      <input id="mAccLabel" class="inp" placeholder="Etiket (örn: Kişisel, İş, Okul)" style="margin-bottom:8px;" />
+      <div class="row" style="margin-bottom:8px;">
+        <span>🎨 Hesap Rengi</span>
+        <input id="mAccColor" type="color" value="#ff6a00" style="width:40px;height:30px;border-radius:9px;background:none;border:1px solid var(--border-hi);" />
+      </div>
+      <input id="mAccHost" class="inp" placeholder="Özel IMAP Sunucu (boş bırak = Gmail/Outlook oto)" style="margin-bottom:10px;" />
+      <div id="mailAddStatus" style="font-size:11.5px;color:var(--amber);margin-bottom:8px;min-height:16px;"></div>
+      <button id="btnSubmitMailAcc" class="btn primary" style="width:100%;padding:12px;" onclick="submitMailAccount()">🔗 Test Et ve Bağla</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 3: EMAIL READER -->
+  <div id="mailReadBg" class="sheet-bg hidden" onclick="if(event.target===this)closeMailReader()">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="kicker">
+        <span id="mrAccLbl">📧 E-POSTA</span>
+        <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeMailReader()">✕</button>
+      </div>
+      <h3 id="mrSubj" style="font-size:15px;font-weight:900;margin-bottom:5px;line-height:1.3;"></h3>
+      <div id="mrMeta" style="font-size:11px;color:var(--sec);margin-bottom:12px;"></div>
+      <div id="mrBody" style="font-size:12.5px;line-height:1.55;color:var(--text);white-space:pre-wrap;word-break:break-word;padding:12px;border-radius:14px;background:rgba(10,7,5,0.85);border:1px solid var(--border);max-height:52vh;overflow-y:auto;">Yükleniyor...</div>
+      <button class="btn primary" style="width:100%;margin-top:10px;" onclick="turnEmailIntoPlan()">📌 Bu E-Postayı Plana Dönüştür</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM 5-TAB NAVIGATION -->
   <nav class="dock">
     <button class="dock-btn active" data-t="today" onclick="switchTab('today')">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -582,13 +712,17 @@
       <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
       <span>Planlar</span>
     </button>
+    <button class="dock-btn" data-t="mail" onclick="switchTab('mail')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><polyline points="22,6 12,13 2,6"/></svg>
+      <span>E-Posta</span>
+    </button>
     <button class="dock-btn" data-t="notifs" onclick="switchTab('notifs')">
       <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      <span>Bildirimler</span>
+      <span>Bildirim</span>
     </button>
     <button class="dock-btn" data-t="settings" onclick="switchTab('settings')">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-      <span>Odak &amp; Ayar</span>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      <span>Ayarlar</span>
     </button>
   </nav>
 
@@ -597,6 +731,7 @@
     const HIST_KEY = "meleven_plan_v2_history";
     const PREFS_KEY = "meleven_plan_v2_prefs";
     const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+    const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
     const CAT_META = {
       personal: { label: "👤 Kişisel", cls: "" },
       urgent:   { label: "🔥 Acil", cls: "prio-urgent" },
@@ -611,32 +746,31 @@
     const isoOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     const todayIso = () => isoOf(new Date());
 
-    let plans = [];
-    let historyLog = [];
-    let prefs = { accent: "#00e664", sound: true, vibrate: true };
-    try { plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { plans = []; }
-    try { historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { historyLog = []; }
-    try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch {}
+    let plans = [], historyLog = [];
+    let prefs = { accent: "#ff6a00", sound: true, vibrate: true };
+    try { plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch {}
+    try { historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch {}
+    try {
+      const sp = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      if (sp.accent && sp.accent.toLowerCase() === "#00e664") sp.accent = "#ff6a00"; // migrate old green default to Blaze Orange!
+      prefs = Object.assign(prefs, sp);
+    } catch {}
 
     let selectedDate = todayIso();
     let activeFilter = "all";
-    let editId = null;
-    let draftCat = "personal";
-    let draftRepeat = "once";
-    let draftTone = "chime";
-    let draftTimes = [];
-    let tpHour = 18, tpMin = 0;
-    let toastTmr = null;
-    let firedSlots = new Set();
+    let notifSubTab = "vault";
+    let mailAccounts = [], allEmails = [], activeMailAcc = "all", readingMail = null;
+    let vaultItems = [], activeVaultApp = "all";
 
-    let focusTotalSec = 25 * 60, focusRemSec = 25 * 60, focusRunning = false, focusInt = null;
+    let editId = null, draftCat = "personal", draftRepeat = "once", draftTone = "chime", draftTimes = [];
+    let tpHour = 18, tpMin = 0, toastTmr = null, firedSlots = new Set();
 
     function say(msg) {
       const t = $("toast");
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(toastTmr);
-      toastTmr = setTimeout(() => t.classList.remove("show"), 2600);
+      toastTmr = setTimeout(() => t.classList.remove("show"), 2700);
     }
 
     function persist() {
@@ -647,33 +781,307 @@
     }
 
     function switchTab(tab) {
-      const valid = ["today", "all", "notifs", "settings"];
+      const valid = ["today", "all", "mail", "notifs", "settings"];
       const target = valid.includes(tab) ? tab : "today";
       valid.forEach(k => $("pane-" + k).classList.toggle("hidden", k !== target));
       document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === target));
+      if (target === "mail") { loadNativeEmailsFromCache(); syncEmailsNow(false); }
+      if (target === "notifs") refreshCapturedNotifs();
       renderEverything();
     }
 
-    // Legacy OTA validator & Android bridge compatibility aliases (keeps silent zero-APK OTA working on APK v14.0!)
+    // Legacy OTA validator compatibility aliases (guarantees zero-error OTA on v14 APK!)
     function switchMobTab(tab) { switchTab(tab); }
     function toggleCepRail() {}
     window.switchMobTab = switchMobTab;
     window.toggleCepRail = toggleCepRail;
 
-    // Android OTA live status callback
     window.onAndroidOtaStatus = function(state, msg, ver) {
       if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
       if ($("verLabel") && ver) $("verLabel").textContent = "v" + ver;
+      if (state === "apk_needed") $("apkUpgradeBanner")?.classList.remove("hidden");
+      if (msg) say(msg);
+    };
+    window.onAndroidApkProgress = function(pct, msg) {
+      if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
       if (msg) say(msg);
     };
 
+    function installNativeApk() {
+      if (window.M11Android && window.M11Android.installLatestApkNow) {
+        window.M11Android.installLatestApkNow();
+        say("⬇️ Yeni APK indiriliyor...");
+      } else {
+        say("Güncelleme sadece Android uygulamasında çalışır.");
+      }
+    }
+
+    // ===== 7-DAY CAPTURED PHONE NOTIFICATIONS VAULT =====
+    function switchNotifSub(sub) {
+      notifSubTab = sub;
+      $("segNotifVault").classList.toggle("active", sub === "vault");
+      $("segNotifAlarms").classList.toggle("active", sub === "alarms");
+      $("sub-vault").classList.toggle("hidden", sub !== "vault");
+      $("sub-alarms").classList.toggle("hidden", sub !== "alarms");
+      if (sub === "vault") refreshCapturedNotifs();
+      else renderAlarms();
+    }
+
+    function openListenerPerm() {
+      if (window.M11Android && window.M11Android.openNotificationListenerSettings) {
+        window.M11Android.openNotificationListenerSettings();
+      } else {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        say("Bu özellik için üstteki 'Yükle' butonundan v15 APK'yı kur!");
+      }
+    }
+
+    function refreshCapturedNotifs() {
+      if (window.M11Android && window.M11Android.getCapturedNotificationsJson) {
+        try {
+          const enabled = window.M11Android.isNotificationListenerEnabled && window.M11Android.isNotificationListenerEnabled();
+          $("notifListenerBanner").classList.toggle("hidden", !!enabled);
+          vaultItems = JSON.parse(window.M11Android.getCapturedNotificationsJson() || "[]");
+        } catch { vaultItems = []; }
+      } else {
+        $("notifListenerBanner").classList.remove("hidden");
+      }
+      renderVault();
+    }
+
+    window.onNativeNotifsUpdated = function() {
+      refreshCapturedNotifs();
+      renderTodayStats();
+    };
+
+    function deleteVaultItem(id) {
+      vaultItems = vaultItems.filter(x => x.id !== id);
+      if (window.M11Android && window.M11Android.deleteCapturedNotification) {
+        try { window.M11Android.deleteCapturedNotification(id); } catch {}
+      }
+      renderVault();
+      renderTodayStats();
+    }
+
+    function clearVault() {
+      vaultItems = [];
+      if (window.M11Android && window.M11Android.clearCapturedNotifications) {
+        try { window.M11Android.clearCapturedNotifications(); } catch {}
+      }
+      renderVault();
+      renderTodayStats();
+      say("Bildirim kasası temizlendi ✓");
+    }
+
+    function setVaultApp(app) {
+      activeVaultApp = app;
+      renderVault();
+    }
+
+    function fmtRelTime(ts) {
+      const d = new Date(ts);
+      const diffMin = Math.floor((Date.now() - ts) / 60000);
+      if (diffMin < 1) return "Az önce";
+      if (diffMin < 60) return `${diffMin} dk önce`;
+      const hm = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+      if (isoOf(d) === todayIso()) return `Bugün ${hm}`;
+      return `${d.getDate()}.${d.getMonth()+1} ${hm}`;
+    }
+
+    function fmtDaysLeft(ts) {
+      const remMs = (ts + SEVEN_DAYS_MS) - Date.now();
+      const days = Math.max(0, Math.ceil(remMs / 86400000));
+      return days <= 1 ? "Bugün silinir" : `${days} gün saklanır`;
+    }
+
+    function renderVault() {
+      const now = Date.now();
+      const alive = vaultItems.filter(x => (now - (x.ts || 0)) <= SEVEN_DAYS_MS);
+      const apps = Array.from(new Set(alive.map(x => x.app || "Uygulama"))).slice(0, 12);
+      $("vaultAppChips").innerHTML = [
+        `<button class="chip ${activeVaultApp === "all" ? "active" : ""}" onclick="setVaultApp('all')">Tümü (${alive.length})</button>`,
+        ...apps.map(a => `<button class="chip ${activeVaultApp === a ? "active" : ""}" onclick="setVaultApp('${esc(a).replace(/'/g,"\\'")}')">${esc(a)}</button>`)
+      ].join("");
+
+      const q = ($("inpVaultSearch")?.value || "").trim().toLowerCase();
+      const shown = alive.filter(x => {
+        if (activeVaultApp !== "all" && (x.app || "Uygulama") !== activeVaultApp) return false;
+        if (q && !(x.title||"").toLowerCase().includes(q) && !(x.body||"").toLowerCase().includes(q) && !(x.app||"").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      $("vaultList").innerHTML = shown.length
+        ? shown.map(n => `
+            <div class="plan-card">
+              <div class="p-body">
+                <div class="p-title">${esc(n.title || n.app)}</div>
+                ${n.body ? `<div class="p-note">${esc(n.body)}</div>` : ""}
+                <div class="p-tags">
+                  <span class="tag time">📱 ${esc(n.app || "Bildirim")}</span>
+                  <span class="tag">${fmtRelTime(n.ts)}</span>
+                  <span class="tag exp">⏳ ${fmtDaysLeft(n.ts)}</span>
+                </div>
+              </div>
+              <div class="p-acts">
+                <button class="mini-btn del" onclick="deleteVaultItem('${esc(n.id)}')" title="Sil">✕</button>
+              </div>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:22px 10px;color:var(--muted);font-size:12px;">Henüz yakalanan telefon bildirimi yok.<br/>Bildirim izni açık olduğunda tüm bildirimler 7 gün boyunca burada saklanır.</div>`;
+    }
+
+    // ===== MULTI-ACCOUNT LIVE EMAIL (2-3+ ACCOUNTS SIMULTANEOUSLY!) =====
+    function loadNativeEmailsFromCache() {
+      if (window.M11Android && window.M11Android.getEmailAccountsJson) {
+        try { mailAccounts = JSON.parse(window.M11Android.getEmailAccountsJson() || "[]"); } catch { mailAccounts = []; }
+        try { allEmails = JSON.parse(window.M11Android.getCachedEmailsJson() || "[]"); } catch { allEmails = []; }
+      }
+      renderEmails();
+    }
+
+    function syncEmailsNow(notifyNew) {
+      if (window.M11Android && window.M11Android.syncAllEmailsAsync) {
+        if (mailAccounts.length) $("mailSyncInfo").textContent = "🔄 Tüm e-posta hesapları senkronize ediliyor...";
+        window.M11Android.syncAllEmailsAsync(!!notifyNew);
+      } else {
+        $("mailSyncInfo").textContent = "E-posta senkronizasyonu için üstteki v15 APK güncellemesini kur.";
+      }
+    }
+
+    window.onNativeEmailsSynced = function(res) {
+      if (!res) return;
+      if (Array.isArray(res.emails)) allEmails = res.emails;
+      const errCnt = Array.isArray(res.errors) ? res.errors.length : 0;
+      const nowHm = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      $("mailSyncInfo").textContent = res.accountCount
+        ? `✓ ${res.accountCount} hesap senkronize edildi (${nowHm})${errCnt ? " · " + res.errors[0] : ""}`
+        : "Henüz bağlı e-posta hesabı yok — sağ üstten + Hesap'a dokun!";
+      renderEmails();
+      renderTodayStats();
+    };
+
+    function openMailAddModal() {
+      if (!window.M11Android || !window.M11Android.addEmailAccountAsync) {
+        $("apkUpgradeBanner")?.classList.remove("hidden");
+        say("Önce üstteki 'Yükle' butonundan v15 APK'yı kur!");
+        return;
+      }
+      $("mailAddStatus").textContent = "";
+      $("mAccEmail").value = "";
+      $("mAccPass").value = "";
+      $("mAccLabel").value = "";
+      $("mAccHost").value = "";
+      $("mailAddBg").classList.remove("hidden");
+    }
+    function closeMailAddModal() { $("mailAddBg").classList.add("hidden"); }
+
+    function submitMailAccount() {
+      const em = $("mAccEmail").value.trim();
+      const pw = $("mAccPass").value.trim();
+      if (!em || !pw) { $("mailAddStatus").textContent = "E-posta ve şifre gerekli!"; return; }
+      $("btnSubmitMailAcc").disabled = true;
+      $("mailAddStatus").textContent = "🔐 IMAP sunucusuna bağlanılıyor...";
+      window.M11Android.addEmailAccountAsync(em, pw, $("mAccLabel").value.trim(), $("mAccHost").value.trim(), 993, $("mAccColor").value || "#ff6a00");
+    }
+
+    window.onNativeEmailAddResult = function(res) {
+      $("btnSubmitMailAcc").disabled = false;
+      if (res && res.ok) {
+        closeMailAddModal();
+        say(`✅ ${res.message || "E-posta bağlandı!"}`);
+        loadNativeEmailsFromCache();
+        syncEmailsNow(false);
+      } else {
+        $("mailAddStatus").textContent = `⚠️ ${(res && res.error) || "Bağlanamadı"}`;
+      }
+    };
+
+    function removeMailAcc(id) {
+      if (!confirm("Bu e-posta hesabı kaldırılsın mı?")) return;
+      if (window.M11Android && window.M11Android.removeEmailAccount) window.M11Android.removeEmailAccount(id);
+      if (activeMailAcc === id) activeMailAcc = "all";
+      loadNativeEmailsFromCache();
+      say("E-posta hesabı kaldırıldı");
+    }
+
+    function pickMailAcc(id) { activeMailAcc = id; renderEmails(); }
+
+    function openMailReader(idx) {
+      const m = window._renderedEmails && window._renderedEmails[idx];
+      if (!m) return;
+      readingMail = m;
+      $("mrAccLbl").textContent = `📧 ${m.accountLabel || m.accountEmail || "E-Posta"}`;
+      $("mrSubj").textContent = m.subject || "(Konusuz)";
+      $("mrMeta").textContent = `${m.from || ""} · ${m.dateText || ""}`;
+      $("mrBody").textContent = "E-posta içeriği indiriliyor...";
+      $("mailReadBg").classList.remove("hidden");
+      if (window.M11Android && window.M11Android.fetchEmailBodyAsync) {
+        window.M11Android.fetchEmailBodyAsync(m.accountId, m.uid);
+      }
+    }
+    function closeMailReader() { $("mailReadBg").classList.add("hidden"); }
+
+    window.onNativeEmailBody = function(res) {
+      if (!res) return;
+      $("mrBody").textContent = res.ok ? (res.body || "(Boş içerik)") : `⚠️ ${res.error || "Açılamadı"}`;
+    };
+
+    function turnEmailIntoPlan() {
+      if (!readingMail) return;
+      closeMailReader();
+      openComposer(null);
+      $("fTitle").value = `📧 ${readingMail.subject || "E-Posta"}`;
+      $("fNote").value = `Gönderen: ${readingMail.fromName || readingMail.from || ""}`;
+      draftCat = "work";
+      document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === "work"));
+    }
+
+    function renderEmails() {
+      $("mailAccBar").innerHTML = [
+        `<button class="chip ${activeMailAcc === "all" ? "active" : ""}" onclick="pickMailAcc('all')">Tümü (${allEmails.length})</button>`,
+        ...mailAccounts.map(a => `<button class="chip ${activeMailAcc === a.id ? "active" : ""}" onclick="pickMailAcc('${esc(a.id)}')"><span class="acc-dot" style="background:${esc(a.color||"#ff6a00")};"></span>${esc(a.label || a.email)}</button>`)
+      ].join("");
+
+      $("mailAccountsList").innerHTML = mailAccounts.length
+        ? mailAccounts.map(a => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:6px;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12.5px;font-weight:800;color:var(--text);"><span class="acc-dot" style="background:${esc(a.color||"#ff6a00")};"></span>${esc(a.label || a.email)}</div>
+                <div style="font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.email)} · ${esc(a.host)}</div>
+              </div>
+              <button class="btn danger" style="padding:5px 8px;font-size:10.5px;" onclick="removeMailAcc('${esc(a.id)}')">Kaldır</button>
+            </div>`).join("")
+        : `Henüz e-posta hesabı bağlanmadı. <strong>+ Hesap</strong> tuşundan 2–3 e-postanı aynı anda ekle!`;
+
+      const q = ($("inpMailSearch")?.value || "").trim().toLowerCase();
+      const filtered = allEmails.filter(m => {
+        if (activeMailAcc !== "all" && m.accountId !== activeMailAcc) return false;
+        if (q && !(m.subject||"").toLowerCase().includes(q) && !(m.from||"").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      window._renderedEmails = filtered;
+      $("mailList").innerHTML = filtered.length
+        ? filtered.map((m, idx) => `
+            <div class="mail-card ${m.unread ? "unread" : ""}" style="border-left-color:${esc(m.accountColor||"#ff6a00")};" onclick="openMailReader(${idx})">
+              <div class="mail-top">
+                <div class="mail-from">${m.unread ? "● " : ""}${esc(m.fromName || m.from)}</div>
+                <div class="mail-date">${esc(m.dateText || "")}</div>
+              </div>
+              <div class="mail-subj">${esc(m.subject)}</div>
+              <div class="p-tags">
+                <span class="tag"><span class="acc-dot" style="background:${esc(m.accountColor||"#ff6a00")};"></span>${esc(m.accountLabel || m.accountEmail)}</span>
+                ${m.unread ? `<span class="tag time">Yeni</span>` : ""}
+              </div>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">${mailAccounts.length ? "Eşleşen e-posta bulunamadı." : "E-posta hesaplarını eklediğinde tüm gelen kutuların burada anlık birleşir."}</div>`;
+    }
+
+    // ===== PLANS & ALARMS =====
     function alertStyleStr() {
       if (prefs.sound && prefs.vibrate) return "sound_vibrate";
       if (prefs.vibrate) return "vibrate";
       if (prefs.sound) return "sound";
       return "silent";
     }
-
     function syncNativeAlarm(p) {
       if (!window.M11Android) return;
       try {
@@ -687,24 +1095,17 @@
         else if (p.repeat === "weekdays") wds = [1,2,3,4,5];
         else if (p.repeat === "custom") wds = p.weekdays || [];
         if (window.M11Android.schedulePlanAlarmV3) {
-          window.M11Android.schedulePlanAlarmV3(
-            p.id, p.title, JSON.stringify(dates), JSON.stringify(wds),
-            JSON.stringify(p.times), alertStyleStr(), p.tone || "chime"
-          );
+          window.M11Android.schedulePlanAlarmV3(p.id, p.title, JSON.stringify(dates), JSON.stringify(wds), JSON.stringify(p.times), alertStyleStr(), p.tone || "chime");
         } else if (window.M11Android.schedulePlanAlarm) {
           window.M11Android.schedulePlanAlarm(p.id, p.title, p.date || todayIso(), p.times[0]);
         }
       } catch {}
     }
-
     function resyncAllAlarms() {
-      if (window.M11Android && window.M11Android.resetAllNativePlanAlarms) {
-        try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
-      }
+      if (window.M11Android && window.M11Android.resetAllNativePlanAlarms) try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
       plans.forEach(syncNativeAlarm);
-      say("🔄 Tüm telefon alarmları senkronize edildi!");
+      say("🔄 Tüm plan alarmları senkronize edildi!");
     }
-
     function planOccursOn(p, dateStr) {
       if (!p.hasAlarm) return (p.date || todayIso()) === dateStr;
       if (p.repeat === "daily") return true;
@@ -714,7 +1115,6 @@
       if (p.repeat === "custom") return Array.isArray(p.weekdays) && p.weekdays.includes(wd);
       return (p.date || todayIso()) === dateStr;
     }
-
     function nextOccurrenceMs(p) {
       if (!p.hasAlarm || p.done || !Array.isArray(p.times) || !p.times.length) return null;
       const now = new Date();
@@ -726,15 +1126,14 @@
         for (const hm of p.times) {
           const [hh, mm] = hm.split(":").map(Number);
           const cand = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 0, mm || 0, 0);
-          if (cand.getTime() > now.getTime() + 1000) {
-            if (!best || cand.getTime() < best.ms) best = { ms: cand.getTime(), hm, dateStr: ds };
+          if (cand.getTime() > now.getTime() + 1000 && (!best || cand.getTime() < best.ms)) {
+            best = { ms: cand.getTime(), hm, dateStr: ds };
           }
         }
         if (best) break;
       }
       return best;
     }
-
     function fmtCountdown(msDiff) {
       const mins = Math.max(1, Math.round(msDiff / 60000));
       if (mins < 60) return `${mins} dk sonra`;
@@ -742,36 +1141,24 @@
       if (h < 24) return m ? `${h} sa ${m} dk` : `${h} saat sonra`;
       return `${Math.floor(h / 24)} gün sonra`;
     }
-
     function renderDayStrip() {
       const now = new Date();
-      const box = $("dayStrip");
       let html = "";
       for (let i = 0; i < 7; i++) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
         const ds = isoOf(d);
         const has = plans.some(p => !p.done && planOccursOn(p, ds));
-        html += `
-          <div class="day-cell ${ds === selectedDate ? "active" : ""} ${has ? "has-plan" : ""}" onclick="selectDate('${ds}')">
-            <div class="dn">${i === 0 ? "Bugün" : DAY_SHORT[d.getDay()]}</div>
-            <div class="dd">${d.getDate()}</div>
-            <div class="dot"></div>
-          </div>`;
+        html += `<div class="day-cell ${ds === selectedDate ? "active" : ""} ${has ? "has-plan" : ""}" onclick="selectDate('${ds}')"><div class="dn">${i === 0 ? "Bugün" : DAY_SHORT[d.getDay()]}</div><div class="dd">${d.getDate()}</div><div class="dot"></div></div>`;
       }
-      box.innerHTML = html;
+      $("dayStrip").innerHTML = html;
     }
-
-    function selectDate(ds) {
-      selectedDate = ds;
-      renderEverything();
-    }
-
+    function selectDate(ds) { selectedDate = ds; renderEverything(); }
     function renderPlanCard(p) {
       const cm = CAT_META[p.cat] || CAT_META.personal;
       const repTxt = p.repeat === "daily" ? "🔁 Her Gün" : (p.repeat === "weekdays" ? "💼 Hafta İçi" : (p.repeat === "custom" ? "🗓 Özel" : (p.date || "")));
       return `
         <div class="plan-card ${cm.cls} ${p.done ? "done" : ""}">
-          <button class="done-ring" onclick="toggleDone('${p.id}')" title="Tamamla">${p.done ? "✓" : ""}</button>
+          <button class="done-ring" onclick="toggleDone('${p.id}')">${p.done ? "✓" : ""}</button>
           <div class="p-body" onclick="openComposer('${p.id}')">
             <div class="p-title">${esc(p.title)}</div>
             ${p.note ? `<div class="p-note">${esc(p.note)}</div>` : ""}
@@ -782,55 +1169,39 @@
             </div>
           </div>
           <div class="p-acts">
-            <button class="mini-btn" onclick="openComposer('${p.id}')" title="Düzenle">✎</button>
-            <button class="mini-btn del" onclick="deletePlan('${p.id}')" title="Sil">✕</button>
+            <button class="mini-btn" onclick="openComposer('${p.id}')">✎</button>
+            <button class="mini-btn del" onclick="deletePlan('${p.id}')">✕</button>
           </div>
         </div>`;
     }
-
+    function renderTodayStats() {
+      const dayItems = plans.filter(p => planOccursOn(p, selectedDate));
+      $("stTodayRem").textContent = String(dayItems.filter(x => !x.done).length);
+      $("stMailUnread").textContent = String(allEmails.filter(m => m.unread).length || allEmails.length);
+      $("stVaultCnt").textContent = String(vaultItems.length);
+    }
     function renderToday() {
       renderDayStrip();
       const dayItems = plans.filter(p => planOccursOn(p, selectedDate));
       dayItems.sort((a, b) => Number(a.done) - Number(b.done) || ((a.times?.[0] || "99:99").localeCompare(b.times?.[0] || "99:99")));
-
-      const tot = dayItems.length;
-      const done = dayItems.filter(x => x.done).length;
+      const tot = dayItems.length, done = dayItems.filter(x => x.done).length;
       const pct = tot ? Math.round((done / tot) * 100) : 0;
-      const circ = 201.06;
-      $("heroRing").style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(1);
+      $("heroRing").style.strokeDashoffset = (201.06 * (1 - pct / 100)).toFixed(1);
       $("heroPct").textContent = `${pct}%`;
-
       const isToday = selectedDate === todayIso();
       $("heroGreeting").textContent = isToday ? "Bugünün Akışı" : `${selectedDate} Planı`;
-      $("heroSub").textContent = tot
-        ? `${done} / ${tot} plan tamamlandı · ${tot - done} kalan görev var.`
-        : "Bu gün için plan yok. + tuşundan veya şablonlardan anında plan ekle!";
+      $("heroSub").textContent = tot ? `${done} / ${tot} plan tamamlandı · ${tot - done} kalan görev.` : "Bu gün boş. + tuşuyla yeni plan ekle!";
       $("dayListTitle").textContent = isToday ? `📅 BUGÜNÜN PLANLARI (${tot})` : `📅 ${selectedDate} (${tot})`;
-
-      $("stTodayRem").textContent = String(tot - done);
-      $("stAlarmsOn").textContent = String(plans.filter(x => !x.done && x.hasAlarm && x.times?.length).length);
-      $("stTotalDone").textContent = String(plans.filter(x => x.done).length);
-
+      renderTodayStats();
       $("todayList").innerHTML = dayItems.length
         ? dayItems.map(renderPlanCard).join("")
-        : `<div style="text-align:center;padding:22px 10px;color:var(--muted);font-size:12.5px;">Bu gün boş görünüyor ✨<br/>Sağ alttaki <strong>+</strong> butonundan yeni plan ekle.</div>`;
-
+        : `<div style="text-align:center;padding:20px 10px;color:var(--muted);font-size:12.5px;">Bu gün boş görünüyor ✨<br/>Sağ alttaki <strong>+</strong> tuşundan plan ekle.</div>`;
       const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
-      if (upcoming.length) {
-        const u = upcoming[0];
-        $("nextAlarmBar").innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⏰ ${esc(u.nxt.hm)} · ${esc(u.p.title)}</span><span style="flex-shrink:0;">${fmtCountdown(u.nxt.ms - Date.now())}</span>`;
-      } else {
-        $("nextAlarmBar").innerHTML = `<span>🔔 Yaklaşan bildirim yok</span><span>--</span>`;
-      }
+      $("nextAlarmBar").innerHTML = upcoming.length
+        ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⏰ ${esc(upcoming[0].nxt.hm)} · ${esc(upcoming[0].p.title)}</span><span style="flex-shrink:0;">${fmtCountdown(upcoming[0].nxt.ms - Date.now())}</span>`
+        : `<span>🔔 Yaklaşan plan alarmı yok</span><span>--</span>`;
     }
-
-    function setFilter(f, btn) {
-      activeFilter = f;
-      document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.remove("active"));
-      btn.classList.add("active");
-      renderAll();
-    }
-
+    function setFilter(f, btn) { activeFilter = f; document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.remove("active")); btn.classList.add("active"); renderAll(); }
     function renderAll() {
       const q = ($("inpSearch")?.value || "").trim().toLowerCase();
       let list = plans.filter(p => {
@@ -845,61 +1216,43 @@
         return true;
       });
       list.sort((a, b) => Number(a.done) - Number(b.done) || (b.createdAt || 0) - (a.createdAt || 0));
-      $("allList").innerHTML = list.length
-        ? list.map(renderPlanCard).join("")
-        : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">Kayıt bulunamadı.</div>`;
+      $("allList").innerHTML = list.length ? list.map(renderPlanCard).join("") : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">Kayıt bulunamadı.</div>`;
     }
-
-    function renderNotifs() {
+    function renderAlarms() {
       const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
       $("upcomingNotifList").innerHTML = upcoming.length
         ? upcoming.map(({ p, nxt }) => `
             <div class="plan-card ${(CAT_META[p.cat]||{}).cls || ""}" style="align-items:center;">
               <div class="p-body">
                 <div class="p-title">${esc(p.title)}</div>
-                <div class="p-tags">
-                  <span class="tag time">⏰ ${esc(nxt.hm)} (${esc(nxt.dateStr)})</span>
-                  <span class="tag">${fmtCountdown(nxt.ms - Date.now())}</span>
-                </div>
+                <div class="p-tags"><span class="tag time">⏰ ${esc(nxt.hm)} (${esc(nxt.dateStr)})</span><span class="tag">${fmtCountdown(nxt.ms - Date.now())}</span></div>
               </div>
               <button class="btn" style="padding:6px 9px;font-size:10.5px;" onclick="snoozePlan('${p.id}', 15)">+15dk</button>
             </div>`).join("")
-        : `<div style="text-align:center;padding:16px;color:var(--muted);">Aktif zamanlanmış bildirim yok.</div>`;
-
+        : `<div style="text-align:center;padding:16px;color:var(--muted);">Aktif plan alarmı yok.</div>`;
       $("notifHistoryList").innerHTML = historyLog.length
-        ? historyLog.slice(0, 20).map(h => `
-            <div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;">
-              <strong style="font-size:12px;color:var(--text);">${esc(h.title)}</strong>
-              <span style="font-size:10.5px;color:var(--green-2);white-space:nowrap;">${esc(h.at)}</span>
-            </div>`).join("")
-        : `<div style="text-align:center;padding:12px;color:var(--muted);">Henüz tetiklenen bildirim yok.</div>`;
+        ? historyLog.slice(0, 20).map(h => `<div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;"><strong style="font-size:12px;">${esc(h.title)}</strong><span style="font-size:10.5px;color:var(--amber);white-space:nowrap;">${esc(h.at)}</span></div>`).join("")
+        : `<div style="text-align:center;padding:12px;color:var(--muted);">Henüz tetiklenen alarm yok.</div>`;
     }
-
     function renderEverything() {
-      const now = new Date();
-      $("topDateSub").textContent = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
-      const activeCnt = plans.filter(p => !p.done).length;
-      $("topActiveCount").textContent = `${activeCnt} Aktif`;
+      $("topDateSub").textContent = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+      $("topActiveCount").textContent = `${plans.filter(p => !p.done).length} Aktif`;
       renderToday();
       renderAll();
-      renderNotifs();
+      renderAlarms();
+      renderVault();
+      renderEmails();
     }
 
-    // ===== COMPOSER & QUICK TEMPLATES =====
+    // ===== COMPOSER HELPERS =====
     function openTemplate(title, cat, rep, times) {
       openComposer(null);
-      $("fTitle").value = title;
-      draftCat = cat;
-      draftRepeat = rep;
-      draftTimes = Array.isArray(times) ? [...times] : [];
+      $("fTitle").value = title; draftCat = cat; draftRepeat = rep; draftTimes = [...times];
       $("fHasAlarm").checked = draftTimes.length > 0;
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
       document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
-      toggleAlarmFields();
-      updateRepeatUI();
-      renderPickedTimes();
+      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
     }
-
     function openComposer(id = null) {
       editId = id;
       const existing = id ? plans.find(x => x.id === id) : null;
@@ -913,80 +1266,31 @@
       $("fHasAlarm").checked = existing ? !!existing.hasAlarm : true;
       $("fDate").value = existing ? (existing.date || selectedDate) : selectedDate;
       $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
-
       const [h, m] = (draftTimes[0] || "18:00").split(":").map(Number);
-      tpHour = isNaN(h) ? 18 : h;
-      tpMin = isNaN(m) ? 0 : m;
-      updateTpDisplay();
-
+      tpHour = isNaN(h) ? 18 : h; tpMin = isNaN(m) ? 0 : m; updateTpDisplay();
       document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
       document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
       document.querySelectorAll("#toneChips .chip").forEach(c => c.classList.toggle("active", c.dataset.t === draftTone));
       const wds = (existing && existing.weekdays) || [1,2,3,4,5];
       document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.toggle("on", wds.includes(Number(b.dataset.d))));
-
-      toggleAlarmFields();
-      updateRepeatUI();
-      renderPickedTimes();
+      toggleAlarmFields(); updateRepeatUI(); renderPickedTimes();
       $("composerBg").classList.remove("hidden");
-      setTimeout(() => $("fTitle").focus(), 60);
     }
-
     function closeComposer() { $("composerBg").classList.add("hidden"); }
-    function nextDefaultTime() {
-      const d = new Date(Date.now() + 30 * 60000);
-      const m = Math.ceil(d.getMinutes() / 5) * 5;
-      d.setMinutes(m, 0, 0);
-      return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-    }
-    function updateTpDisplay() {
-      $("tpH").textContent = String(tpHour).padStart(2, "0");
-      $("tpM").textContent = String(tpMin).padStart(2, "0");
-    }
-    function stepTime(unit, delta) {
-      if (unit === "h") tpHour = (tpHour + delta + 24) % 24;
-      else tpMin = (tpMin + delta + 60) % 60;
-      updateTpDisplay();
-    }
-    function addPickedTime() {
-      const hm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`;
-      if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); }
-      renderPickedTimes();
-    }
-    function addQuickTime(hm) {
-      if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); }
-      renderPickedTimes();
-    }
-    function removeDraftTime(hm) {
-      draftTimes = draftTimes.filter(t => t !== hm);
-      renderPickedTimes();
-    }
-    function renderPickedTimes() {
-      $("pickedTimesBox").innerHTML = draftTimes.length
-        ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("")
-        : `<span style="font-size:11px;color:var(--muted);">Yukarıdan + Saat Ekle'ye bas</span>`;
-    }
+    function nextDefaultTime() { const d = new Date(Date.now() + 30 * 60000); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+    function updateTpDisplay() { $("tpH").textContent = String(tpHour).padStart(2, "0"); $("tpM").textContent = String(tpMin).padStart(2, "0"); }
+    function stepTime(unit, delta) { if (unit === "h") tpHour = (tpHour + delta + 24) % 24; else tpMin = (tpMin + delta + 60) % 60; updateTpDisplay(); }
+    function addPickedTime() { const hm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`; if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); } renderPickedTimes(); }
+    function addQuickTime(hm) { if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); } renderPickedTimes(); }
+    function removeDraftTime(hm) { draftTimes = draftTimes.filter(t => t !== hm); renderPickedTimes(); }
+    function renderPickedTimes() { $("pickedTimesBox").innerHTML = draftTimes.length ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("") : `<span style="font-size:11px;color:var(--muted);">+ Saat Ekle'ye dokun</span>`; }
     function pickCat(c, btn) { draftCat = c; document.querySelectorAll("#catChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); }
     function pickRepeat(r, btn) { draftRepeat = r; document.querySelectorAll("#repChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); updateRepeatUI(); }
-    function pickDateOffset(days) {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      $("fDate").value = isoOf(d);
-    }
-    function pickTone(t, btn) {
-      draftTone = t;
-      document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active"));
-      btn.classList.add("active");
-      if (window.M11Android && window.M11Android.previewAlarmTone) {
-        try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {}
-      }
-    }
+    function pickDateOffset(days) { const d = new Date(); d.setDate(d.getDate() + days); $("fDate").value = isoOf(d); }
+    function pickTone(t, btn) { draftTone = t; document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); if (window.M11Android && window.M11Android.previewAlarmTone) try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {} }
     function toggleWd(btn) { btn.classList.toggle("on"); }
     function toggleAlarmFields() { $("alarmFieldsBox").classList.toggle("hidden", !$("fHasAlarm").checked); }
-    function updateRepeatUI() {
-      $("customDaysWrap").classList.toggle("hidden", draftRepeat !== "custom");
-      $("onceDateWrap").classList.toggle("hidden", draftRepeat !== "once");
-    }
+    function updateRepeatUI() { $("customDaysWrap").classList.toggle("hidden", draftRepeat !== "custom"); $("onceDateWrap").classList.toggle("hidden", draftRepeat !== "once"); }
 
     function savePlan() {
       const title = $("fTitle").value.trim();
@@ -996,215 +1300,140 @@
       const weekdays = Array.from(document.querySelectorAll("#customDaysWrap .wd-btn.on")).map(b => Number(b.dataset.d));
       const item = {
         id: editId || ("pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
-        title,
-        note: $("fNote").value.trim(),
-        cat: draftCat,
-        hasAlarm,
-        times: hasAlarm ? [...draftTimes] : [],
-        repeat: draftRepeat,
-        weekdays: draftRepeat === "custom" ? weekdays : [],
-        date: $("fDate").value || selectedDate,
-        tone: draftTone,
-        autoDelete: $("fAutoDel").checked,
+        title, note: $("fNote").value.trim(), cat: draftCat, hasAlarm, times: hasAlarm ? [...draftTimes] : [],
+        repeat: draftRepeat, weekdays: draftRepeat === "custom" ? weekdays : [], date: $("fDate").value || selectedDate,
+        tone: draftTone, autoDelete: $("fAutoDel").checked,
         done: editId ? !!plans.find(x => x.id === editId)?.done : false,
         createdAt: editId ? (plans.find(x => x.id === editId)?.createdAt || Date.now()) : Date.now(),
       };
       if (editId) plans = plans.map(x => x.id === editId ? item : x);
       else plans.unshift(item);
-
-      persist();
-      syncNativeAlarm(item);
-      closeComposer();
-      renderEverything();
-      say(hasAlarm ? `✓ Plan ve bildirim (${item.times.join(", ")}) kaydedildi!` : "✓ Plan kaydedildi!");
+      persist(); syncNativeAlarm(item); closeComposer(); renderEverything();
+      say(hasAlarm ? `✓ Plan ve alarm (${item.times.join(", ")}) kaydedildi!` : "✓ Plan kaydedildi!");
     }
-
     function quickAddItem() {
       const title = $("inpQuickAdd").value.trim();
       if (!title) return;
       const cat = activeFilter === "shop" ? "shop" : (activeFilter === "urgent" ? "urgent" : (activeFilter === "work" ? "work" : "note"));
       plans.unshift({ id: "pl_" + Date.now(), title, note: "", cat, hasAlarm: false, times: [], repeat: "once", date: selectedDate, done: false, createdAt: Date.now() });
-      $("inpQuickAdd").value = "";
-      persist();
-      renderEverything();
-      say("✓ Eklendi!");
+      $("inpQuickAdd").value = ""; persist(); renderEverything(); say("✓ Eklendi!");
     }
-
     function toggleDone(id) {
       const p = plans.find(x => x.id === id);
       if (!p) return;
       p.done = !p.done;
       if (window.M11Android && window.M11Android.vibratePhone) try { window.M11Android.vibratePhone(35); } catch {}
-      persist();
-      syncNativeAlarm(p);
-      renderEverything();
+      persist(); syncNativeAlarm(p); renderEverything();
     }
-
     function deletePlan(id) {
       const p = plans.find(x => x.id === id);
       plans = plans.filter(x => x.id !== id);
       if (p && window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
-      persist();
-      renderEverything();
-      say("Plan silindi");
+      persist(); renderEverything(); say("Plan silindi");
     }
-
     function snoozePlan(id, mins) {
       const p = plans.find(x => x.id === id);
       if (!p) return;
       const d = new Date(Date.now() + mins * 60000);
-      const hm = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-      p.times = [hm];
-      p.date = isoOf(d);
-      p.repeat = "once";
-      p.hasAlarm = true;
-      p.done = false;
-      persist();
-      syncNativeAlarm(p);
-      renderEverything();
-      say(`⏰ ${mins} dk ertelendi (${hm})`);
+      p.times = [`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`];
+      p.date = isoOf(d); p.repeat = "once"; p.hasAlarm = true; p.done = false;
+      persist(); syncNativeAlarm(p); renderEverything(); say(`⏰ ${mins} dk ertelendi`);
     }
-
     function sendTestNotif() {
       if (window.M11Android && window.M11Android.showOsNotification) {
-        window.M11Android.showOsNotification("Meleven Plan · Test", "Bildirimler sorunsuz çalışıyor! 🎯", 8801);
+        window.M11Android.showOsNotification("Meleven Plan · Test", "Turuncu-siyah bildirimler aktif! 🔥", 8801);
         if (window.M11Android.previewAlarmTone) window.M11Android.previewAlarmTone("chime", alertStyleStr());
-      } else {
-        say("🔔 Test bildirimi tetiklendi!");
-      }
+      } else say("🔔 Test bildirimi tetiklendi!");
     }
-
-    function openSysNotifSettings() {
-      if (window.M11Android && window.M11Android.openSystemNotificationSettings) window.M11Android.openSystemNotificationSettings();
-      else say("Telefon Ayarları → Uygulamalar → Bildirimler");
-    }
-
-    function clearHistory() { historyLog = []; persist(); renderNotifs(); say("Geçmiş temizlendi"); }
-    function clearCompleted() {
-      plans = plans.filter(p => !p.done);
-      persist();
-      renderEverything();
-      say("Tamamlanan planlar temizlendi ✓");
-    }
-
+    function openSysNotifSettings() { if (window.M11Android && window.M11Android.openSystemNotificationSettings) window.M11Android.openSystemNotificationSettings(); }
+    function clearHistory() { historyLog = []; persist(); renderAlarms(); say("Geçmiş temizlendi"); }
+    function clearCompleted() { plans = plans.filter(p => !p.done); persist(); renderEverything(); say("Bitenler temizlendi ✓"); }
     function exportBackup() {
       const data = JSON.stringify({ plans, prefs, exportedAt: new Date().toISOString() });
-      if (window.M11Android && window.M11Android.copyToPhoneClipboard) {
-        window.M11Android.copyToPhoneClipboard(data);
-        say("📤 Yedek panoya kopyalandı!");
-      } else if (navigator.clipboard) {
-        navigator.clipboard.writeText(data).then(() => say("📤 Yedek panoya kopyalandı!")).catch(() => say("Kopyalanamadı"));
-      }
+      if (window.M11Android && window.M11Android.copyToPhoneClipboard) { window.M11Android.copyToPhoneClipboard(data); say("📤 Yedek kopyalandı!"); }
+      else if (navigator.clipboard) navigator.clipboard.writeText(data).then(() => say("📤 Yedek kopyalandı!"));
     }
-
     function importBackup() {
       const raw = prompt("Yedek JSON metnini yapıştır:");
       if (!raw) return;
       try {
         const obj = JSON.parse(raw);
-        if (Array.isArray(obj.plans)) {
-          plans = obj.plans;
-          persist();
-          resyncAllAlarms();
-          renderEverything();
-          say(`📥 ${plans.length} plan geri yüklendi!`);
-        }
-      } catch {
-        say("⚠️ Geçersiz yedek formatı!");
-      }
+        if (Array.isArray(obj.plans)) { plans = obj.plans; persist(); resyncAllAlarms(); renderEverything(); say(`📥 ${plans.length} plan yüklendi!`); }
+      } catch { say("⚠️ Geçersiz yedek!"); }
     }
-
-    // ===== FOCUS TIMER =====
-    function fmtFocus(sec) { return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`; }
-    function setFocusMins(m) { focusRunning = false; clearInterval(focusInt); focusTotalSec = m * 60; focusRemSec = focusTotalSec; $("focusClock").textContent = fmtFocus(focusRemSec); $("btnFocusToggle").textContent = "▶ Başlat"; }
-    function resetFocus() { setFocusMins(Math.round(focusTotalSec / 60)); }
-    function toggleFocus() {
-      if (focusRunning) {
-        focusRunning = false; clearInterval(focusInt); $("btnFocusToggle").textContent = "▶ Devam Et";
-      } else {
-        focusRunning = true; $("btnFocusToggle").textContent = "⏸ Duraklat";
-        focusInt = setInterval(() => {
-          focusRemSec--;
-          $("focusClock").textContent = fmtFocus(Math.max(0, focusRemSec));
-          if (focusRemSec <= 0) {
-            focusRunning = false; clearInterval(focusInt); $("btnFocusToggle").textContent = "▶ Başlat";
-            if (window.M11Android && window.M11Android.showOsNotification) {
-              window.M11Android.showOsNotification("🎯 Odak Süresi Tamamlandı!", "Harika iş! Kısa bir mola verebilirsin.", 8802);
-            }
-            say("🎯 Odak süresi bitti!");
-          }
-        }, 1000);
-      }
-    }
-
-    // ===== FOREGROUND MINUTE CHECKER =====
     function checkMinuteTick() {
-      const now = new Date();
-      const ds = isoOf(now);
+      const now = new Date(), ds = isoOf(now);
       const hm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
       let changed = false;
       plans.forEach(p => {
-        if (!p.hasAlarm || p.done || !planOccursOn(p, ds)) return;
-        if (!Array.isArray(p.times) || !p.times.includes(hm)) return;
+        if (!p.hasAlarm || p.done || !planOccursOn(p, ds) || !Array.isArray(p.times) || !p.times.includes(hm)) return;
         const slot = `${p.id}|${ds}|${hm}`;
         if (firedSlots.has(slot)) return;
         firedSlots.add(slot);
         historyLog.unshift({ title: p.title, at: `${hm} · ${ds}` });
-        if (!window.M11Android) say(`⏰ ${p.title}`);
-        if (p.autoDelete && p.repeat === "once") {
-          p._removeMe = true;
-          changed = true;
-        }
+        if (p.autoDelete && p.repeat === "once") { p._rm = true; changed = true; }
       });
-      if (changed) {
-        plans = plans.filter(p => !p._removeMe);
-        persist();
-      }
+      if (changed) { plans = plans.filter(p => !p._rm); persist(); }
       renderEverything();
     }
-
-    // ===== THEME & PREFS =====
+    function hexToRgbStr(hex) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ff6a00");
+      return m ? `${parseInt(m[1],16)}, ${parseInt(m[2],16)}, ${parseInt(m[3],16)}` : "255, 106, 0";
+    }
+    function applyPlanPreset(accent, accent2, amber, bg, bg2, notify = true) {
+      prefs.accent = accent;
+      prefs.accent2 = accent2 || accent;
+      prefs.amber = amber || accent2 || accent;
+      if (bg) prefs.bg = bg;
+      if (bg2) prefs.bg2 = bg2;
+      const r = document.documentElement.style;
+      r.setProperty("--accent", prefs.accent);
+      r.setProperty("--accent-2", prefs.accent2);
+      r.setProperty("--amber", prefs.amber);
+      r.setProperty("--accent-rgb", hexToRgbStr(prefs.accent));
+      if (prefs.bg) r.setProperty("--bg", prefs.bg);
+      if (prefs.bg2) r.setProperty("--bg-2", prefs.bg2);
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (tc && prefs.bg) tc.setAttribute("content", prefs.bg);
+      if ($("inpThemeCol")) $("inpThemeCol").value = prefs.accent;
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+      if (notify) say("🎨 Tema güncellendi!");
+    }
     function setTheme(hex) {
-      prefs.accent = hex;
-      document.documentElement.style.setProperty("--green", hex);
-      document.documentElement.style.setProperty("--green-2", hex);
-      if ($("inpThemeCol")) $("inpThemeCol").value = hex;
-      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+      applyPlanPreset(hex, hex, hex, prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false);
     }
-    function savePrefs() {
-      prefs.vibrate = $("chkDefVib").checked;
-      prefs.sound = $("chkDefSound").checked;
-      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
-      resyncAllAlarms();
+    function setPlanBg(bg, bg2) {
+      applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", bg, bg2, true);
     }
-    function checkOta() {
-      if (window.M11Android && window.M11Android.checkOtaNow) {
-        window.M11Android.checkOtaNow();
-        say("🔄 Güncelleme kontrol ediliyor...");
-      } else {
-        say("Meleven Plan v16.2 güncel ✓");
-      }
+    function resetPlanTheme() {
+      applyPlanPreset("#ff6a00", "#ffa048", "#ffbe55", "#070606", "#0f0b09", true);
     }
+    function savePrefs() { prefs.vibrate = $("chkDefVib").checked; prefs.sound = $("chkDefSound").checked; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} resyncAllAlarms(); }
+    function checkOta() { if (window.M11Android && window.M11Android.checkOtaNow) { window.M11Android.checkOtaNow(); say("🔄 Güncelleme kontrol ediliyor..."); } else say("Meleven Plan v17.0 güncel ✓"); }
 
-    // ===== BOOT: PERMANENTLY DETACH FROM OLD PC-CONNECT FLOW ON ANDROID =====
+    // BOOT
     if (window.M11Android) {
       try {
         if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
         if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
-        if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) {
-          window.M11Android.disconnectToOffline();
+        if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) window.M11Android.disconnectToOffline();
+        // If running on older v14 APK (lacks native IMAP & NotificationListener), show 1-click in-app APK upgrade pill!
+        if (!window.M11Android.getEmailAccountsJson || !window.M11Android.getCapturedNotificationsJson) {
+          $("apkUpgradeBanner")?.classList.remove("hidden");
         }
-        if (window.M11Android.getOtaVersion && $("verLabel")) {
-          $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
-        }
+        if (window.M11Android.getOtaVersion && $("verLabel")) $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
       } catch {}
     }
 
-    setTheme(prefs.accent || "#00e664");
+    applyPlanPreset(prefs.accent || "#ff6a00", prefs.accent2 || "#ffa048", prefs.amber || "#ffbe55", prefs.bg || "#070606", prefs.bg2 || "#0f0b09", false);
     $("chkDefVib").checked = prefs.vibrate !== false;
     $("chkDefSound").checked = prefs.sound !== false;
+    loadNativeEmailsFromCache();
+    refreshCapturedNotifs();
     renderEverything();
+    if (mailAccounts.length) syncEmailsNow(false);
     setInterval(checkMinuteTick, 20000);
+    setInterval(() => { if (mailAccounts.length) syncEmailsNow(true); }, 45000);
   </script>
 </body>
 </html>

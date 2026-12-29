@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css?v=1610" />
+  <link rel="stylesheet" href="/style.css?v=1700" />
 </head>
 <body>
   <div class="shell">
@@ -182,11 +183,30 @@
         <div class="kicker" style="margin:0;">⚙️ MELEVEN DRIVER v1.0 AYARLARI</div>
         <button id="btnCloseSettings" class="btn btn-sm" type="button">✕</button>
       </div>
-      <div class="tog-row">
-        <span>🎨 Vurgu Rengi (Canlı Tema)</span>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <input id="inpAccentColor" type="color" value="#00e664" />
-          <button id="btnResetAccent" class="btn btn-sm" type="button">↺ Yeşil</button>
+      <div style="margin-bottom:10px;padding:11px;border-radius:14px;background:rgba(var(--accent-rgb),0.07);border:1px solid rgba(var(--accent-rgb),0.26);">
+        <div class="kicker" style="margin-bottom:8px;">🎨 TEMA &amp; RENK STÜDYOSU</div>
+        <div id="drvThemePresets" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:9px;">
+          <button class="btn btn-sm drv-theme-btn" data-accent="#00e664" data-bg="#05080a" data-bg2="#070e0c" type="button">🟢 Zümrüt</button>
+          <button class="btn btn-sm drv-theme-btn" data-accent="#4ef2c8" data-bg="#050c10" data-bg2="#08141a" type="button">🩵 Aqua Cam</button>
+          <button class="btn btn-sm drv-theme-btn" data-accent="#ff6a00" data-bg="#070606" data-bg2="#100b08" type="button">🟠 Turuncu</button>
+          <button class="btn btn-sm drv-theme-btn" data-accent="#a855f7" data-bg="#07050f" data-bg2="#100a1c" type="button">🟣 Siber Mor</button>
+          <button class="btn btn-sm drv-theme-btn" data-accent="#38bdf8" data-bg="#040912" data-bg2="#081320" type="button">🔵 Buz Mavi</button>
+          <button class="btn btn-sm drv-theme-btn" data-accent="#f43f5e" data-bg="#0c0507" data-bg2="#16080c" type="button">🔴 Kızıl</button>
+        </div>
+        <div class="tog-row" style="margin-bottom:6px;">
+          <span>Özel Vurgu Rengi</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="inpAccentColor" type="color" value="#00e664" />
+            <button id="btnResetAccent" class="btn btn-sm" type="button">↺ Varsayılan</button>
+          </div>
+        </div>
+        <div class="tog-row" style="margin-bottom:0;">
+          <span>Arka Plan Tonu</span>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-sm drv-bg-btn" data-bg="#05080a" data-bg2="#070e0c" type="button">Karbon</button>
+            <button class="btn btn-sm drv-bg-btn" data-bg="#040812" data-bg2="#091124" type="button">Gece</button>
+            <button class="btn btn-sm drv-bg-btn" data-bg="#000000" data-bg2="#040404" type="button">OLED</button>
+          </div>
         </div>
       </div>
       <div class="tog-row">
@@ -235,7 +255,7 @@
   </div>
 
   <script src="/three.min.js"></script>
-  <script src="/abra3d.js?v=1610"></script>
-  <script src="/app.js?v=1610"></script>
+  <script src="/abra3d.js?v=1700"></script>
+  <script src="/app.js?v=1700"></script>
 </body>
 </html>
