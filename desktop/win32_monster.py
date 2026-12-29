@@ -758,38 +758,47 @@ def set_laptop_keyboard_rgb(patch: dict[str, Any]) -> dict[str, Any]:
 
 def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
     """Official Windows Task Scheduler (schtasks /RL HIGHEST) one-time setup:
-    User confirms ONE UAC prompt to register 'MelevenDriverM11-Admin'. After that,
-    the Desktop shortcut launches Meleven with full EC Fan + LED + RGB privileges
-    with ZERO UAC prompts ever again!
+    Writes a clean UTF-8 .ps1 script to %TEMP% (zero quote-escaping bugs!) and runs it once
+    via UAC to register 'MelevenDriverM11-Admin', update the Desktop shortcut, and start elevated!
     """
+    import tempfile as _tf
     root_dir = Path(__file__).parent.parent.resolve()
     main_py = (root_dir / "desktop" / "main.py").resolve()
     pyw = Path(sys.executable).with_name("pythonw.exe")
     exe = str(pyw) if pyw.exists() else sys.executable
     ico = root_dir / "meleven.ico"
-    ico_line = f"$s.IconLocation = '{ico}'; " if ico.exists() else ""
 
-    ps_script = (
-        f"schtasks.exe /Create /TN 'MelevenDriverM11-Admin' "
-        f"/TR '\"{exe}\" \"{main_py}\" --port 47110 --wait-port' "
-        f"/SC ONCE /ST 00:00 /RL HIGHEST /F | Out-Null; "
-        f"$desk = [Environment]::GetFolderPath('Desktop'); "
-        f"$lnk = Join-Path $desk 'Meleven driver (M11).lnk'; "
-        f"$ws = New-Object -ComObject WScript.Shell; "
-        f"$s = $ws.CreateShortcut($lnk); "
-        f"$s.TargetPath = 'schtasks.exe'; "
-        f"$s.Arguments = '/run /tn \"MelevenDriverM11-Admin\"'; "
-        f"$s.WorkingDirectory = '{root_dir}'; "
-        f"$s.WindowStyle = 7; "
-        f"{ico_line}"
-        f"$s.Save(); "
-        f"Start-Process -FilePath '{exe}' -ArgumentList '\"{main_py}\" --port 47110 --no-browser --wait-port' -WindowStyle Hidden"
-    )
+    ps_lines = [
+        "$ErrorActionPreference = 'SilentlyContinue'",
+        f"$exe = '{exe}'",
+        f"$mainPy = '{main_py}'",
+        f"$rootDir = '{root_dir}'",
+        '$tr = "`"$exe`" `"$mainPy`" --port 47110 --wait-port"',
+        'schtasks.exe /Create /TN "MelevenDriverM11-Admin" /TR $tr /SC ONCE /ST 00:00 /RL HIGHEST /F | Out-Null',
+        "$desk = [Environment]::GetFolderPath('Desktop')",
+        "$lnk = Join-Path $desk 'Meleven driver (M11).lnk'",
+        "$ws = New-Object -ComObject WScript.Shell",
+        "$s = $ws.CreateShortcut($lnk)",
+        "$s.TargetPath = 'schtasks.exe'",
+        '$s.Arguments = \'/run /tn "MelevenDriverM11-Admin"\'',
+        "$s.WorkingDirectory = $rootDir",
+        "$s.WindowStyle = 7",
+    ]
+    if ico.exists():
+        ps_lines.append(f"$s.IconLocation = '{ico}'")
+    ps_lines.extend([
+        "$s.Save()",
+        'Start-Process -FilePath $exe -ArgumentList "`"$mainPy`" --port 47110 --no-browser --wait-port" -WorkingDirectory $rootDir -WindowStyle Hidden',
+    ])
+
+    tmp_ps1 = Path(_tf.gettempdir()) / "meleven_setup_admin.ps1"
+    tmp_ps1.write_text("\r\n".join(ps_lines) + "\r\n", encoding="utf-8")
+
     ret = shell32.ShellExecuteW(
         None,
         "runas",
         "powershell.exe",
-        f'-NoProfile -WindowStyle Hidden -Command "{ps_script}"',
+        f'-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{tmp_ps1}"',
         str(root_dir),
         0,
     )

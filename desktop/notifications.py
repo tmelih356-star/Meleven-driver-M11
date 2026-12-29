@@ -35,31 +35,8 @@ def _storage_path() -> Path:
 
 
 def _send_windows_bottom_right_balloon(title: str, message: str, icon_type: str = "Warning") -> None:
-    """Display a real native Windows bottom-right desktop notification balloon in background."""
-    safe_t = title.replace("'", "''").replace("\n", " ")[:80]
-    safe_m = message.replace("'", "''").replace("\n", " ")[:220]
-    ps = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        "Add-Type -AssemblyName System.Drawing; "
-        "$n = New-Object System.Windows.Forms.NotifyIcon; "
-        "$n.Icon = [System.Drawing.SystemIcons]::Information; "
-        "$n.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::" + icon_type + "; "
-        f"$n.BalloonTipTitle = '{safe_t}'; "
-        f"$n.BalloonTipText = '{safe_m}'; "
-        "$n.Visible = $true; "
-        "$n.ShowBalloonTip(5500); "
-        "Start-Sleep -Seconds 6; "
-        "$n.Dispose()"
-    )
-    try:
-        subprocess.Popen(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=NO_WINDOW,
-        )
-    except Exception:
-        pass
+    """Disabled: PC PowerShell balloon notifications were permanently removed by user request."""
+    return
 
 
 class NotificationCenter:
@@ -68,7 +45,7 @@ class NotificationCenter:
         self._path = _storage_path()
         self._items: list[dict[str, Any]] = self._load()
         self._threshold: int = 20
-        self._win_toasts_enabled: bool = True
+        self._win_toasts_enabled: bool = False
         self._last_alerted: dict[str, tuple[int, float]] = {}  # device_name -> (pct, monotonic_ts)
         self._stop = threading.Event()
         self._watcher = threading.Thread(target=self._battery_watch_loop, name="M11BatteryAlert", daemon=True)

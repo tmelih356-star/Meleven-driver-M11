@@ -2088,68 +2088,8 @@ def main() -> None:
     init_state()
     ENGINE.start()
     BLIC_T60_RGB.start()
-    USAGE_TRACKER.start()
-    NOTIFICATION_CENTER.start()
-    CUSTOM_TIMERS.start_service(
-        on_finish=lambda nm, act: NOTIFICATION_CENTER.push(
-            title=f"⏱️ Sayaç Bitti: {nm}",
-            message="PC kapatılıyor..." if act == "shutdown" else ("Ekran kilitlendi." if act == "lock" else f"'{nm}' sayacı tamamlandı!"),
-            category="timer",
-            level="warn",
-            show_popup=True,
-            windows_balloon=False,
-        )
-    )
-    DAILY_PLANNER.start(
-        on_pc_notify=lambda title, tm: NOTIFICATION_CENTER.push(
-            title=f"📅 Günlük Plan ({tm})",
-            message=title,
-            category="planner",
-            level="info",
-            show_popup=True,
-            windows_balloon=True,
-        )
-    )
-    if REMOTE_ACCESS.get_status(ACTIVE_PORT).get("autoStart"):
-        REMOTE_ACCESS.start_tunnel(ACTIVE_PORT)
-    KICK_TRACKER.start(
-        on_live=lambda title, msg, link="": NOTIFICATION_CENTER.push(
-            title=title,
-            message=msg,
-            category="kick",
-            level="info",
-            show_popup=True,
-            windows_balloon=True,
-            link=link,
-        )
-    )
-    CREATOR_STUDIO.start()
-    SERIES_TRACKER.start(
-        on_new_item=lambda t, m, lvl="warn", link="": NOTIFICATION_CENTER.push(
-            title=t, message=m, category="series", level=lvl, show_popup=True, windows_balloon=True, link=link
-        )
-    )
-    YOUTUBE_CHANNELS.start(
-        on_new_video=lambda t, m, lvl="info", link="", is_fav=False: (
-            NOTIFICATION_CENTER.push(
-                title=t, message=m, category="youtube", level=lvl, show_popup=True, windows_balloon=True, link=link
-            )
-            if is_fav
-            else None
-        )
-    )
-    MAIL_MANAGER.start(
-        on_new_mail=lambda t, m, lvl="info", link="": NOTIFICATION_CENTER.push(
-            title=t, message=m, category="mail", level=lvl, show_popup=False, windows_balloon=False, link=link
-        )
-    )
-    # LoL/CS2 Auto-Accept moved to standalone Meleven GameAssist app!
-    # LOL_AUTO_ACCEPT.start(on_accepted=None)
-    GAME_DEALS.start(
-        on_notify=lambda t, m, lvl="info", link="": NOTIFICATION_CENTER.push(
-            title=t, message=m, category="deals", level=lvl, show_popup=True, windows_balloon=False, link=link
-        )
-    )
+    # Legacy PC trackers & Windows PowerShell balloon notifications permanently disabled for pure Driver v1.0!
+    # (GameAssist handles macros/timers; Meleven Plan Android app handles plans/emails/notifications.)
 
     server: ThreadingHTTPServer | None = None
     attempts = 20 if args.wait_port else 3
