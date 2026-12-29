@@ -3,402 +3,1060 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Meleven Driver v1.0 — Mobil</title>
+  <title>Meleven Plan — Planlama &amp; Bildirim Takibi</title>
   <meta name="theme-color" content="#05080a" />
   <link rel="icon" href="icon-192.png" />
   <style>
     :root {
-      --bg: #05080a; --card: rgba(12, 21, 17, 0.78); --border: rgba(255,255,255,0.08);
-      --green: #00e664; --green-2: #34ffa0; --teal: #06d6a0; --danger: #ff4d6d;
-      --text: #f4faf7; --muted: #8ea89a;
+      --bg: #05080a;
+      --surface: rgba(12, 22, 18, 0.84);
+      --surface-2: rgba(18, 32, 26, 0.82);
+      --border: rgba(255, 255, 255, 0.08);
+      --green: #00e664;
+      --green-2: #34ffa0;
+      --teal: #06d6a0;
+      --warn: #f59e0b;
+      --danger: #ff4d6d;
+      --blue: #38bdf8;
+      --purple: #a855f7;
+      --text: #f4faf7;
+      --sec: #9cb6a8;
+      --muted: #647d70;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-    input, textarea, select { -webkit-user-select: text !important; user-select: text !important; }
-    html { background: #05080a; min-height: 100%; overflow-x: clip; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none; user-select: none;
+    }
+    input, textarea { -webkit-user-select: text !important; user-select: text !important; }
+    html { background: #05080a; min-height: 100%; overflow-x: clip; }
     body {
-      min-height: 100vh; color: var(--text); max-width: 500px; margin: 0 auto; overflow-x: clip; touch-action: pan-y;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(102px + env(safe-area-inset-bottom, 0px));
+      min-height: 100vh; color: var(--text); max-width: 500px; margin: 0 auto; overflow-x: clip;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(104px + env(safe-area-inset-bottom, 0px));
       background:
-        radial-gradient(ellipse 90% 45% at 50% -10%, rgba(0, 230, 100, 0.18), transparent 64%),
-        radial-gradient(ellipse 70% 40% at 95% 30%, rgba(6, 214, 160, 0.09), transparent 60%),
-        linear-gradient(180deg, #05080a 0%, #070e0c 100%);
+        radial-gradient(ellipse 92% 44% at 50% -10%, rgba(0, 230, 100, 0.17), transparent 64%),
+        radial-gradient(ellipse 68% 36% at 96% 24%, rgba(6, 214, 160, 0.09), transparent 60%),
+        linear-gradient(180deg, #05080a 0%, #07100c 100%);
     }
     .hidden { display: none !important; }
+
+    /* ===== TOP GLASS BAR ===== */
     .top {
-      position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 80;
+      position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 60;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 13px; border-radius: 20px; margin-bottom: 12px;
-      background: rgba(10, 18, 15, 0.82); backdrop-filter: blur(24px);
-      border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      background: rgba(9, 17, 14, 0.86); backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { width: 34px; height: 34px; border-radius: 11px; border: 1.5px solid rgba(0,230,100,0.6); }
-    .title { font-size: 15.5px; font-weight: 900; }
-    .title span { color: var(--green); }
-    .sub { font-size: 10.5px; color: var(--muted); }
+    .brand img { width: 34px; height: 34px; border-radius: 11px; border: 1.5px solid rgba(0, 230, 100, 0.6); }
+    .b-title { font-size: 15.5px; font-weight: 900; letter-spacing: -0.3px; }
+    .b-title span { color: var(--green); }
+    .b-sub { font-size: 10.5px; color: var(--muted); }
     .pill {
-      padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
-      background: rgba(0,230,100,0.14); border: 1px solid rgba(0,230,100,0.4); color: var(--green-2);
+      padding: 5px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
+      background: rgba(0, 230, 100, 0.14); border: 1px solid rgba(0, 230, 100, 0.38); color: var(--green-2);
     }
+
+    /* ===== CARDS & TYPOGRAPHY ===== */
     .card {
-      background: var(--card); backdrop-filter: blur(20px); border: 1px solid var(--border);
-      border-radius: 20px; padding: 15px; margin-bottom: 12px;
-      box-shadow: 0 14px 34px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.08);
+      background: var(--surface); backdrop-filter: blur(20px); border: 1px solid var(--border);
+      border-radius: 22px; padding: 15px; margin-bottom: 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
-    .kicker { font-size: 10.5px; font-weight: 900; letter-spacing: 0.9px; color: var(--teal); text-transform: uppercase; margin-bottom: 10px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
-    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
-    .btn {
-      padding: 10px 12px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.1);
-      background: rgba(255,255,255,0.045); color: var(--text); font-size: 12px; font-weight: 800;
-      cursor: pointer; text-align: center; transition: transform 0.14s ease;
+    .card.glow { border-color: rgba(0, 230, 100, 0.32); }
+    .kicker {
+      font-size: 10px; font-weight: 900; letter-spacing: 1px; color: var(--teal);
+      text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;
     }
-    .btn:active { transform: scale(0.96); }
-    .btn.primary { background: linear-gradient(135deg, #00f06a, #00c456); color: #03150b; border-color: rgba(52,255,160,0.55); box-shadow: 0 6px 18px rgba(0,230,100,0.28); }
-    .btn.danger { background: rgba(255,77,109,0.14); border-color: rgba(255,77,109,0.42); color: #ff8097; }
-    .inp, select {
-      width: 100%; padding: 9px 11px; border-radius: 12px;
-      background: rgba(6,11,9,0.88); border: 1px solid rgba(255,255,255,0.1);
-      color: var(--text); font-size: 12.5px; outline: none;
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700; }
+
+    /* ===== HERO RING SUMMARY ===== */
+    .hero-grid { display: flex; align-items: center; gap: 14px; }
+    .ring-box { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
+    .ring-box svg { width: 72px; height: 72px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 6.5; }
+    .ring-fg { fill: none; stroke: var(--green); stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 0.4s ease; }
+    .ring-txt {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 15px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums;
     }
-    input[type="range"] { width: 100%; accent-color: var(--green); }
-    .kpi { padding: 10px; border-radius: 14px; background: rgba(5,10,8,0.75); border: 1px solid var(--border); text-align: center; }
-    .kpi .k { font-size: 9.5px; color: var(--muted); font-weight: 800; }
-    .kpi .v { font-size: 17px; font-weight: 900; color: var(--green-2); margin-top: 2px; }
-    .stage-3d {
-      width: 100%; height: 295px; border-radius: 18px; overflow: hidden; position: relative;
-      background: radial-gradient(circle at 50% 45%, rgba(0,230,100,0.14), rgba(5,10,8,0.92));
-      border: 1px solid rgba(0,230,100,0.28); margin-bottom: 8px; touch-action: none;
+    .hero-meta h2 { font-size: 16px; font-weight: 900; margin-bottom: 3px; }
+    .hero-meta p { font-size: 11.5px; color: var(--sec); line-height: 1.4; }
+    .next-alarm-bar {
+      margin-top: 11px; padding: 8px 11px; border-radius: 13px; font-size: 11.5px; font-weight: 700;
+      background: linear-gradient(135deg, rgba(0, 230, 100, 0.14), rgba(6, 214, 160, 0.04));
+      border: 1px solid rgba(0, 230, 100, 0.28); color: var(--green-2);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .stage-3d .abra-3d-wrap,
-    .stage-3d .abra-photo-stage {
-      --abra-glow: var(--green); --abra-pad-x: 46px; --abra-pad-y: 34px;
-      position: relative; width: 100%; height: 100%; overflow: hidden;
-      display: flex; align-items: center; justify-content: center; touch-action: none;
+
+    /* ===== 7-DAY HORIZONTAL STRIP ===== */
+    .day-strip {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 12px;
     }
-    .stage-3d .abra-studio-glow {
-      position: absolute; width: 72%; height: 72%; border-radius: 50%;
-      background: radial-gradient(circle, var(--abra-glow) 0%, transparent 68%);
-      opacity: 0.18; filter: blur(30px); pointer-events: none; transition: background 0.35s ease;
+    .day-cell {
+      padding: 8px 2px; border-radius: 15px; text-align: center; cursor: pointer;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); transition: 0.16s;
     }
-    .stage-3d .abra-ground-shadow {
-      position: absolute; bottom: 8%; width: 64%; height: 20px; border-radius: 50%;
-      background: radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, transparent 72%);
-      filter: blur(7px); pointer-events: none;
+    .day-cell .dn { font-size: 9.5px; font-weight: 800; color: var(--muted); }
+    .day-cell .dd { font-size: 14px; font-weight: 900; margin-top: 2px; color: var(--text); }
+    .day-cell .dot { width: 5px; height: 5px; border-radius: 50%; margin: 3px auto 0; background: transparent; }
+    .day-cell.has-plan .dot { background: var(--green); }
+    .day-cell.active {
+      background: linear-gradient(155deg, rgba(0, 230, 100, 0.25), rgba(6, 214, 160, 0.08));
+      border-color: rgba(0, 230, 100, 0.62); box-shadow: 0 6px 18px rgba(0, 230, 100, 0.18);
     }
-    .stage-3d .abra-tilt-layer {
-      position: relative; width: 100%; height: 100%; display: grid; place-items: center;
-      container-type: size; will-change: transform; z-index: 2;
+    .day-cell.active .dn, .day-cell.active .dd { color: var(--green-2); }
+
+    /* ===== PLAN / TASK CARDS ===== */
+    .plan-card {
+      position: relative; display: flex; align-items: flex-start; gap: 11px;
+      padding: 12px; border-radius: 17px; margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+      border-left: 3.5px solid var(--green); transition: 0.16s;
     }
-    .stage-3d .abra-photo-wrap { position: relative; display: inline-block; line-height: 0; transition: opacity 0.13s ease, transform 0.15s ease; }
-    .stage-3d .abra-photo-wrap.switching { opacity: 0.35; transform: scale(0.97); }
-    .stage-3d .abra-photo-img {
-      display: block; max-width: calc(100cqw - var(--abra-pad-x)); max-height: calc(100cqh - var(--abra-pad-y));
-      width: auto; height: auto; filter: drop-shadow(0 16px 24px rgba(0,0,0,0.82)); pointer-events: none;
+    .plan-card.prio-urgent { border-left-color: var(--danger); }
+    .plan-card.prio-work { border-left-color: var(--blue); }
+    .plan-card.prio-shop { border-left-color: var(--warn); }
+    .plan-card.prio-habit { border-left-color: var(--purple); }
+    .plan-card.done { opacity: 0.52; }
+    .plan-card.done .p-title { text-decoration: line-through; }
+
+    .done-ring {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+      border: 2px solid rgba(0, 230, 100, 0.6); background: rgba(0, 230, 100, 0.06);
+      display: grid; place-items: center; cursor: pointer; color: #03150b; font-size: 13px; font-weight: 900;
     }
-    .stage-3d .abra-hotspot-layer { position: absolute; inset: 0; pointer-events: none; }
-    .stage-3d .abra-hotspot {
-      position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px;
-      border: 0; background: transparent; padding: 0; cursor: pointer; pointer-events: auto;
-      display: grid; place-items: center; z-index: 4;
+    .plan-card.done .done-ring { background: var(--green); border-color: var(--green); }
+    .p-body { flex: 1; min-width: 0; }
+    .p-title { font-size: 13.5px; font-weight: 800; line-height: 1.3; margin-bottom: 3px; word-break: break-word; }
+    .p-note { font-size: 11.5px; color: var(--sec); margin-bottom: 5px; line-height: 1.35; }
+    .p-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .tag {
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(255, 255, 255, 0.06); color: var(--sec); border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .stage-3d .abra-hotspot.active { z-index: 12; }
-    .stage-3d .abra-hs-pulse {
-      position: absolute; width: 20px; height: 20px; border-radius: 50%;
-      border: 1.5px solid var(--abra-glow); opacity: 0.55; animation: mobHsPulse 2.2s ease-out infinite;
-    }
-    .stage-3d .abra-hs-dot {
-      position: relative; width: 9px; height: 9px; border-radius: 50%;
-      background: var(--abra-glow); border: 1.8px solid rgba(5,12,9,0.92);
-      box-shadow: 0 0 10px var(--abra-glow);
-    }
-    .stage-3d .abra-hotspot.active .abra-hs-dot { background: #fff; transform: scale(1.3); }
-    .stage-3d .abra-hs-tag {
-      position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
-      white-space: nowrap; padding: 3px 7px; border-radius: 999px;
-      background: rgba(5,12,9,0.92); border: 1px solid rgba(0,230,100,0.5);
-      color: #f4faf7; font-size: 9.5px; font-weight: 800; line-height: 1.2;
-      opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
-    }
-    .stage-3d .abra-hs-tag.below { bottom: auto; top: calc(100% + 4px); }
-    .stage-3d .abra-hotspot.active .abra-hs-tag { opacity: 1; }
-    .stage-3d .abra-nav-arrow {
-      position: absolute; top: 50%; transform: translateY(-50%); z-index: 14;
-      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
-      background: rgba(6,13,10,0.72); color: var(--text); font-size: 20px; line-height: 1;
+    .tag.time { background: rgba(0, 230, 100, 0.14); border-color: rgba(0, 230, 100, 0.34); color: var(--green-2); }
+    .p-acts { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .mini-btn {
+      width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 13px;
       display: grid; place-items: center; cursor: pointer;
     }
-    .stage-3d .abra-nav-arrow.left { left: 8px; }
-    .stage-3d .abra-nav-arrow.right { right: 8px; }
-    .stage-3d .abra-angle-pill {
-      position: absolute; left: 10px; bottom: 8px; z-index: 10;
-      padding: 3px 8px; border-radius: 999px; background: rgba(6,13,10,0.78);
-      border: 1px solid rgba(255,255,255,0.09); color: var(--muted); font-size: 9.5px; font-weight: 800; pointer-events: none;
+    .mini-btn.del { color: #ff8097; border-color: rgba(255, 77, 109, 0.3); }
+
+    /* ===== SLEEK ON/OFF (AÇIK = SOL · KAPALI = SAĞ) SLIDING SWITCH ===== */
+    input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none; position: relative;
+      width: 76px; height: 28px; border-radius: 999px; flex-shrink: 0; cursor: pointer; outline: none;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
-    .mob-angle-bar { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 9px; padding-bottom: 2px; }
-    .mob-angle-btn {
-      flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.09);
-      background: rgba(255,255,255,0.04); color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    input[type="checkbox"]::before {
+      content: "KAPALI"; position: absolute; inset: 0; display: flex; align-items: center;
+      justify-content: flex-start; padding-left: 8px; font-size: 9px; font-weight: 900;
+      letter-spacing: 0.4px; color: var(--muted); transition: all 0.22s ease;
     }
-    .mob-angle-btn.active { background: rgba(0,230,100,0.18); border-color: rgba(0,230,100,0.48); color: var(--green-2); }
-    @keyframes mobHsPulse { 0% { transform: scale(0.7); opacity: 0.75; } 100% { transform: scale(1.75); opacity: 0; } }
-    .status-toast {
-      position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 200;
-      padding: 8px 14px; border-radius: 999px; background: rgba(5,14,10,0.94);
-      border: 1px solid rgba(0,230,100,0.55); color: var(--green-2); font-size: 11.5px; font-weight: 800;
+    input[type="checkbox"]::after {
+      content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%;
+      background: #6c8075; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+    }
+    input[type="checkbox"]:checked {
+      background: linear-gradient(135deg, rgba(0, 230, 100, 0.28), rgba(6, 214, 160, 0.16));
+      border-color: rgba(0, 230, 100, 0.75); box-shadow: 0 0 14px rgba(0, 230, 100, 0.24);
+    }
+    input[type="checkbox"]:checked::before { content: "AÇIK"; justify-content: flex-end; padding-left: 0; padding-right: 11px; color: var(--green-2); }
+    input[type="checkbox"]:checked::after {
+      background: linear-gradient(135deg, #34ffa0, #00e664); box-shadow: 0 0 10px rgba(0, 230, 100, 0.85);
+      transform: translateX(-48px);
+    }
+
+    /* ===== BUTTONS, CHIPS, INPUTS ===== */
+    .btn {
+      padding: 10px 13px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 12px; font-weight: 800;
+      cursor: pointer; text-align: center; transition: transform 0.13s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.primary {
+      background: linear-gradient(135deg, #00f06a, #00c456); color: #03150b;
+      border-color: rgba(52, 255, 160, 0.55); box-shadow: 0 6px 20px rgba(0, 230, 100, 0.28);
+    }
+    .btn.danger { background: rgba(255, 77, 109, 0.14); border-color: rgba(255, 77, 109, 0.42); color: #ff8097; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .chip-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .chip {
+      flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .chip.active { background: rgba(0, 230, 100, 0.2); border-color: rgba(0, 230, 100, 0.55); color: var(--green-2); }
+    .inp, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 13px;
+      background: rgba(5, 11, 9, 0.9); border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text); font-size: 13px; outline: none;
+    }
+    .inp:focus, textarea:focus { border-color: var(--green); }
+
+    /* ===== FLOATING ADD FAB ===== */
+    .fab {
+      position: fixed; right: max(18px, calc(50% - 232px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      z-index: 85; width: 54px; height: 54px; border-radius: 19px; border: 1px solid rgba(52, 255, 160, 0.65);
+      background: linear-gradient(135deg, #00f06a, #00bf55); color: #03150b;
+      font-size: 28px; font-weight: 900; display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 230, 100, 0.42);
+    }
+
+    /* ===== CUSTOM BOTTOM SHEET MODAL (ZERO UGLY ANDROID SYSTEM POPUPS!) ===== */
+    .sheet-bg {
+      position: fixed; inset: 0; z-index: 150; background: rgba(2, 6, 4, 0.78); backdrop-filter: blur(8px);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .sheet {
+      width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto;
+      background: #09130f; border: 1px solid rgba(0, 230, 100, 0.34); border-bottom: 0;
+      border-radius: 26px 26px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.75);
+    }
+    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.18); margin: 0 auto 12px; }
+
+    /* CUSTOM TIME STEPPER (NO UGLY ANDROID CLOCK DIALOG!) */
+    .time-picker-box {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 10px; border-radius: 16px; background: rgba(4, 10, 8, 0.85);
+      border: 1px solid rgba(0, 230, 100, 0.25); margin-bottom: 8px;
+    }
+    .tp-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .tp-btn {
+      width: 44px; height: 28px; border-radius: 9px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06); color: var(--green-2); font-size: 15px; font-weight: 900; cursor: pointer;
+    }
+    .tp-val { font-size: 26px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
+
+    .wd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 9px; }
+    .wd-btn {
+      padding: 7px 0; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .wd-btn.on { background: rgba(0, 230, 100, 0.22); border-color: rgba(0, 230, 100, 0.6); color: var(--green-2); }
+
+    /* FOCUS RING */
+    .focus-clock {
+      text-align: center; font-size: 46px; font-weight: 900; color: var(--green-2);
+      font-variant-numeric: tabular-nums; letter-spacing: 1px; margin: 8px 0 12px;
+    }
+
+    /* TOAST & BOTTOM DOCK */
+    .toast {
+      position: fixed; top: calc(68px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 220;
+      padding: 8px 15px; border-radius: 999px; background: rgba(5, 14, 10, 0.96);
+      border: 1px solid rgba(0, 230, 100, 0.55); color: var(--green-2); font-size: 11.5px; font-weight: 800;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .status-toast.show { opacity: 1; }
+    .toast.show { opacity: 1; }
     .dock {
       position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
       max-width: 476px; margin: 0 auto; z-index: 90;
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
       padding: 6px; border-radius: 24px;
-      background: rgba(9,17,14,0.9); backdrop-filter: blur(26px);
-      border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 16px 40px rgba(0,0,0,0.72);
+      background: rgba(9, 17, 14, 0.92); backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
     }
     .dock-btn {
       display: flex; flex-direction: column; align-items: center; gap: 3px;
       padding: 8px 4px; border-radius: 17px; border: 1px solid transparent;
       background: transparent; color: var(--muted); font-size: 10px; font-weight: 800; cursor: pointer;
     }
-    .dock-btn svg, .dock-btn img { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+    .dock-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
     .dock-btn.active {
-      background: linear-gradient(155deg, rgba(0,230,100,0.24), rgba(6,214,160,0.08));
-      border-color: rgba(0,230,100,0.48); color: var(--green-2);
+      background: linear-gradient(155deg, rgba(0, 230, 100, 0.24), rgba(6, 214, 160, 0.08));
+      border-color: rgba(0, 230, 100, 0.5); color: var(--green-2);
     }
   </style>
 </head>
 <body>
-  <div class="top">
+  <header class="top">
     <div class="brand">
       <img src="icon-192.png" alt="M11" />
       <div>
-        <div class="title">Meleven <span>Driver</span> <span class="pill" style="font-size:9.5px;padding:2px 7px;">v1.0</span></div>
-        <div id="mobSub" class="sub">Monster Abra A5 V20.4 · PC Driver</div>
+        <div class="b-title">Meleven <span>Plan</span></div>
+        <div id="topDateSub" class="b-sub">Kişisel Plan &amp; Bildirim Takibi</div>
       </div>
     </div>
-    <span id="connPill" class="pill">Bağlanıyor...</span>
-  </div>
+    <span id="topActiveCount" class="pill">0 Aktif</span>
+  </header>
 
-  <div id="toast" class="status-toast"></div>
+  <div id="toast" class="toast"></div>
 
-  <!-- TAB 1: ANA PC (3D ABRA A5 V20.4 + FAN + EKRAN + RGB + GÜÇ) -->
-  <section id="pane-pc">
-    <div class="card">
-      <div class="row" style="margin-bottom:8px;">
-        <div class="kicker" style="margin:0;">💻 MONSTER ABRA A5 V20.4 (360°)</div>
-        <button class="btn" style="padding:5px 9px;font-size:10.5px;" onclick="mobCam('fans')">🌀 Alt Fanlar</button>
-      </div>
-      <div id="mob3dStage" class="stage-3d">
-        <div id="mob3dFallback" style="display:grid;place-items:center;height:100%;text-align:center;padding:18px;color:var(--muted);font-size:12px;">
-          Orijinal Monster Abra A5 V20.4 görünümü yükleniyor...<br/>PC'ye bağlandığında canlı 360° etkileşim açılır.
+  <!-- ==================== TAB 1: BUGÜN (GÜNLÜK AKIŞ & TAKVİM) ==================== -->
+  <section id="pane-today">
+    <div class="card glow">
+      <div class="hero-grid">
+        <div class="ring-box">
+          <svg viewBox="0 0 80 80">
+            <circle class="ring-bg" cx="40" cy="40" r="32"></circle>
+            <circle id="heroRing" class="ring-fg" cx="40" cy="40" r="32" stroke-dasharray="201.06" stroke-dashoffset="201.06"></circle>
+          </svg>
+          <div id="heroPct" class="ring-txt">0%</div>
+        </div>
+        <div class="hero-meta">
+          <h2 id="heroGreeting">Günün Planı</h2>
+          <p id="heroSub">Bugün için henüz plan eklenmedi. Sağ alttaki + tuşuna basıp ilk planını oluştur!</p>
         </div>
       </div>
-      <div class="mob-angle-bar">
-        <button class="mob-angle-btn active" data-cam="front" onclick="mobCam('front')">🖥️ Ön</button>
-        <button class="mob-angle-btn" data-cam="fans" onclick="mobCam('fans')">🌀 Alt Fan</button>
-        <button class="mob-angle-btn" data-cam="kb" onclick="mobCam('kb')">⌨️ Klavye</button>
-        <button class="mob-angle-btn" data-cam="rear" onclick="mobCam('rear')">🔌 Arka</button>
-        <button class="mob-angle-btn" data-cam="lid" onclick="mobCam('lid')">⚡ Kapak</button>
-        <button class="mob-angle-btn" data-cam="spin" onclick="mobCam('spin')">↻ 360°</button>
+      <div id="nextAlarmBar" class="next-alarm-bar">
+        <span>🔔 Yaklaşan bildirim yok</span>
+        <span style="opacity:0.8;">--</span>
       </div>
-      <div id="mobPartPrompt" style="font-size:12px;color:var(--green-2);margin-bottom:10px;padding:8px 10px;border-radius:12px;background:rgba(0,230,100,0.1);border:1px solid rgba(0,230,100,0.28);">
-        Parmağınla sürükleyip 360° döndür veya istediğin parçaya dokun!
+    </div>
+
+    <div id="dayStrip" class="day-strip"></div>
+
+    <div class="card">
+      <div class="kicker">
+        <span id="dayListTitle">📅 BUGÜNÜN PLANLARI</span>
+        <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="openComposer()">+ Ekle</button>
       </div>
-      <div class="grid3" style="margin-bottom:10px;">
-        <div class="kpi"><div class="k">CPU</div><div id="mCpu" class="v">--%</div></div>
-        <div class="kpi"><div class="k">RAM</div><div id="mRam" class="v">--%</div></div>
-        <div class="kpi"><div class="k">PİL</div><div id="mBat" class="v">--%</div></div>
-      </div>
-      <div class="kicker" style="margin-bottom:6px;">🌀 FAN &amp; PERFORMANS MODU</div>
-      <div class="grid3" style="margin-bottom:12px;">
-        <button class="btn" onclick="setFan('office')">🍃 Ofis</button>
-        <button class="btn primary" onclick="setFan('gaming')">🎮 Oyun</button>
-        <button class="btn" onclick="setFan('turbo')">🔥 Turbo</button>
-      </div>
-      <div class="row" style="font-size:12px;margin-bottom:4px;"><span>☀️ Ekran Parlaklığı</span><strong id="mLblBr">--%</strong></div>
-      <input id="mRngBr" type="range" min="5" max="100" value="80" oninput="mLblBr.textContent='%'+this.value" onchange="setBright(this.value)" style="margin-bottom:10px;" />
-      <div class="row" style="font-size:12px;margin-bottom:4px;"><span>🔊 Ana Ses</span><strong id="mLblVol">--%</strong></div>
-      <input id="mRngVol" type="range" min="0" max="100" value="50" oninput="mLblVol.textContent='%'+this.value" onchange="setVol(this.value)" style="margin-bottom:12px;" />
-      <div class="grid2" style="margin-bottom:8px;">
-        <button class="btn primary" onclick="setHz(144)">⚡ 144 Hz</button>
-        <button class="btn" onclick="setHz(60)">🔋 60 Hz</button>
-      </div>
-      <div class="grid3">
-        <button class="btn" onclick="pwrAct('lock')">🔒 Kilitle</button>
-        <button class="btn" onclick="pwrAct('sleep')">🌙 Uyku</button>
-        <button class="btn danger" onclick="if(confirm('PC kapatılsın mı?'))pwrAct('shutdown')">⏻ Kapat</button>
-      </div>
+      <div id="todayList"></div>
     </div>
   </section>
 
-  <!-- TAB 2: BAĞLI AYGITLAR -->
-  <section id="pane-devices" class="hidden">
+  <!-- ==================== TAB 2: GÖREVLER, EKSİKLER & NOTLAR ==================== -->
+  <section id="pane-all" class="hidden">
     <div class="card">
-      <div class="kicker">⌨️ KLAVYE RGB (LAPTOP &amp; BLİC T60)</div>
-      <div class="row">
-        <span style="font-size:12px;">Renk Seç</span>
-        <input id="mRgbCol" type="color" value="#00e664" onchange="setRgb(this.value)" style="width:42px;height:34px;border-radius:10px;background:none;border:1px solid rgba(0,230,100,0.4);" />
+      <div class="kicker">📋 TÜM PLANLAR, EKSİKLER &amp; NOTLAR</div>
+      <input id="inpSearch" class="inp" type="search" placeholder="Plan, eksikler veya not ara..." oninput="renderAll()" style="margin-bottom:9px;" />
+      <div class="chip-bar" id="filterChips">
+        <button class="chip active" data-f="all" onclick="setFilter('all', this)">Tümü</button>
+        <button class="chip" data-f="timed" onclick="setFilter('timed', this)">⏰ Bildirimli</button>
+        <button class="chip" data-f="urgent" onclick="setFilter('urgent', this)">🔥 Acil</button>
+        <button class="chip" data-f="shop" onclick="setFilter('shop', this)">🛒 Eksikler</button>
+        <button class="chip" data-f="note" onclick="setFilter('note', this)">📝 Notlar</button>
+        <button class="chip" data-f="done" onclick="setFilter('done', this)">✓ Biten</button>
       </div>
-      <div class="grid3" style="margin-bottom:10px;">
-        <button class="btn" onclick="setBlic('static')">Sabit</button>
-        <button class="btn" onclick="setBlic('breathe')">Nefes</button>
-        <button class="btn" onclick="setBlic('wave')">Dalga</button>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input id="inpQuickAdd" class="inp" placeholder="Hızlı eksik veya not ekle..." onkeydown="if(event.key==='Enter')quickAddItem()" />
+        <button class="btn primary" style="white-space:nowrap;" onclick="quickAddItem()">+ Ekle</button>
       </div>
-      <div class="kicker" style="margin-top:8px;">🔌 BAĞLI PC AYGITLARI</div>
-      <div id="mDevList" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);">PC bağlandığında aygıtlar listelenir.</div>
+      <div id="allList"></div>
     </div>
   </section>
 
-  <!-- TAB 3: PC BAĞLANTI -->
-  <section id="pane-connect" class="hidden">
-    <div class="card">
-      <div class="kicker">🔗 PC BAĞLANTISI</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.45;">
-        PC'deki Meleven Driver v1.0 ile aynı Wi-Fi'dayken otomatik bağlanır veya aşağıdan IP yazabilirsin.
+  <!-- ==================== TAB 3: BİLDİRİM TAKİP MERKEZİ ==================== -->
+  <section id="pane-notifs" class="hidden">
+    <div class="card glow">
+      <div class="kicker">
+        <span>🔔 YAKLAŞAN BİLDİRİMLER</span>
+        <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="sendTestNotif()">🔊 Test Et</button>
       </div>
-      <div class="row">
-        <input id="mIpInp" class="inp" placeholder="PC IP (örn: 192.168.1.103)" />
+      <div id="upcomingNotifList" style="font-size:12px;color:var(--muted);">Zamanlanmış bildirim bulunmuyor.</div>
+    </div>
+
+    <div class="card">
+      <div class="kicker">
+        <span>📜 BİLDİRİM GEÇMİŞİ</span>
+        <button class="btn" style="padding:4px 9px;font-size:10.5px;" onclick="clearHistory()">Temizle</button>
+      </div>
+      <div id="notifHistoryList" style="font-size:12px;color:var(--muted);">Henüz tetiklenen bildirim yok.</div>
+    </div>
+
+    <div class="card">
+      <div class="kicker">📲 TELEFON BİLDİRİM İZİNLERİ</div>
+      <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
+        Uygulama kapalıyken bile bildirimlerin tam vaktinde üst çubuktan düşmesi için sistem bildirimlerinin açık olduğundan emin ol.
       </div>
       <div class="grid2">
-        <button class="btn primary" onclick="connectIp()">🔗 Bağlan</button>
-        <button class="btn" onclick="scanLan()">🔍 Wi-Fi Tara</button>
+        <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim Ayarları</button>
+        <button class="btn" onclick="resyncAllAlarms()">🔄 Alarmları Yenile</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 4: AYARLAR -->
+  <!-- ==================== TAB 4: ODAK & AYARLAR ==================== -->
   <section id="pane-settings" class="hidden">
     <div class="card">
-      <div class="kicker">⚙️ MELEVEN DRIVER v1.0 AYARLARI</div>
-      <div class="row">
-        <span style="font-size:12px;font-weight:800;">🎨 Tema Rengi</span>
-        <input id="mAccent" type="color" value="#00e664" oninput="setTheme(this.value)" style="width:40px;height:32px;background:none;border:1px solid rgba(0,230,100,0.4);border-radius:10px;" />
+      <div class="kicker">🎯 ODAK SAYACI (POMODORO)</div>
+      <div id="focusClock" class="focus-clock">25:00</div>
+      <div class="grid3" style="margin-bottom:8px;">
+        <button class="btn" onclick="setFocusMins(15)">15 dk</button>
+        <button class="btn" onclick="setFocusMins(25)">25 dk</button>
+        <button class="btn" onclick="setFocusMins(45)">45 dk</button>
       </div>
-      <button class="btn primary" style="width:100%;margin-top:8px;" onclick="checkOta()">⚡ Güncelleme Kontrol Et (OTA)</button>
-      <div style="font-size:11px;color:var(--muted);margin-top:10px;display:flex;justify-content:space-between;">
-        <span>Meleven Driver Mobil</span><strong style="color:var(--green-2);">v1.0</strong>
+      <div class="grid2">
+        <button id="btnFocusToggle" class="btn primary" onclick="toggleFocus()">▶ Başlat</button>
+        <button class="btn" onclick="resetFocus()">↺ Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="kicker">⚙️ UYGULAMA AYARLARI</div>
+      <div class="row">
+        <span>🎨 Vurgu Rengi</span>
+        <input id="inpThemeCol" type="color" value="#00e664" oninput="setTheme(this.value)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid rgba(0,230,100,0.45);" />
+      </div>
+      <div class="row">
+        <span>📳 Bildirimlerde Titreşim</span>
+        <input id="chkDefVib" type="checkbox" checked onchange="savePrefs()" />
+      </div>
+      <div class="row">
+        <span>🔊 Bildirim Sesi</span>
+        <input id="chkDefSound" type="checkbox" checked onchange="savePrefs()" />
+      </div>
+      <div class="grid2" style="margin-top:8px;">
+        <button class="btn primary" onclick="checkOta()">⚡ Güncelleme Kontrolü</button>
+        <button class="btn danger" onclick="clearCompleted()">🗑 Bitenleri Temizle</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:11px;display:flex;justify-content:space-between;">
+        <span>Meleven Plan · Bağımsız Mobil Uygulama</span>
+        <strong style="color:var(--green-2);">v2.0</strong>
       </div>
     </div>
   </section>
 
+  <!-- FLOATING + BUTTON -->
+  <button class="fab" onclick="openComposer()" title="Yeni Plan Ekle">+</button>
+
+  <!-- CUSTOM BOTTOM SHEET PLAN COMPOSER -->
+  <div id="composerBg" class="sheet-bg hidden" onclick="if(event.target===this)closeComposer()">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="kicker">
+        <span id="compHeading">✨ YENİ PLAN / HATIRLATMA</span>
+        <button class="btn" style="padding:4px 9px;font-size:11px;" onclick="closeComposer()">✕</button>
+      </div>
+
+      <input id="fTitle" class="inp" placeholder="Ne planlıyorsun? (örn: İlaç al, Ders çalış, Toplantı)" style="margin-bottom:8px;" />
+      <textarea id="fNote" rows="2" placeholder="Ek açıklama / detay (isteğe bağlı)..." style="margin-bottom:10px;resize:none;"></textarea>
+
+      <div class="kicker" style="margin-bottom:6px;">KATEGORİ</div>
+      <div class="chip-bar" id="catChips">
+        <button class="chip active" data-c="personal" onclick="pickCat('personal', this)">👤 Kişisel</button>
+        <button class="chip" data-c="urgent" onclick="pickCat('urgent', this)">🔥 Acil</button>
+        <button class="chip" data-c="work" onclick="pickCat('work', this)">💼 İş / Okul</button>
+        <button class="chip" data-c="shop" onclick="pickCat('shop', this)">🛒 Eksikler</button>
+        <button class="chip" data-c="habit" onclick="pickCat('habit', this)">🎯 Alışkanlık</button>
+        <button class="chip" data-c="note" onclick="pickCat('note', this)">📝 Not</button>
+      </div>
+
+      <div class="row" style="margin-top:4px;">
+        <span>⏰ Saat &amp; Bildirim Ekle</span>
+        <input id="fHasAlarm" type="checkbox" checked onchange="toggleAlarmFields()" />
+      </div>
+
+      <div id="alarmFieldsBox">
+        <!-- CUSTOM TOUCH-FRIENDLY TIME STEPPER -->
+        <div class="time-picker-box">
+          <div class="tp-col">
+            <button class="tp-btn" type="button" onclick="stepTime('h', 1)">+</button>
+            <div id="tpH" class="tp-val">18</div>
+            <button class="tp-btn" type="button" onclick="stepTime('h', -1)">−</button>
+          </div>
+          <div style="font-size:26px;font-weight:900;color:var(--green);">:</div>
+          <div class="tp-col">
+            <button class="tp-btn" type="button" onclick="stepTime('m', 5)">+</button>
+            <div id="tpM" class="tp-val">00</div>
+            <button class="tp-btn" type="button" onclick="stepTime('m', -5)">−</button>
+          </div>
+          <button class="btn primary" type="button" style="margin-left:6px;" onclick="addPickedTime()">+ Saat Ekle</button>
+        </div>
+
+        <div class="chip-bar" style="margin-bottom:6px;">
+          <button class="chip" type="button" onclick="addQuickTime('09:00')">09:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('12:00')">12:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('15:00')">15:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('18:00')">18:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('21:00')">21:00</button>
+        </div>
+        <div id="pickedTimesBox" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+
+        <div class="kicker" style="margin-bottom:6px;">TEKRAR / GÜN</div>
+        <div class="chip-bar" id="repChips">
+          <button class="chip active" data-r="once" onclick="pickRepeat('once', this)">📅 Seçili Gün</button>
+          <button class="chip" data-r="daily" onclick="pickRepeat('daily', this)">🔁 Her Gün</button>
+          <button class="chip" data-r="weekdays" onclick="pickRepeat('weekdays', this)">💼 Hafta İçi</button>
+          <button class="chip" data-r="custom" onclick="pickRepeat('custom', this)">🗓 Özel Günler</button>
+        </div>
+
+        <div id="customDaysWrap" class="wd-grid hidden">
+          <button class="wd-btn" data-d="1" type="button" onclick="toggleWd(this)">Pzt</button>
+          <button class="wd-btn" data-d="2" type="button" onclick="toggleWd(this)">Sal</button>
+          <button class="wd-btn" data-d="3" type="button" onclick="toggleWd(this)">Çar</button>
+          <button class="wd-btn" data-d="4" type="button" onclick="toggleWd(this)">Per</button>
+          <button class="wd-btn" data-d="5" type="button" onclick="toggleWd(this)">Cum</button>
+          <button class="wd-btn" data-d="6" type="button" onclick="toggleWd(this)">Cmt</button>
+          <button class="wd-btn" data-d="0" type="button" onclick="toggleWd(this)">Paz</button>
+        </div>
+
+        <div id="onceDateWrap" style="margin-bottom:9px;">
+          <input id="fDate" class="inp" type="date" />
+        </div>
+
+        <div class="kicker" style="margin-bottom:6px;">BİLDİRİM SESİ</div>
+        <div class="chip-bar" id="toneChips">
+          <button class="chip active" data-t="chime" onclick="pickTone('chime', this)">🔔 Kristal</button>
+          <button class="chip" data-t="pulse" onclick="pickTone('pulse', this)">⚡ Enerji</button>
+          <button class="chip" data-t="urgent" onclick="pickTone('urgent', this)">🚨 Acil</button>
+          <button class="chip" data-t="soft" onclick="pickTone('soft', this)">🌙 Yumuşak</button>
+        </div>
+
+        <div class="row" style="margin-bottom:12px;">
+          <span>🗑 Süre Bitince Otomatik Sil</span>
+          <input id="fAutoDel" type="checkbox" />
+        </div>
+      </div>
+
+      <button class="btn primary" style="width:100%;padding:12px;font-size:13.5px;" onclick="savePlan()">💾 Planı Kaydet</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM 4-TAB NAVIGATION -->
   <nav class="dock">
-    <button class="dock-btn active" data-t="pc" onclick="switchTab('pc')">
-      <img src="monster-logo.svg" alt="PC" /><span>Ana PC</span>
+    <button class="dock-btn active" data-t="today" onclick="switchTab('today')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Bugün</span>
     </button>
-    <button class="dock-btn" data-t="devices" onclick="switchTab('devices')">
-      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg><span>Aygıtlar</span>
+    <button class="dock-btn" data-t="all" onclick="switchTab('all')">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      <span>Planlar</span>
     </button>
-    <button class="dock-btn" data-t="connect" onclick="switchTab('connect')">
-      <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-5.66l2.34-2.34a4 4 0 0 1 5.66 5.66L16.5 13.2"/><path d="M14 10a4 4 0 0 1 0 5.66l-2.34 2.34a4 4 0 0 1-5.66-5.66L7.5 10.8"/></svg><span>Bağlan</span>
+    <button class="dock-btn" data-t="notifs" onclick="switchTab('notifs')">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span>Bildirimler</span>
     </button>
     <button class="dock-btn" data-t="settings" onclick="switchTab('settings')">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg><span>Ayarlar</span>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>Odak &amp; Ayar</span>
     </button>
   </nav>
 
   <script>
+    const STORAGE_KEY = "meleven_plan_v2_items";
+    const HIST_KEY = "meleven_plan_v2_history";
+    const PREFS_KEY = "meleven_plan_v2_prefs";
+    const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+    const CAT_META = {
+      personal: { label: "👤 Kişisel", cls: "" },
+      urgent:   { label: "🔥 Acil", cls: "prio-urgent" },
+      work:     { label: "💼 İş / Okul", cls: "prio-work" },
+      shop:     { label: "🛒 Eksikler", cls: "prio-shop" },
+      habit:    { label: "🎯 Alışkanlık", cls: "prio-habit" },
+      note:     { label: "📝 Not", cls: "" },
+    };
+
     const $ = id => document.getElementById(id);
-    let toastTmr = null, pcOnline = false, mobViewer = null;
-    function say(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastTmr); toastTmr = setTimeout(() => t.classList.remove("show"), 2600); }
-    function switchTab(t) {
-      ["pc","devices","connect","settings"].forEach(k => $("pane-" + k).classList.toggle("hidden", k !== t));
-      document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === t));
-      if (t === "devices") loadDevs();
-      if (t === "pc" && mobViewer) setTimeout(() => mobViewer.resize(), 40);
-    }
-    async function get(u) { return (await fetch(u, { cache: "no-store" })).json(); }
-    async function post(u, b) { return (await fetch(u, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(b||{}) })).json(); }
+    const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const isoOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const todayIso = () => isoOf(new Date());
 
-    async function setFan(mode) {
-      mobViewer?.setFanModeVisual(mode);
-      await post("/api/monster/preset", { preset: mode });
-      await post("/api/monster/fan-mode", { mode });
-      say(`🌀 Fan modu: ${mode.toUpperCase()}`);
-    }
-    async function setBright(v) { mobViewer?.updateLiveState({ brightness: Number(v) }); await post("/api/system/brightness", { brightness: Number(v) }); say(`☀️ Parlaklık %${v}`); }
-    async function setVol(v) { await post("/api/audio/state", { id: "default", volume: Number(v) }); say(`🔊 Ses %${v}`); }
-    async function setHz(hz) { mobViewer?.updateLiveState({ hz }); await post("/api/monster/display/hz", { hz }); say(`⚡ Ekran ${hz}Hz`); }
-    async function pwrAct(a) { await post("/api/system/power-action", { action: a, delaySec: 2 }); say("⚡ Komut gönderildi!"); }
-    async function setRgb(hex) {
-      mobViewer?.setKeyboardRgbVisual(hex);
-      await post("/api/monster/laptop-kbd", { color: hex, brightness: 100, mode: "static" });
-      await post("/api/keyboard/blic-rgb", { color: hex, mode: "static", brightness: 4, speed: 3 });
-      say(`🌈 Klavye RGB: ${hex}`);
-    }
-    async function setBlic(mode) { await post("/api/keyboard/blic-rgb", { mode, color: $("mRgbCol").value, brightness: 4, speed: 3 }); say(`⌨️ Efekt: ${mode}`); }
-    function setTheme(hex) { document.documentElement.style.setProperty("--green", hex); document.documentElement.style.setProperty("--green-2", hex); localStorage.setItem("m11_accent", hex); }
-    function connectIp() {
-      const ip = $("mIpInp").value.trim();
-      if (!ip) { say("PC IP adresini yaz!"); return; }
-      if (window.M11Android && window.M11Android.connectToPc) window.M11Android.connectToPc(ip);
-      else location.href = `http://${ip.includes(":") ? ip : ip + ":47110"}/mobile`;
-    }
-    function scanLan() { if (window.M11Android && window.M11Android.scanLanForPc) { window.M11Android.scanLanForPc(); say("🔍 Wi-Fi'da PC aranıyor..."); } else say("PC IP'sini yukarıya yaz."); }
-    function checkOta() { if (window.M11Android && window.M11Android.checkOtaNow) window.M11Android.checkOtaNow(); else say("Güncel (v1.0)"); }
+    let plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+    let prefs = Object.assign({ accent: "#00e664", sound: true, vibrate: true }, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
 
-    async function loadDevs() {
-      if (!pcOnline) return;
+    let selectedDate = todayIso();
+    let activeFilter = "all";
+    let editId = null;
+    let draftCat = "personal";
+    let draftRepeat = "once";
+    let draftTone = "chime";
+    let draftTimes = [];
+    let tpHour = 18, tpMin = 0;
+    let toastTmr = null;
+    let firedSlots = new Set();
+
+    // Focus Pomodoro state
+    let focusTotalSec = 25 * 60, focusRemSec = 25 * 60, focusRunning = false, focusInt = null;
+
+    function say(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTmr);
+      toastTmr = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
+      localStorage.setItem(HIST_KEY, JSON.stringify(historyLog.slice(0, 40)));
+    }
+
+    function switchTab(tab) {
+      ["today", "all", "notifs", "settings"].forEach(k => $("pane-" + k).classList.toggle("hidden", k !== tab));
+      document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === tab));
+      renderEverything();
+    }
+
+    function alertStyleStr() {
+      if (prefs.sound && prefs.vibrate) return "sound_vibrate";
+      if (prefs.vibrate) return "vibrate";
+      if (prefs.sound) return "sound";
+      return "silent";
+    }
+
+    function syncNativeAlarm(p) {
+      if (!window.M11Android) return;
       try {
-        const d = await get("/api/devices");
-        const list = Array.isArray(d) ? d : (d.devices || []);
-        $("mDevList").innerHTML = list.slice(0, 20).map(x => `<div style="padding:8px 10px;border-radius:11px;background:rgba(255,255,255,0.03);border:1px solid var(--border);"><strong>${x.name || x.friendlyName}</strong><div style="font-size:10px;color:var(--muted);">${x.category || "Donanım"}</div></div>`).join("") || "Aygıt bulunamadı.";
+        if (!p.hasAlarm || p.done || !p.times || !p.times.length) {
+          if (window.M11Android.cancelPlanAlarm) window.M11Android.cancelPlanAlarm(p.id);
+          return;
+        }
+        const dates = p.repeat === "once" ? [p.date || todayIso()] : [];
+        let wds = [];
+        if (p.repeat === "daily") wds = [0,1,2,3,4,5,6];
+        else if (p.repeat === "weekdays") wds = [1,2,3,4,5];
+        else if (p.repeat === "custom") wds = p.weekdays || [];
+        if (window.M11Android.schedulePlanAlarmV3) {
+          window.M11Android.schedulePlanAlarmV3(
+            p.id, p.title, JSON.stringify(dates), JSON.stringify(wds),
+            JSON.stringify(p.times), alertStyleStr(), p.tone || "chime"
+          );
+        } else if (window.M11Android.schedulePlanAlarm) {
+          window.M11Android.schedulePlanAlarm(p.id, p.title, p.date || todayIso(), p.times[0]);
+        }
       } catch {}
     }
 
-    function mobCam(cam) {
-      document.querySelectorAll(".mob-angle-btn").forEach(b => b.classList.toggle("active", b.dataset.cam === cam));
-      mobViewer?.setCameraPreset(cam);
+    function resyncAllAlarms() {
+      if (window.M11Android && window.M11Android.resetAllNativePlanAlarms) {
+        try { window.M11Android.resetAllNativePlanAlarms(); } catch {}
+      }
+      plans.forEach(syncNativeAlarm);
+      say("🔄 Tüm telefon alarmları senkronize edildi!");
     }
 
-    function tryInit3D() {
-      if (mobViewer || !location.origin.startsWith("http")) return;
-      const s1 = document.createElement("script");
-      s1.src = "/three.min.js";
-      s1.onload = () => {
-        const s2 = document.createElement("script");
-        s2.src = "/abra3d.js?v=1604";
-        s2.onload = () => {
-          if (window.AbraA5V204Viewer && $("mob3dStage")) {
-            mobViewer = new window.AbraA5V204Viewer($("mob3dStage"), null, (part, meta) => {
-              $("mobPartPrompt").innerHTML = `<strong>${meta.icon} ${meta.title}:</strong> ${meta.question}`;
-              say(`${meta.icon} ${meta.title}`);
-            });
+    function planOccursOn(p, dateStr) {
+      if (!p.hasAlarm) return (p.date || todayIso()) === dateStr;
+      if (p.repeat === "daily") return true;
+      const d = new Date(dateStr + "T12:00:00");
+      const wd = d.getDay();
+      if (p.repeat === "weekdays") return wd >= 1 && wd <= 5;
+      if (p.repeat === "custom") return Array.isArray(p.weekdays) && p.weekdays.includes(wd);
+      return (p.date || todayIso()) === dateStr;
+    }
+
+    function nextOccurrenceMs(p) {
+      if (!p.hasAlarm || p.done || !Array.isArray(p.times) || !p.times.length) return null;
+      const now = new Date();
+      let best = null;
+      for (let offset = 0; offset <= 14; offset++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const ds = isoOf(d);
+        if (!planOccursOn(p, ds)) continue;
+        for (const hm of p.times) {
+          const [hh, mm] = hm.split(":").map(Number);
+          const cand = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 0, mm || 0, 0);
+          if (cand.getTime() > now.getTime() + 1000) {
+            if (!best || cand.getTime() < best.ms) best = { ms: cand.getTime(), hm, dateStr: ds };
           }
-        };
-        document.body.appendChild(s2);
+        }
+        if (best) break;
+      }
+      return best;
+    }
+
+    function fmtCountdown(msDiff) {
+      const mins = Math.max(1, Math.round(msDiff / 60000));
+      if (mins < 60) return `${mins} dk sonra`;
+      const h = Math.floor(mins / 60), m = mins % 60;
+      if (h < 24) return m ? `${h} sa ${m} dk` : `${h} saat sonra`;
+      return `${Math.floor(h / 24)} gün sonra`;
+    }
+
+    function renderDayStrip() {
+      const now = new Date();
+      const box = $("dayStrip");
+      let html = "";
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+        const ds = isoOf(d);
+        const has = plans.some(p => !p.done && planOccursOn(p, ds));
+        html += `
+          <div class="day-cell ${ds === selectedDate ? "active" : ""} ${has ? "has-plan" : ""}" onclick="selectDate('${ds}')">
+            <div class="dn">${i === 0 ? "Bugün" : DAY_SHORT[d.getDay()]}</div>
+            <div class="dd">${d.getDate()}</div>
+            <div class="dot"></div>
+          </div>`;
+      }
+      box.innerHTML = html;
+    }
+
+    function selectDate(ds) {
+      selectedDate = ds;
+      renderEverything();
+    }
+
+    function renderPlanCard(p) {
+      const cm = CAT_META[p.cat] || CAT_META.personal;
+      const repTxt = p.repeat === "daily" ? "🔁 Her Gün" : (p.repeat === "weekdays" ? "💼 Hafta İçi" : (p.repeat === "custom" ? "🗓 Özel" : (p.date || "")));
+      return `
+        <div class="plan-card ${cm.cls} ${p.done ? "done" : ""}">
+          <button class="done-ring" onclick="toggleDone('${p.id}')" title="Tamamla">${p.done ? "✓" : ""}</button>
+          <div class="p-body" onclick="openComposer('${p.id}')">
+            <div class="p-title">${esc(p.title)}</div>
+            ${p.note ? `<div class="p-note">${esc(p.note)}</div>` : ""}
+            <div class="p-tags">
+              <span class="tag">${cm.label}</span>
+              ${p.hasAlarm && p.times?.length ? p.times.map(t => `<span class="tag time">⏰ ${esc(t)}</span>`).join("") : `<span class="tag">Süresiz</span>`}
+              ${repTxt ? `<span class="tag">${esc(repTxt)}</span>` : ""}
+            </div>
+          </div>
+          <div class="p-acts">
+            <button class="mini-btn" onclick="openComposer('${p.id}')" title="Düzenle">✎</button>
+            <button class="mini-btn del" onclick="deletePlan('${p.id}')" title="Sil">✕</button>
+          </div>
+        </div>`;
+    }
+
+    function renderToday() {
+      renderDayStrip();
+      const dayItems = plans.filter(p => planOccursOn(p, selectedDate));
+      dayItems.sort((a, b) => Number(a.done) - Number(b.done) || ((a.times?.[0] || "99:99").localeCompare(b.times?.[0] || "99:99")));
+
+      const tot = dayItems.length;
+      const done = dayItems.filter(x => x.done).length;
+      const pct = tot ? Math.round((done / tot) * 100) : 0;
+      const circ = 201.06;
+      $("heroRing").style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(1);
+      $("heroPct").textContent = `${pct}%`;
+
+      const isToday = selectedDate === todayIso();
+      $("heroGreeting").textContent = isToday ? "Bugünün Akışı" : `${selectedDate} Planı`;
+      $("heroSub").textContent = tot
+        ? `${done} / ${tot} plan tamamlandı · ${tot - done} kalan görev var.`
+        : "Bu gün için plan yok. + butonuna basarak anında plan ve bildirim ekle!";
+      $("dayListTitle").textContent = isToday ? `📅 BUGÜNÜN PLANLARI (${tot})` : `📅 ${selectedDate} (${tot})`;
+
+      $("todayList").innerHTML = dayItems.length
+        ? dayItems.map(renderPlanCard).join("")
+        : `<div style="text-align:center;padding:22px 10px;color:var(--muted);font-size:12.5px;">Bu gün boş görünüyor ✨<br/>Sağ alttaki <strong>+</strong> butonundan yeni plan ekle.</div>`;
+
+      // Next upcoming notification
+      const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
+      if (upcoming.length) {
+        const u = upcoming[0];
+        $("nextAlarmBar").innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⏰ ${esc(u.nxt.hm)} · ${esc(u.p.title)}</span><span style="flex-shrink:0;">${fmtCountdown(u.nxt.ms - Date.now())}</span>`;
+      } else {
+        $("nextAlarmBar").innerHTML = `<span>🔔 Yaklaşan bildirim yok</span><span>--</span>`;
+      }
+    }
+
+    function setFilter(f, btn) {
+      activeFilter = f;
+      document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderAll();
+    }
+
+    function renderAll() {
+      const q = ($("inpSearch")?.value || "").trim().toLowerCase();
+      let list = plans.filter(p => {
+        if (q && !p.title.toLowerCase().includes(q) && !(p.note || "").toLowerCase().includes(q)) return false;
+        if (activeFilter === "timed") return !!p.hasAlarm && !p.done;
+        if (activeFilter === "urgent") return p.cat === "urgent" && !p.done;
+        if (activeFilter === "shop") return p.cat === "shop";
+        if (activeFilter === "note") return !p.hasAlarm || p.cat === "note";
+        if (activeFilter === "done") return !!p.done;
+        return true;
+      });
+      list.sort((a, b) => Number(a.done) - Number(b.done) || (b.createdAt || 0) - (a.createdAt || 0));
+      $("allList").innerHTML = list.length
+        ? list.map(renderPlanCard).join("")
+        : `<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">Kayıt bulunamadı.</div>`;
+    }
+
+    function renderNotifs() {
+      const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
+      $("upcomingNotifList").innerHTML = upcoming.length
+        ? upcoming.map(({ p, nxt }) => `
+            <div class="plan-card ${(CAT_META[p.cat]||{}).cls || ""}" style="align-items:center;">
+              <div class="p-body">
+                <div class="p-title">${esc(p.title)}</div>
+                <div class="p-tags">
+                  <span class="tag time">⏰ ${esc(nxt.hm)} (${esc(nxt.dateStr)})</span>
+                  <span class="tag">${fmtCountdown(nxt.ms - Date.now())}</span>
+                </div>
+              </div>
+              <button class="btn" style="padding:6px 9px;font-size:10.5px;" onclick="snoozePlan('${p.id}', 15)">+15dk</button>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:16px;color:var(--muted);">Aktif zamanlanmış bildirim yok.</div>`;
+
+      $("notifHistoryList").innerHTML = historyLog.length
+        ? historyLog.slice(0, 15).map(h => `
+            <div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;">
+              <strong style="font-size:12px;color:var(--text);">${esc(h.title)}</strong>
+              <span style="font-size:10.5px;color:var(--green-2);white-space:nowrap;">${esc(h.at)}</span>
+            </div>`).join("")
+        : `<div style="text-align:center;padding:12px;color:var(--muted);">Henüz tetiklenen bildirim yok.</div>`;
+    }
+
+    function renderEverything() {
+      const now = new Date();
+      $("topDateSub").textContent = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+      const activeCnt = plans.filter(p => !p.done).length;
+      $("topActiveCount").textContent = `${activeCnt} Aktif`;
+      renderToday();
+      renderAll();
+      renderNotifs();
+    }
+
+    // ===== COMPOSER ACTIONS =====
+    function openComposer(id = null) {
+      editId = id;
+      const existing = id ? plans.find(x => x.id === id) : null;
+      $("compHeading").textContent = existing ? "✎ PLANI DÜZENLE" : "✨ YENİ PLAN / HATIRLATMA";
+      $("fTitle").value = existing ? existing.title : "";
+      $("fNote").value = existing ? (existing.note || "") : "";
+      draftCat = existing ? (existing.cat || "personal") : "personal";
+      draftRepeat = existing ? (existing.repeat || "once") : "once";
+      draftTone = existing ? (existing.tone || "chime") : "chime";
+      draftTimes = existing && Array.isArray(existing.times) ? [...existing.times] : [nextDefaultTime()];
+      $("fHasAlarm").checked = existing ? !!existing.hasAlarm : true;
+      $("fDate").value = existing ? (existing.date || selectedDate) : selectedDate;
+      $("fAutoDel").checked = existing ? !!existing.autoDelete : false;
+
+      const [h, m] = (draftTimes[0] || "18:00").split(":").map(Number);
+      tpHour = isNaN(h) ? 18 : h;
+      tpMin = isNaN(m) ? 0 : m;
+      updateTpDisplay();
+
+      document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
+      document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
+      document.querySelectorAll("#toneChips .chip").forEach(c => c.classList.toggle("active", c.dataset.t === draftTone));
+      const wds = (existing && existing.weekdays) || [1,2,3,4,5];
+      document.querySelectorAll("#customDaysWrap .wd-btn").forEach(b => b.classList.toggle("on", wds.includes(Number(b.dataset.d))));
+
+      toggleAlarmFields();
+      updateRepeatUI();
+      renderPickedTimes();
+      $("composerBg").classList.remove("hidden");
+      setTimeout(() => $("fTitle").focus(), 60);
+    }
+
+    function closeComposer() { $("composerBg").classList.add("hidden"); }
+    function nextDefaultTime() {
+      const d = new Date(Date.now() + 30 * 60000);
+      const m = Math.ceil(d.getMinutes() / 5) * 5;
+      d.setMinutes(m, 0, 0);
+      return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    }
+    function updateTpDisplay() {
+      $("tpH").textContent = String(tpHour).padStart(2, "0");
+      $("tpM").textContent = String(tpMin).padStart(2, "0");
+    }
+    function stepTime(unit, delta) {
+      if (unit === "h") tpHour = (tpHour + delta + 24) % 24;
+      else tpMin = (tpMin + delta + 60) % 60;
+      updateTpDisplay();
+    }
+    function addPickedTime() {
+      const hm = `${String(tpHour).padStart(2,"0")}:${String(tpMin).padStart(2,"0")}`;
+      if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); }
+      renderPickedTimes();
+    }
+    function addQuickTime(hm) {
+      if (!draftTimes.includes(hm)) { draftTimes.push(hm); draftTimes.sort(); }
+      renderPickedTimes();
+    }
+    function removeDraftTime(hm) {
+      draftTimes = draftTimes.filter(t => t !== hm);
+      renderPickedTimes();
+    }
+    function renderPickedTimes() {
+      $("pickedTimesBox").innerHTML = draftTimes.length
+        ? draftTimes.map(t => `<span class="tag time" style="padding:5px 10px;font-size:11.5px;cursor:pointer;" onclick="removeDraftTime('${t}')">⏰ ${t} ✕</span>`).join("")
+        : `<span style="font-size:11px;color:var(--muted);">Yukarıdan + Saat Ekle'ye bas</span>`;
+    }
+    function pickCat(c, btn) { draftCat = c; document.querySelectorAll("#catChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); }
+    function pickRepeat(r, btn) { draftRepeat = r; document.querySelectorAll("#repChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); updateRepeatUI(); }
+    function pickTone(t, btn) {
+      draftTone = t;
+      document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      if (window.M11Android && window.M11Android.previewAlarmTone) {
+        try { window.M11Android.previewAlarmTone(t, alertStyleStr()); } catch {}
+      }
+    }
+    function toggleWd(btn) { btn.classList.toggle("on"); }
+    function toggleAlarmFields() { $("alarmFieldsBox").classList.toggle("hidden", !$("fHasAlarm").checked); }
+    function updateRepeatUI() {
+      $("customDaysWrap").classList.toggle("hidden", draftRepeat !== "custom");
+      $("onceDateWrap").classList.toggle("hidden", draftRepeat !== "once");
+    }
+
+    function savePlan() {
+      const title = $("fTitle").value.trim();
+      if (!title) { say("Plan başlığını yaz!"); return; }
+      const hasAlarm = $("fHasAlarm").checked;
+      if (hasAlarm && !draftTimes.length) addPickedTime();
+      const weekdays = Array.from(document.querySelectorAll("#customDaysWrap .wd-btn.on")).map(b => Number(b.dataset.d));
+      const item = {
+        id: editId || ("pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
+        title,
+        note: $("fNote").value.trim(),
+        cat: draftCat,
+        hasAlarm,
+        times: hasAlarm ? [...draftTimes] : [],
+        repeat: draftRepeat,
+        weekdays: draftRepeat === "custom" ? weekdays : [],
+        date: $("fDate").value || selectedDate,
+        tone: draftTone,
+        autoDelete: $("fAutoDel").checked,
+        done: editId ? !!plans.find(x => x.id === editId)?.done : false,
+        createdAt: editId ? (plans.find(x => x.id === editId)?.createdAt || Date.now()) : Date.now(),
       };
-      document.body.appendChild(s1);
+      if (editId) plans = plans.map(x => x.id === editId ? item : x);
+      else plans.unshift(item);
+
+      persist();
+      syncNativeAlarm(item);
+      closeComposer();
+      renderEverything();
+      say(hasAlarm ? `✓ Plan ve bildirim (${item.times.join(", ")}) kaydedildi!` : "✓ Plan kaydedildi!");
     }
 
-    async function poll() {
-      if (!location.origin.startsWith("http")) {
-        $("connPill").textContent = "Çevrimdışı";
-        return;
-      }
-      try {
-        const t = await get("/api/system/tray");
-        pcOnline = true;
-        $("connPill").textContent = "🟢 Bağlı";
-        $("mCpu").textContent = `${Math.round(t.cpuPercent ?? 0)}%`;
-        $("mRam").textContent = `${Math.round(t.ramPercent ?? 0)}%`;
-        $("mBat").textContent = `${Math.round(t.batteryPercent ?? 100)}%`;
-        if (typeof t.brightness === "number") { $("mRngBr").value = t.brightness; $("mLblBr").textContent = `%${t.brightness}`; }
-        if (typeof t.volume === "number") { $("mRngVol").value = t.volume; $("mLblVol").textContent = `%${t.volume}`; }
-        mobViewer?.updateLiveState({ cpu: Math.round(t.cpuPercent ?? 0), ram: Math.round(t.ramPercent ?? 0), battery: Math.round(t.batteryPercent ?? 100), brightness: t.brightness ?? 80 });
-        tryInit3D();
-      } catch {
-        pcOnline = false;
-        $("connPill").textContent = "⚪ PC Bekleniyor";
+    function quickAddItem() {
+      const title = $("inpQuickAdd").value.trim();
+      if (!title) return;
+      const cat = activeFilter === "shop" ? "shop" : (activeFilter === "urgent" ? "urgent" : "note");
+      plans.unshift({ id: "pl_" + Date.now(), title, note: "", cat, hasAlarm: false, times: [], repeat: "once", date: selectedDate, done: false, createdAt: Date.now() });
+      $("inpQuickAdd").value = "";
+      persist();
+      renderEverything();
+      say("✓ Eklendi!");
+    }
+
+    function toggleDone(id) {
+      const p = plans.find(x => x.id === id);
+      if (!p) return;
+      p.done = !p.done;
+      if (window.M11Android && window.M11Android.vibratePhone) try { window.M11Android.vibratePhone(35); } catch {}
+      persist();
+      syncNativeAlarm(p);
+      renderEverything();
+    }
+
+    function deletePlan(id) {
+      const p = plans.find(x => x.id === id);
+      plans = plans.filter(x => x.id !== id);
+      if (p && window.M11Android && window.M11Android.cancelPlanAlarm) try { window.M11Android.cancelPlanAlarm(p.id); } catch {}
+      persist();
+      renderEverything();
+      say("Plan silindi");
+    }
+
+    function snoozePlan(id, mins) {
+      const p = plans.find(x => x.id === id);
+      if (!p) return;
+      const d = new Date(Date.now() + mins * 60000);
+      const hm = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+      p.times = [hm];
+      p.date = isoOf(d);
+      p.repeat = "once";
+      p.hasAlarm = true;
+      p.done = false;
+      persist();
+      syncNativeAlarm(p);
+      renderEverything();
+      say(`⏰ ${mins} dk ertelendi (${hm})`);
+    }
+
+    function sendTestNotif() {
+      if (window.M11Android && window.M11Android.showOsNotification) {
+        window.M11Android.showOsNotification("Meleven Plan · Test", "Bildirimler sorunsuz çalışıyor! 🎯", 8801);
+        if (window.M11Android.previewAlarmTone) window.M11Android.previewAlarmTone("chime", alertStyleStr());
+      } else {
+        say("🔔 Test bildirimi tetiklendi!");
       }
     }
 
-    const savedAcc = localStorage.getItem("m11_accent");
-    if (savedAcc) { setTheme(savedAcc); $("mAccent").value = savedAcc; }
-    poll();
-    setInterval(poll, 4000);
+    function openSysNotifSettings() {
+      if (window.M11Android && window.M11Android.openSystemNotificationSettings) window.M11Android.openSystemNotificationSettings();
+      else say("Telefon Ayarları → Uygulamalar → Bildirimler");
+    }
+
+    function clearHistory() { historyLog = []; persist(); renderNotifs(); say("Geçmiş temizlendi"); }
+    function clearCompleted() {
+      plans = plans.filter(p => !p.done);
+      persist();
+      renderEverything();
+      say("Tamamlanan planlar temizlendi ✓");
+    }
+
+    // ===== FOCUS TIMER =====
+    function fmtFocus(sec) { return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`; }
+    function setFocusMins(m) { focusRunning = false; clearInterval(focusInt); focusTotalSec = m * 60; focusRemSec = focusTotalSec; $("focusClock").textContent = fmtFocus(focusRemSec); $("btnFocusToggle").textContent = "▶ Başlat"; }
+    function resetFocus() { setFocusMins(Math.round(focusTotalSec / 60)); }
+    function toggleFocus() {
+      if (focusRunning) {
+        focusRunning = false; clearInterval(focusInt); $("btnFocusToggle").textContent = "▶ Devam Et";
+      } else {
+        focusRunning = true; $("btnFocusToggle").textContent = "⏸ Duraklat";
+        focusInt = setInterval(() => {
+          focusRemSec--;
+          $("focusClock").textContent = fmtFocus(Math.max(0, focusRemSec));
+          if (focusRemSec <= 0) {
+            focusRunning = false; clearInterval(focusInt); $("btnFocusToggle").textContent = "▶ Başlat";
+            if (window.M11Android && window.M11Android.showOsNotification) {
+              window.M11Android.showOsNotification("🎯 Odak Süresi Tamamlandı!", "Harika iş! Kısa bir mola verebilirsin.", 8802);
+            }
+            say("🎯 Odak süresi bitti!");
+          }
+        }, 1000);
+      }
+    }
+
+    // ===== FOREGROUND MINUTE CHECKER (IN-APP SAFETY NET ALONGSIDE ANDROID NATIVE ALARMS) =====
+    function checkMinuteTick() {
+      const now = new Date();
+      const ds = isoOf(now);
+      const hm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+      let changed = false;
+      plans.forEach(p => {
+        if (!p.hasAlarm || p.done || !planOccursOn(p, ds)) return;
+        if (!Array.isArray(p.times) || !p.times.includes(hm)) return;
+        const slot = `${p.id}|${ds}|${hm}`;
+        if (firedSlots.has(slot)) return;
+        firedSlots.add(slot);
+        historyLog.unshift({ title: p.title, at: `${hm} · ${ds}` });
+        if (!window.M11Android) say(`⏰ ${p.title}`);
+        if (p.autoDelete && p.repeat === "once") {
+          p._removeMe = true;
+          changed = true;
+        }
+      });
+      if (changed) {
+        plans = plans.filter(p => !p._removeMe);
+        persist();
+      }
+      renderEverything();
+    }
+
+    // ===== THEME & PREFS =====
+    function setTheme(hex) {
+      prefs.accent = hex;
+      document.documentElement.style.setProperty("--green", hex);
+      document.documentElement.style.setProperty("--green-2", hex);
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    }
+    function savePrefs() {
+      prefs.vibrate = $("chkDefVib").checked;
+      prefs.sound = $("chkDefSound").checked;
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      resyncAllAlarms();
+    }
+    function checkOta() {
+      if (window.M11Android && window.M11Android.checkOtaNow) window.M11Android.checkOtaNow();
+      else say("Meleven Plan v2.0 güncel ✓");
+    }
+
+    // BOOT
+    setTheme(prefs.accent || "#00e664");
+    $("inpThemeCol").value = prefs.accent || "#00e664";
+    $("chkDefVib").checked = prefs.vibrate !== false;
+    $("chkDefSound").checked = prefs.sound !== false;
+    renderEverything();
+    setInterval(checkMinuteTick, 20000);
   </script>
 </body>
 </html>

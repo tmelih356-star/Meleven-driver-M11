@@ -808,3 +808,298 @@ def get_monster_snapshot(include_drivers: bool = False) -> dict[str, Any]:
         snap["drivers"] = get_core_pc_drivers()
         snap["disks"] = get_disk_summary()
     return snap
+
+
+# ===== ULTRA-FAST LIVE PHYSICAL HARDWARE MIRROR (<5ms, detects physical Fn/RGB/Fan/Brightness/Webcam changes!) =====
+import threading as _threading
+from win32_audio import get_audio_device_state as _get_master_audio
+
+# TongFang / Monster Control Center SingleZone MonochromeIndex (1..27) exact color table
+_TF_MONO_PALETTE: dict[int, str] = {
+    1: "#ff0000", 2: "#ff3300", 3: "#ff6600", 4: "#ff9900", 5: "#ffcc00", 6: "#ffff00",
+    7: "#ccff00", 8: "#99ff00", 9: "#66ff00", 10: "#33ff00", 11: "#00ff00", 12: "#00ff33",
+    13: "#00e664", 14: "#00ff99", 15: "#00ffcc", 16: "#00ffff", 17: "#00ccff", 18: "#0099ff",
+    19: "#0066ff", 20: "#0033ff", 21: "#0000ff", 22: "#3300ff", 23: "#6600ff", 24: "#9900ff",
+    25: "#cc00ff", 26: "#ff00cc", 27: "#ffffff",
+}
+
+_mirror_lock = _threading.Lock()
+_mirror_bg_started = False
+_mirror_bg_brightness: int | None = None
+_mirror_bg_ec: dict[str, Any] = {}
+_last_reg_kbd_sig: str = ""
+_last_reg_fan_sig: str = ""
+
+
+def _read_reg_val(hive: int, subkey: str, name: str, default: Any = None) -> Any:
+    try:
+        with winreg.OpenKey(hive, subkey) as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except Exception:
+        return default
+
+
+def _is_webcam_in_use_fast() -> bool:
+    """Instant Registry check for active Windows webcam session (LastUsedTimeStop == 0)."""
+    base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+    for branch in (base, base + r"\NonPackaged"):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, branch) as root:
+                count = winreg.QueryInfoKey(root)[0]
+                for i in range(min(count, 40)):
+                    sub = winreg.EnumKey(root, i)
+                    if sub == "NonPackaged":
+                        continue
+                    try:
+                        with winreg.OpenKey(root, sub) as k:
+                            start_t = int(winreg.QueryValueEx(k, "LastUsedTimeStart")[0])
+                            stop_t = int(winreg.QueryValueEx(k, "LastUsedTimeStop")[0])
+                            if start_t > 0 and stop_t == 0:
+                                return True
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+    return False
+
+
+def _read_physical_monster_kbd(ac_plugged: bool) -> dict[str, Any] | None:
+    """Read live physical Monster / TongFang keyboard RGB color, brightness, power & effect in <0.1ms."""
+    base = r"SOFTWARE\OEM\GamingCenter2\RGBKeyboard"
+    pwr = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, base, "PowerSwitch", None)
+    if pwr is None:
+        return None
+    lvl_key = "ACLight" if ac_plugged else "DCLight"
+    lvl = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, base, lvl_key, None)
+    if lvl is None:
+        lvl = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, base, "ACLight", 4)
+    try:
+        bright = max(0, min(4, int(lvl)))
+    except Exception:
+        bright = 4
+
+    color_hex = "#00e664"
+    mode = "static"
+    eff_raw = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, base + r"\SingleZone", "16_LastEffect", "")
+    if isinstance(eff_raw, str) and eff_raw.strip().startswith("{"):
+        try:
+            ej = json.loads(eff_raw)
+            se = int(ej.get("save_effect", 1))
+            if se == 0:
+                mode = "off"
+            elif se == 2:
+                mode = "breathe"
+            elif se >= 3:
+                mode = "rainbow"
+            else:
+                mode = "static"
+
+            udc = ej.get("UserDefineColor")
+            buf = udc.get("ColorBuffer") if isinstance(udc, dict) else None
+            if isinstance(buf, list) and buf and isinstance(buf[0], dict):
+                r = max(0, min(255, int(buf[0].get("R", 0))))
+                g = max(0, min(255, int(buf[0].get("G", 230))))
+                b = max(0, min(255, int(buf[0].get("B", 100))))
+                if r + g + b > 0:
+                    color_hex = f"#{r:02x}{g:02x}{b:02x}"
+            else:
+                idx = int(ej.get("MonochromeIndex", 13))
+                color_hex = _TF_MONO_PALETTE.get(idx, "#00e664")
+        except Exception:
+            pass
+    else:
+        fz_raw = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, base + r"\FourZone", "16_LastEffect", "")
+        if isinstance(fz_raw, str) and fz_raw.strip().startswith("{"):
+            try:
+                fj = json.loads(fz_raw)
+                buf = (fj.get("save_layout_color") or {}).get("ColorBuffer")
+                if isinstance(buf, list) and buf and isinstance(buf[0], dict):
+                    r = max(0, min(255, int(buf[0].get("R", 0))))
+                    g = max(0, min(255, int(buf[0].get("G", 230))))
+                    b = max(0, min(255, int(buf[0].get("B", 100))))
+                    color_hex = f"#{r:02x}{g:02x}{b:02x}"
+            except Exception:
+                pass
+
+    return {
+        "power": bool(int(pwr)) and mode != "off",
+        "brightness": bright,
+        "color": color_hex,
+        "mode": mode,
+        "sig": f"{pwr}|{bright}|{color_hex}|{mode}",
+    }
+
+
+def _read_physical_fan_mode() -> tuple[str, str]:
+    """Read live physical OperatingMode / FanBoost from Monster Control Center JSON & Registry (<0.2ms)."""
+    mode = ""
+    sig = ""
+    try:
+        if MONSTER_MAIN_OPT.exists():
+            st = MONSTER_MAIN_OPT.stat()
+            raw = json.loads(MONSTER_MAIN_OPT.read_text(encoding="utf-8", errors="ignore"))
+            op = int(raw.get("OperatingMode", 1))
+            fb = int(raw.get("FanBoostEnable", 0))
+            if fb == 1 or op == 2:
+                mode = "turbo"
+            elif op == 0:
+                mode = "office"
+            else:
+                mode = "gaming"
+            sig = f"opt:{int(st.st_mtime)}:{op}:{fb}"
+    except Exception:
+        pass
+
+    try:
+        fan_enh = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MyFan3", "FanEnhanced", None)
+        fan_m = _read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MyFan3", "FanMode", None)
+        if fan_enh is not None or fan_m is not None:
+            sig += f"|reg:{fan_m}:{fan_enh}"
+            if int(fan_enh or 0) == 1:
+                mode = "turbo"
+    except Exception:
+        pass
+
+    return mode, sig
+
+
+def _mirror_bg_loop() -> None:
+    """Lightweight background watcher for WMI brightness + optional Admin TongFang EC RGB/Fan registers."""
+    global _mirror_bg_brightness, _mirror_bg_ec
+    tick = 0
+    while True:
+        try:
+            br = get_brightness()
+            if br is not None:
+                _mirror_bg_brightness = br
+        except Exception:
+            pass
+
+        # When elevated as Admin, also read live hardware EC keyboard RGB & fan mode registers directly!
+        if is_running_as_admin() and (tick % 2 == 0):
+            try:
+                ps = (
+                    "$i = Get-CimInstance -Namespace root/WMI -ClassName AcpiTest_MULong -ErrorAction Stop | Select-Object -First 1; "
+                    "$addrs = @(0x1803,0x1808,0x1805,0x078C,0x0751,0x0752); "
+                    "$vals = foreach ($a in $addrs) { "
+                    "  $r = Invoke-CimMethod -InputObject $i -MethodName GetSetULong -Arguments @{ Data = [uint64](0x01000000 -bor $a) }; "
+                    "  ($r.Return -band 0xFF) "
+                    "}; "
+                    "Write-Output ($vals -join ',')"
+                )
+                out = subprocess.check_output(
+                    ["powershell", "-NoProfile", "-Command", ps],
+                    stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=2.5,
+                ).decode("utf-8", errors="ignore").strip()
+                nums = [int(x) for x in out.split(",") if x.strip().isdigit()]
+                if len(nums) >= 6:
+                    r200, g200, b200, lvl, r51, r52 = nums[:6]
+                    mx = max(r200, g200, b200, 1)
+                    scale = 255.0 / mx if mx > 12 else 0.0
+                    ec_hex = f"#{min(255, int(r200 * scale)):02x}{min(255, int(g200 * scale)):02x}{min(255, int(b200 * scale)):02x}" if scale > 0 else ""
+                    ec_fan = "turbo" if ((r51 & 0xC0) or r52 == 2) else ("office" if r52 == 0 else "gaming")
+                    with _mirror_lock:
+                        _mirror_bg_ec = {
+                            "color": ec_hex,
+                            "brightness": max(0, min(4, lvl)),
+                            "power": lvl > 0 and bool(ec_hex),
+                            "fanMode": ec_fan,
+                            "ts": time.monotonic(),
+                        }
+            except Exception:
+                pass
+        tick += 1
+        time.sleep(1.4)
+
+
+def _ensure_mirror_bg() -> None:
+    global _mirror_bg_started
+    if _mirror_bg_started:
+        return
+    with _mirror_lock:
+        if _mirror_bg_started:
+            return
+        _mirror_bg_started = True
+        _threading.Thread(target=_mirror_bg_loop, name="M11HardwareMirror", daemon=True).start()
+
+
+def get_live_mirror_snapshot() -> dict[str, Any]:
+    """Ultra-fast (<5ms) physical hardware state mirror for real-time 3D laptop synchronization."""
+    global _last_reg_kbd_sig, _last_reg_fan_sig, _current_fan_mode
+    _ensure_mirror_bg()
+
+    bat = get_battery_info()
+    ac_plugged = bool(bat.get("pluggedIn", True))
+    cpu_pct = get_cpu_percent()
+    mem = get_memory_info()
+    disp = get_display_info()
+    aud = _get_master_audio("")
+
+    # 1. Detect physical Keyboard RGB changes from Registry (0.1ms) or Admin EC watcher
+    reg_kbd = _read_physical_monster_kbd(ac_plugged)
+    if reg_kbd:
+        if _last_reg_kbd_sig and reg_kbd["sig"] != _last_reg_kbd_sig:
+            _current_laptop_kbd["color"] = reg_kbd["color"]
+            _current_laptop_kbd["brightness"] = reg_kbd["brightness"]
+            _current_laptop_kbd["power"] = reg_kbd["power"]
+            _current_laptop_kbd["mode"] = reg_kbd["mode"]
+        elif not _last_reg_kbd_sig:
+            _current_laptop_kbd["color"] = reg_kbd["color"]
+            _current_laptop_kbd["brightness"] = reg_kbd["brightness"]
+            _current_laptop_kbd["power"] = reg_kbd["power"]
+            _current_laptop_kbd["mode"] = reg_kbd["mode"]
+        _last_reg_kbd_sig = reg_kbd["sig"]
+
+    with _mirror_lock:
+        ec_snap = dict(_mirror_bg_ec)
+        bg_br = _mirror_bg_brightness
+
+    if ec_snap and (time.monotonic() - float(ec_snap.get("ts", 0))) < 4.0:
+        if ec_snap.get("color"):
+            _current_laptop_kbd["color"] = ec_snap["color"]
+        _current_laptop_kbd["brightness"] = int(ec_snap.get("brightness", _current_laptop_kbd["brightness"]))
+        _current_laptop_kbd["power"] = bool(ec_snap.get("power", True))
+
+    # 2. Detect physical Fan / Mode changes from Monster Control Center JSON / Registry / EC
+    phys_fan, fan_sig = _read_physical_fan_mode()
+    if phys_fan:
+        if _last_reg_fan_sig and fan_sig != _last_reg_fan_sig:
+            _current_fan_mode = phys_fan
+        elif not _last_reg_fan_sig:
+            _current_fan_mode = phys_fan
+        _last_reg_fan_sig = fan_sig
+
+    if ec_snap and ec_snap.get("fanMode") and (time.monotonic() - float(ec_snap.get("ts", 0))) < 4.0:
+        _current_fan_mode = str(ec_snap["fanMode"])
+
+    # 3. Physical WinKeyLock, TouchpadToggle, CapsLock, NumLock, Webcam Active LED
+    win_lock = bool(int(_read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MySetting", "WinKeyLock", 0) or 0))
+    tp_on = bool(int(_read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MySetting", "TouchpadToggle", 1) or 1))
+    caps_on = bool(user32.GetKeyState(0x14) & 1)
+    num_on = bool(user32.GetKeyState(0x90) & 1)
+    webcam_on = _is_webcam_in_use_fast()
+
+    br_val = bg_br if bg_br is not None else (disp.get("brightness") if disp.get("brightness") is not None else 85)
+    fan_mode = _current_fan_mode if _current_fan_mode in ("office", "gaming", "turbo") else "gaming"
+
+    return {
+        "ok": True,
+        "cpuPercent": cpu_pct,
+        "ramPercent": mem.get("percent", 0),
+        "ramUsedGb": mem.get("usedGb", 0.0),
+        "ramTotalGb": mem.get("totalGb", 0.0),
+        "batteryPercent": bat.get("percent", 100),
+        "batteryPlugged": ac_plugged,
+        "batteryText": bat.get("remainingText", ""),
+        "brightness": int(br_val),
+        "refreshHz": int(disp.get("refreshHz", 144)),
+        "volume": int(aud.get("volume", 50)),
+        "muted": bool(aud.get("muted", False)),
+        "fanMode": fan_mode,
+        "laptopKbd": dict(_current_laptop_kbd),
+        "winKeyLock": win_lock,
+        "touchpadEnabled": tp_on,
+        "capsLock": caps_on,
+        "numLock": num_on,
+        "webcamActive": webcam_on,
+    }

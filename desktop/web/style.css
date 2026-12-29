@@ -521,6 +521,97 @@ body {
 input[type="range"] { width: 100%; accent-color: var(--green); cursor: pointer; }
 input[type="color"] { width: 38px; height: 34px; border-radius: 10px; border: 1px solid var(--border-glow); background: transparent; cursor: pointer; }
 
+/* ===== SLEEK ON/OFF (AÇIK / KAPALI) SLIDING PILL SWITCH — ZERO UGLY CHECKBOXES! ===== */
+/* Left = AÇIK (ON, emerald glow), Right = KAPALI (OFF, dark obsidian) */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 78px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+input[type="checkbox"]::before {
+  content: "KAPALI";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 9px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  transition: all 0.22s ease;
+}
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  left: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #6c8075;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+  transform: translateX(0);
+}
+input[type="checkbox"]:checked {
+  background: linear-gradient(135deg, rgba(0, 230, 100, 0.28), rgba(6, 214, 160, 0.16));
+  border-color: rgba(0, 230, 100, 0.72);
+  box-shadow: 0 0 16px rgba(0, 230, 100, 0.24);
+}
+input[type="checkbox"]:checked::before {
+  content: "AÇIK";
+  justify-content: flex-end;
+  padding-left: 0;
+  padding-right: 12px;
+  color: var(--green-2);
+}
+input[type="checkbox"]:checked::after {
+  background: linear-gradient(135deg, #34ffa0, #00e664);
+  box-shadow: 0 0 12px rgba(0, 230, 100, 0.8);
+  transform: translateX(-50px);
+}
+
+/* LIVE HARDWARE HUD PILLS ON 3D STAGE */
+.abra-live-hud {
+  position: absolute;
+  left: 14px;
+  bottom: 60px;
+  z-index: 11;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  pointer-events: none;
+  max-width: calc(100% - 28px);
+}
+.lh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(6, 13, 10, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--sec);
+  font-size: 10px;
+  font-weight: 800;
+}
+.lh-pill i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.lh-pill.hot { border-color: rgba(0, 230, 100, 0.55); color: var(--green-2); }
+.lh-pill.warn { border-color: rgba(245, 158, 11, 0.55); color: #fbbf24; }
+
 .color-swatches { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .swatch {
   width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css?v=1603" />
+  <link rel="stylesheet" href="/style.css?v=1610" />
 </head>
 <body>
   <div class="shell">
@@ -15,7 +15,7 @@
         <img src="/icon-192.png" alt="M11" class="brand-logo" />
         <div>
           <div class="brand-title">Meleven <span>Driver</span> <span class="ver-pill">v1.0</span></div>
-          <div class="brand-sub">Monster Abra A5 V20.4 · Gerçek Fotoğraflı 360° 3D Donanım &amp; Aygıt Merkezi</div>
+          <div id="brandPcSub" class="brand-sub">Otomatik PC Algılama · Gerçek Fotoğraflı 360° 3D Donanım Merkezi</div>
         </div>
       </div>
 
@@ -23,7 +23,7 @@
       <nav class="main-nav" aria-label="Ana Bölümler">
         <button id="tabBtnPc" class="nav-pill active" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
-          Ana PC (Abra A5 V20.4)
+          <span id="tabPcLabel">Ana PC (360° 3D)</span>
         </button>
         <button id="tabBtnDevices" class="nav-pill" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
@@ -56,7 +56,7 @@
           <div class="stage-head">
             <div class="stage-badge">
               <span class="live-dot"></span>
-              <span>Monster Abra A5 V20.4 · Gerçek Fotoğraflı Serbest 360° 3D</span>
+              <span id="stagePcTitle">PC Algılanıyor · Serbest 360° 3D</span>
             </div>
             <div class="stage-badge" style="color:var(--sec);font-weight:700;">
               🖱️ Her Yöne Sürükle: Serbest 360° Çevir · Tekerlek: Yakınlaştır · Parçaya Tıkla
@@ -112,7 +112,7 @@
             <div class="kicker">📊 CANLI SİSTEM TELEMETRİSİ</div>
             <div class="kpi-row">
               <div class="kpi-box">
-                <div class="kpi-k">İŞLEMCİ (i5-12450H)</div>
+                <div id="kpiCpuName" class="kpi-k">İŞLEMCİ (CPU)</div>
                 <div id="kpiCpu" class="kpi-v">--%</div>
                 <div id="kpiCpuSub" class="kpi-s">Yükleniyor...</div>
               </div>
@@ -127,8 +127,8 @@
                 <div id="kpiBatSub" class="kpi-s">Durum</div>
               </div>
               <div class="kpi-box">
-                <div class="kpi-k">WI-FI 6 AX201</div>
-                <div id="kpiWifi" class="kpi-v" style="font-size:15px;">--</div>
+                <div class="kpi-k">AĞ &amp; WI-FI</div>
+                <div id="kpiWifi" class="kpi-v" style="font-size:14px;">--</div>
                 <div id="kpiWifiSub" class="kpi-s">IP: --</div>
               </div>
             </div>
@@ -170,8 +170,8 @@
 
     <!-- FOOTER STATUS BAR -->
     <footer class="statusbar">
-      <span id="statusText">● Meleven Driver v1.0 hazır — Orijinal Monster Abra A5 V20.4 etkileşimli.</span>
-      <span>Monster Abra A5 V20.4 · Intel i5-12450H · NVIDIA RTX 4050</span>
+      <span id="statusText">● Meleven Driver v1.0 hazır — Canlı 360° donanım senkronizasyonu aktif.</span>
+      <span id="footerHwText">Donanım algılanıyor...</span>
     </footer>
   </div>
 
@@ -194,8 +194,17 @@
         <input id="chkAutoStart" type="checkbox" />
       </div>
       <div class="tog-row">
-        <span>🛡️ Yönetici İzni (Fan Kontrolü Sormadan Çalışsın)</span>
+        <span>🛡️ Yönetici İzni (Fan + Fiziksel RGB Anında Algılansın)</span>
         <button id="btnSetupAdmin" class="btn btn-primary btn-sm" type="button">Ayarla</button>
+      </div>
+      <div style="margin-top:10px;padding:11px;border-radius:14px;background:rgba(0,230,100,0.07);border:1px solid rgba(0,230,100,0.25);">
+        <div class="kicker" style="margin-bottom:6px;">🌐 EVRENSEL PC 360° MODEL BULUCU</div>
+        <div id="mdlDetectInfo" style="font-size:11.5px;color:var(--sec);margin-bottom:8px;">Algılanan PC: --</div>
+        <div style="display:flex;gap:6px;">
+          <input id="inpCustomModel" class="inp" type="text" placeholder="Başka model test et (boş = otomatik kendi PC'n)" />
+          <button id="btnFetch3dModel" class="btn btn-primary btn-sm" type="button" style="white-space:nowrap;">🔍 Tara</button>
+        </div>
+        <div id="mdlFetchStatus" style="font-size:11px;color:var(--green-2);margin-top:6px;"></div>
       </div>
       <div style="font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5;">
         <strong>Meleven Driver v1.0</strong> — Sadece donanım, sürücü ve 3D PC kontrolü.<br/>
@@ -226,7 +235,7 @@
   </div>
 
   <script src="/three.min.js"></script>
-  <script src="/abra3d.js?v=1604"></script>
-  <script src="/app.js?v=1604"></script>
+  <script src="/abra3d.js?v=1610"></script>
+  <script src="/app.js?v=1610"></script>
 </body>
 </html>

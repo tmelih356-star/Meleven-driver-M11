@@ -259,8 +259,14 @@
       this.fanSpeed = 0.28;
       this.fanMode = "gaming";
       this.rgbColor = "#00e664";
+      this.rgbBrightness = 4;
+      this.rgbPower = true;
+      this.rgbMode = "static";
+      this._lastDeckKey = "";
       this.activePart = "fans";
       this.screenState = { cpu: 18, ram: 32, battery: 100, brightness: 92, hz: 144, fanMode: "Oyun" };
+      this.liveFlags = { webcamActive: false, batteryPlugged: true, touchpadEnabled: true, capsLock: false, winKeyLock: false };
+      this._clockPhase = 0;
 
       this.interactives = [];
       this.occluders = [];
@@ -320,6 +326,11 @@
       this.pinLayer.className = "abra-3d-pins";
       this.pinLayer.style.cssText = "position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;";
       this.wrapper.appendChild(this.pinLayer);
+
+      // Real-time physical hardware status pills (bottom-left of 3D stage)
+      this.liveHud = document.createElement("div");
+      this.liveHud.className = "abra-live-hud";
+      this.wrapper.appendChild(this.liveHud);
 
       // Studio Softbox PBR Environment Reflection Map
       this.scene.environment = createStudioEnvMap(this.renderer);
@@ -625,13 +636,32 @@
       screenFace.position.set(0, lidH / 2 + 0.028, lidT / 2 + 0.0018);
       this.lidPivot.add(screenFace);
 
-      // Precision top-bezel Webcam hitbox
+      // Precision top-bezel Webcam hitbox + Live Webcam Active LED!
       const camHit = this._tag(
         new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.14), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
         "webcam"
       );
       camHit.position.set(0, lidH - 0.02, lidT / 2 + 0.006);
       this.lidPivot.add(camHit);
+
+      this.camLedMat = new THREE.MeshBasicMaterial({ color: 0x22ff88, transparent: true, opacity: 0.0 });
+      const camLed = new THREE.Mesh(new THREE.CircleGeometry(0.017, 14), this.camLedMat);
+      camLed.position.set(0.14, lidH - 0.018, lidT / 2 + 0.004);
+      this.lidPivot.add(camLed);
+
+      // Live AC Charging LED at Rear DC-IN Port
+      this.chargeLedMat = new THREE.MeshBasicMaterial({ color: 0x00ff77, transparent: true, opacity: 0.0 });
+      const chargeLed = new THREE.Mesh(new THREE.CircleGeometry(0.018, 14), this.chargeLedMat);
+      chargeLed.rotation.y = Math.PI;
+      chargeLed.position.set(0.54, 0.045, -D / 2 - 0.004);
+      this.modelRoot.add(chargeLed);
+
+      // Live Touchpad-Disabled Amber Corner LED on Flush Touchpad
+      this.tpLedMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.0 });
+      const tpLed = new THREE.Mesh(new THREE.CircleGeometry(0.016, 14), this.tpLedMat);
+      tpLed.rotation.x = -Math.PI / 2;
+      tpLed.position.set(-0.78, Htop + 0.004, 0.54);
+      this.modelRoot.add(tpLed);
 
       // Back of Lid: FULL-FACE REAL PHOTO MATTE LID + METALLIC SILVER MONSTER EMBLEM!
       this.outerLidMat = new THREE.MeshStandardMaterial({
@@ -688,8 +718,13 @@
       botImg.src = `${ASSET_PREFIX}abra_tex_bottom.png${TEX_V}`;
     }
 
-    _renderDeckWithRgb(hex) {
+    _renderDeckWithRgb(hex, brightness = this.rgbBrightness, power = this.rgbPower) {
       if (!this.origDeckImg || !this.deckCanvas) return;
+      const lvl = power ? Math.max(0, Math.min(4, Number(brightness ?? 4))) : 0;
+      const key = `${(hex || "#00e664").toLowerCase()}|${lvl}`;
+      if (key === this._lastDeckKey) return;
+      this._lastDeckKey = key;
+
       const w = this.deckCanvas.width, h = this.deckCanvas.height;
       const ctx = this.deckCanvas.getContext("2d");
       const eCtx = this.deckEmissiveCanvas.getContext("2d");
@@ -700,7 +735,8 @@
       const emData = eCtx.createImageData(w, h);
       const e = emData.data;
 
-      const recolor = hex && hex.toLowerCase() !== "#00e664";
+      const intensity = lvl / 4.0;
+      const recolor = lvl === 0 || (hex && hex.toLowerCase() !== "#00e664");
       const target = hexToRgb(hex);
 
       for (let i = 0; i < d.length; i += 4) {
@@ -710,15 +746,22 @@
           const strength = Math.min(1, greenExcess / 95);
           const lum = Math.min(1, (g / 255) * 1.25);
           let nr = r, ng = g, nb = b;
-          if (recolor) {
+          if (lvl === 0) {
+            // Physically turned off: mute neon green glow into matte dark keycap plastic!
+            const dark = Math.round(24 + lum * 18);
+            nr = Math.round(r * (1 - strength) + dark * strength);
+            ng = Math.round(g * (1 - strength) + dark * strength);
+            nb = Math.round(b * (1 - strength) + dark * strength);
+            d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+          } else if (recolor) {
             nr = Math.round(r * (1 - strength) + target.r * lum * strength);
             ng = Math.round(g * (1 - strength) + target.g * lum * strength);
             nb = Math.round(b * (1 - strength) + target.b * lum * strength);
             d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
           }
-          e[i]     = Math.round(nr * strength);
-          e[i + 1] = Math.round(ng * strength);
-          e[i + 2] = Math.round(nb * strength);
+          e[i]     = Math.round(nr * strength * intensity);
+          e[i + 1] = Math.round(ng * strength * intensity);
+          e[i + 2] = Math.round(nb * strength * intensity);
           e[i + 3] = 255;
         } else {
           e[i] = 0; e[i + 1] = 0; e[i + 2] = 0; e[i + 3] = 255;
@@ -729,6 +772,98 @@
       eCtx.putImageData(emData, 0, 0);
       this.deckTex.needsUpdate = true;
       this.deckEmissiveTex.needsUpdate = true;
+      if (this.deckMat) {
+        this.deckMat.emissiveIntensity = lvl === 0 ? 0.0 : (0.55 + intensity * 1.45);
+      }
+    }
+
+    applyHardwareProfile(profile) {
+      if (!profile || !profile.textures) return;
+      const tex = profile.textures;
+      const loader = new THREE.TextureLoader();
+      const loadMat = (url, mat) => {
+        if (!url || !mat) return;
+        loader.load(url, (t) => {
+          t.anisotropy = 8;
+          if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
+          mat.map = t;
+          mat.needsUpdate = true;
+        });
+      };
+      if (!profile.isBuiltInAbra) {
+        if (tex.lid)   loadMat(tex.lid,   this.outerLidMat);
+        if (tex.rear)  loadMat(tex.rear,  this.rearMat);
+        if (tex.left)  loadMat(tex.left,  this.leftMat);
+        if (tex.right) loadMat(tex.right, this.rightMat);
+        if (tex.screen) {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => { this.origScreenImg = im; this._refreshScreen(); };
+          im.src = tex.screen;
+        }
+        if (tex.deck) {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => { this.origDeckImg = im; this._lastDeckKey = ""; this._renderDeckWithRgb(this.rgbColor); };
+          im.src = tex.deck;
+        }
+        if (tex.bottom) {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => { this.origBottomImg = im; this._renderBottomWithFanSlots(); };
+          im.src = tex.bottom;
+        }
+      }
+    }
+
+    applyLiveMirror(m) {
+      if (!m) return;
+      if (typeof m.brightness === "number" && m.brightness !== this.screenState.brightness) {
+        this.screenState.brightness = m.brightness;
+        this._refreshScreen();
+      }
+      if (m.fanMode && m.fanMode !== this.fanMode) {
+        this.setFanModeVisual(m.fanMode);
+      }
+      if (m.laptopKbd) {
+        const k = m.laptopKbd;
+        const nextCol = k.color || this.rgbColor;
+        const nextBr = typeof k.brightness === "number" ? k.brightness : this.rgbBrightness;
+        const nextPwr = k.power !== false;
+        const nextMode = k.mode || "static";
+        this.rgbMode = nextMode;
+        if (nextCol !== this.rgbColor || nextBr !== this.rgbBrightness || nextPwr !== this.rgbPower) {
+          this.rgbColor = nextCol;
+          this.rgbBrightness = nextBr;
+          this.rgbPower = nextPwr;
+          this._renderDeckWithRgb(nextCol, nextBr, nextPwr);
+          if (this.wrapper && nextPwr && nextBr > 0) {
+            this.wrapper.style.setProperty("--abra-glow", nextCol);
+          }
+        }
+      }
+
+      this.liveFlags = {
+        webcamActive: !!m.webcamActive,
+        batteryPlugged: !!m.batteryPlugged,
+        touchpadEnabled: m.touchpadEnabled !== false,
+        capsLock: !!m.capsLock,
+        winKeyLock: !!m.winKeyLock,
+      };
+      if (this.camLedMat) this.camLedMat.opacity = m.webcamActive ? 0.96 : 0.0;
+      if (this.chargeLedMat) this.chargeLedMat.opacity = m.batteryPlugged ? 0.92 : 0.0;
+      if (this.tpLedMat) this.tpLedMat.opacity = m.touchpadEnabled === false ? 0.95 : 0.0;
+
+      if (this.liveHud) {
+        const pills = [];
+        pills.push(`<span class="lh-pill" style="border-color:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : 'rgba(255,255,255,0.14)'};"><i style="background:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : '#444'};"></i>Klavye ${this.rgbPower && this.rgbBrightness > 0 ? `${Math.round(this.rgbBrightness * 25)}%` : "Kapalı"}</span>`);
+        if (m.refreshHz) pills.push(`<span class="lh-pill">${m.refreshHz}Hz · %${m.brightness ?? 85}</span>`);
+        if (m.webcamActive) pills.push(`<span class="lh-pill hot">📷 Kamera Açık</span>`);
+        if (m.winKeyLock) pills.push(`<span class="lh-pill warn">🔒 Win Kilit</span>`);
+        if (m.touchpadEnabled === false) pills.push(`<span class="lh-pill warn">👆 Touchpad Kapalı</span>`);
+        if (m.capsLock) pills.push(`<span class="lh-pill">CAPS</span>`);
+        this.liveHud.innerHTML = pills.join("");
+      }
     }
 
     _refreshScreen() {
@@ -1044,11 +1179,14 @@
       }
     }
 
-    setKeyboardRgbVisual(hex) {
-      if (!hex) return;
-      this.rgbColor = hex;
-      this._renderDeckWithRgb(hex);
-      if (this.wrapper) this.wrapper.style.setProperty("--abra-glow", hex);
+    setKeyboardRgbVisual(hex, brightness, power) {
+      if (hex) this.rgbColor = hex;
+      if (typeof brightness === "number") this.rgbBrightness = brightness;
+      if (typeof power === "boolean") this.rgbPower = power;
+      this._renderDeckWithRgb(this.rgbColor, this.rgbBrightness, this.rgbPower);
+      if (this.wrapper && this.rgbPower && this.rgbBrightness > 0) {
+        this.wrapper.style.setProperty("--abra-glow", this.rgbColor);
+      }
     }
 
     updateLiveState(st) {
@@ -1079,6 +1217,13 @@
       this.fans.forEach((f, idx) => {
         f.rotation.y += idx === 0 ? this.fanSpeed : -this.fanSpeed;
       });
+
+      // Live keyboard breathing effect animation when active physically or via app!
+      this._clockPhase += 0.04;
+      if (this.deckMat && this.rgbPower && this.rgbBrightness > 0 && this.rgbMode === "breathe") {
+        const baseI = 0.55 + (this.rgbBrightness / 4.0) * 1.45;
+        this.deckMat.emissiveIntensity = baseI * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this._clockPhase)));
+      }
 
       this.renderer.render(this.scene, this.camera);
       this._updatePinsProjection();

@@ -23,6 +23,7 @@ from typing import Any
 from creator_studio import CREATOR_STUDIO
 from custom_drivers import CUSTOM_DRIVERS
 from custom_timers import CUSTOM_TIMERS
+from device_model_fetcher import DEVICE_MODEL_FETCHER
 from daily_planner import DAILY_PLANNER
 from game_deals import GAME_DEALS, open_deal_in_client, search_store_games
 from goodbyedpi_ctrl import GOODBYEDPI
@@ -72,6 +73,7 @@ from win32_keyboard import (
 from win32_monster import (
     apply_fan_mode,
     apply_monster_power_preset,
+    get_live_mirror_snapshot,
     get_monster_snapshot,
     launch_monster_control_center,
     relaunch_as_admin,
@@ -112,7 +114,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "16.0.4"
+APP_VERSION = "16.1.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -406,8 +408,49 @@ class M11RequestHandler(BaseHTTPRequestHandler):
                     s = get_system_tray_snapshot(include_slow=False)
                     s["masterAudio"] = get_audio_device_state("")
                     return s
-                snap = _cached_api("sys_tray_fast", 3.5, _build_tray)
+                snap = _cached_api("sys_tray_fast", 2.0, _build_tray)
+            # Also expose clean flat telemetry fields alongside nested objects!
+            mem = snap.get("memory") or {}
+            bat = snap.get("battery") or {}
+            wf = snap.get("wifi") or {}
+            aud = snap.get("masterAudio") or {}
+            snap["cpuPercent"] = snap.get("cpu", 0)
+            snap["ramPercent"] = mem.get("percent", 0)
+            snap["ramUsedGb"] = mem.get("usedGb", 0.0)
+            snap["ramTotalGb"] = mem.get("totalGb", 0.0)
+            snap["batteryPercent"] = bat.get("percent", 100)
+            snap["batteryPlugged"] = bool(bat.get("pluggedIn", True))
+            snap["batteryText"] = bat.get("remainingText", "")
+            snap["wifiName"] = wf.get("ssid", "")
+            snap["wifiSignal"] = wf.get("signal", 0)
+            snap["ip"] = wf.get("ip", "")
+            snap["volume"] = aud.get("volume", 50)
+            snap["muted"] = bool(aud.get("muted", False))
             self._send_json(snap)
+            return
+
+        if path == "/api/system/live-mirror":
+            self._send_json(get_live_mirror_snapshot())
+            return
+
+        if path == "/api/system/hardware-profile":
+            self._send_json(DEVICE_MODEL_FETCHER.get_hardware_profile())
+            return
+
+        if path.startswith("/api/model-tex/"):
+            segs = [s for s in path[len("/api/model-tex/"):].split("/") if s]
+            if len(segs) == 2:
+                found = DEVICE_MODEL_FETCHER.get_cached_texture_bytes(segs[0], segs[1].split(".")[0])
+                if found:
+                    raw, mime = found
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.send_header("Cache-Control", "public, max-age=3600")
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
+            self.send_error(404)
             return
 
         if path == "/api/system/net-speed":
@@ -1169,6 +1212,15 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/settings":
             self._send_json(save_app_settings(data))
+            return
+
+        if path == "/api/system/fetch-3d-assets":
+            self._send_json(
+                DEVICE_MODEL_FETCHER.start_auto_fetch(
+                    custom_model=str(data.get("model") or ""),
+                    force=bool(data.get("force", False)),
+                )
+            )
             return
 
         if path == "/api/settings/password":

@@ -29,6 +29,8 @@
     selectedPart: "fans",
     tray: {},
     monster: {},
+    hwProfile: null,
+    mirror: {},
     devices: [],
     customDrivers: [],
     devFilter: "all",
@@ -90,7 +92,8 @@
     const m = state.monster || {};
 
     if (partKey === "fans") {
-      const curMode = String(m.fanMode || m.preset || "gaming").toLowerCase();
+      const curMode = String(state.mirror.fanMode || (m.fan && m.fan.mode) || "gaming").toLowerCase();
+      const cpuLim = (m.fan && m.fan.cpuMaxPct) ?? 100;
       body.innerHTML = `
         <div class="grid3" style="margin-bottom:10px;">
           <button class="btn ${curMode === "office" ? "btn-primary" : ""}" data-fan="office">🍃 Ofis (Sessiz)</button>
@@ -99,9 +102,9 @@
         </div>
         <div class="row" style="margin-bottom:4px;font-size:12px;">
           <span>İşlemci Maksimum Güç Limiti</span>
-          <strong id="lblCpuLim">%${m.cpuMaxPercent ?? 100}</strong>
+          <strong id="lblCpuLim">%${cpuLim}</strong>
         </div>
-        <input id="rngCpuLim" type="range" min="40" max="100" value="${m.cpuMaxPercent ?? 100}" style="margin-bottom:10px;" />
+        <input id="rngCpuLim" type="range" min="40" max="100" value="${cpuLim}" style="margin-bottom:10px;" />
         <button id="btnOpenMonsterCc" class="btn btn-sm" style="width:100%;">⚡ Monster Control Center'ı Aç</button>
       `;
       body.querySelectorAll("[data-fan]").forEach((b) => {
@@ -126,8 +129,8 @@
     }
 
     if (partKey === "display") {
-      const br = typeof t.brightness === "number" ? t.brightness : 80;
-      const hz = Number(m.refreshRate || 144);
+      const br = typeof state.mirror.brightness === "number" ? state.mirror.brightness : (typeof t.brightness === "number" ? t.brightness : 80);
+      const hz = Number(state.mirror.refreshHz || (m.display && m.display.refreshHz) || 144);
       body.innerHTML = `
         <div class="row" style="margin-bottom:4px;font-size:12px;">
           <span>☀️ Ekran Parlaklığı</span>
@@ -170,8 +173,15 @@
     }
 
     if (partKey === "keyboard") {
-      const curCol = (m.laptopKbd && m.laptopKbd.color) || "#00e664";
+      const liveK = state.mirror.laptopKbd || m.laptopKbd || {};
+      const curCol = liveK.color || "#00e664";
+      const curBrLvl = typeof liveK.brightness === "number" ? liveK.brightness : 4;
+      const curPwr = liveK.power !== false && curBrLvl > 0;
       body.innerHTML = `
+        <div class="tog-row">
+          <span>💡 Klavye Aydınlatması</span>
+          <input id="chkLapKbdPwr" type="checkbox" ${curPwr ? "checked" : ""} />
+        </div>
         <div class="row" style="font-size:12px;">
           <span>🎨 Laptop Klavye RGB Rengi</span>
           <input id="inpLapRgb" type="color" value="${esc(curCol)}" />
@@ -182,25 +192,40 @@
           ).join("")}
         </div>
         <div class="row" style="margin-top:8px;margin-bottom:4px;font-size:12px;">
-          <span>💡 Klavye Işık Parlaklığı</span>
-          <strong id="lblKbBr">%100</strong>
+          <span>💡 Klavye Işık Seviyesi (0–4)</span>
+          <strong id="lblKbBr">${curBrLvl}/4</strong>
         </div>
-        <input id="rngKbBr" type="range" min="0" max="100" value="100" style="margin-bottom:10px;" />
+        <input id="rngKbBr" type="range" min="0" max="4" value="${curBrLvl}" style="margin-bottom:10px;" />
         <div class="grid2">
           <button class="btn btn-sm" id="btnWinKeyLock">🔒 Win Tuşunu Kilitle/Aç</button>
           <button class="btn btn-sm" id="btnGoExtKbd">⌨️ Harici Klavye (Blic T60)</button>
         </div>
       `;
-      const applyLapColor = async (hex) => {
-        state.viewer?.setKeyboardRgbVisual(hex);
+      const pushLapKbd = async (hex, brLvl, pwr) => {
+        state.viewer?.setKeyboardRgbVisual(hex, brLvl, pwr);
         if ($("inpLapRgb")) $("inpLapRgb").value = hex;
-        await apiPost("/api/monster/laptop-kbd", { color: hex, brightness: Number($("rngKbBr")?.value || 100), mode: "static" });
-        setStatus(`⌨️ Laptop klavye RGB: ${hex}`);
+        await apiPost("/api/monster/laptop-kbd", { color: hex, brightness: brLvl, power: pwr, mode: pwr && brLvl > 0 ? "static" : "off" });
+        setStatus(`⌨️ Laptop klavye RGB: ${pwr && brLvl > 0 ? hex.toUpperCase() : "KAPALI"}`);
       };
-      $("inpLapRgb")?.addEventListener("input", (e) => applyLapColor(e.target.value));
-      body.querySelectorAll(".swatch").forEach((s) => s.addEventListener("click", () => applyLapColor(s.dataset.col)));
-      $("rngKbBr")?.addEventListener("input", (e) => { if ($("lblKbBr")) $("lblKbBr").textContent = `%${e.target.value}`; });
-      $("rngKbBr")?.addEventListener("change", (e) => apiPost("/api/monster/laptop-kbd", { color: $("inpLapRgb")?.value || "#00e664", brightness: Number(e.target.value), mode: "static" }));
+      $("chkLapKbdPwr")?.addEventListener("change", (e) => {
+        const on = e.target.checked;
+        const br = on ? Math.max(1, Number($("rngKbBr")?.value || 4)) : 0;
+        if ($("rngKbBr")) $("rngKbBr").value = br;
+        if ($("lblKbBr")) $("lblKbBr").textContent = `${br}/4`;
+        pushLapKbd($("inpLapRgb")?.value || "#00e664", br, on);
+      });
+      $("inpLapRgb")?.addEventListener("input", (e) => pushLapKbd(e.target.value, Math.max(1, Number($("rngKbBr")?.value || 4)), true));
+      body.querySelectorAll(".swatch").forEach((s) => s.addEventListener("click", () => pushLapKbd(s.dataset.col, Math.max(1, Number($("rngKbBr")?.value || 4)), true)));
+      $("rngKbBr")?.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if ($("lblKbBr")) $("lblKbBr").textContent = `${v}/4`;
+        state.viewer?.setKeyboardRgbVisual($("inpLapRgb")?.value || "#00e664", v, v > 0);
+      });
+      $("rngKbBr")?.addEventListener("change", (e) => {
+        const v = Number(e.target.value);
+        if ($("chkLapKbdPwr")) $("chkLapKbdPwr").checked = v > 0;
+        pushLapKbd($("inpLapRgb")?.value || "#00e664", v, v > 0);
+      });
       $("btnWinKeyLock")?.addEventListener("click", async () => {
         const r = await apiPost("/api/keyboard/gaming-lock", { toggle: true });
         setStatus(r.enabled ? "🔒 Windows tuşu kilitlendi" : "🔓 Windows tuşu açıldı");
@@ -323,12 +348,13 @@
       return;
     }
 
-    // Default: chassis / system overview
+    // Default: chassis / system overview (dynamically adapts to ANY detected PC!)
+    const hp = state.hwProfile || {};
     body.innerHTML = `
-      <div class="tog-row"><span>Model</span><strong class="t-green">Monster Abra A5 V20.4</strong></div>
-      <div class="tog-row"><span>İşlemci</span><strong>Intel Core i5-12450H</strong></div>
-      <div class="tog-row"><span>Ekran Kartı</span><strong class="t-green">NVIDIA GeForce RTX 4050</strong></div>
-      <div class="tog-row"><span>Ekran</span><strong>15.6" FHD 144Hz IPS Mat</strong></div>
+      <div class="tog-row"><span>Model</span><strong class="t-green">${esc(hp.displayName || "Monster Abra A5 V20.4")}</strong></div>
+      <div class="tog-row"><span>İşlemci</span><strong style="font-size:11px;text-align:right;">${esc(hp.cpuName || "Intel Core")}</strong></div>
+      <div class="tog-row"><span>Ekran Kartı</span><strong class="t-green" style="font-size:11px;text-align:right;">${esc(hp.gpuName || "GPU")}</strong></div>
+      <div class="tog-row"><span>Ekran</span><strong>${esc(hp.screenText || "1920x1080")}</strong></div>
       <div class="grid3" style="margin-top:8px;">
         <button class="btn btn-sm" data-qfan="office">🍃 Ofis</button>
         <button class="btn btn-sm btn-primary" data-qfan="gaming">🎮 Oyun</button>
@@ -565,7 +591,86 @@
       </div>`;
   }
 
-  // ===== LIVE TELEMETRY =====
+  // ===== LIVE TELEMETRY & ULTRA-FAST PHYSICAL HARDWARE MIRROR =====
+  function paintMetrics(cpu, ram, usedGb, totalGb, bat, plugged, batText, fanMode, wifiName, wifiSig, ip, uptime) {
+    const fanTr = fanMode === "office" ? "Ofis" : (fanMode === "turbo" ? "Turbo" : "Oyun");
+    if ($("topCpu")) $("topCpu").textContent = `${cpu}%`;
+    if ($("topRam")) $("topRam").textContent = `${ram}%`;
+    if ($("topBat")) $("topBat").textContent = `${bat}%`;
+    if ($("topFan")) $("topFan").textContent = fanTr;
+
+    if ($("kpiCpu")) $("kpiCpu").textContent = `${cpu}%`;
+    if (uptime && $("kpiCpuSub")) $("kpiCpuSub").textContent = `Çalışma: ${uptime}`;
+    if ($("kpiRam")) $("kpiRam").textContent = `${ram}%`;
+    if (totalGb && $("kpiRamSub")) $("kpiRamSub").textContent = `${usedGb} / ${totalGb} GB`;
+    if ($("kpiBat")) $("kpiBat").textContent = `${bat}%`;
+    if ($("kpiBatSub")) $("kpiBatSub").textContent = batText || (plugged ? "⚡ Prizde" : "🔋 Pilde");
+    if (wifiName && $("kpiWifi")) $("kpiWifi").textContent = wifiSig ? `${wifiName} (%${wifiSig})` : wifiName;
+    if (ip && $("kpiWifiSub")) $("kpiWifiSub").textContent = `IP: ${ip}`;
+  }
+
+  async function loadHardwareProfile(autoFetchIfNeeded = true) {
+    try {
+      const hp = await apiGet("/api/system/hardware-profile");
+      state.hwProfile = hp;
+      if ($("brandPcSub")) $("brandPcSub").textContent = `${hp.displayName} · Gerçek Fotoğraflı 360° 3D Donanım Merkezi`;
+      if ($("tabPcLabel")) $("tabPcLabel").textContent = `Ana PC (${hp.displayName.slice(0, 22)})`;
+      if ($("stagePcTitle")) $("stagePcTitle").textContent = `${hp.displayName} · Serbest 360° 3D`;
+      if ($("footerHwText")) $("footerHwText").textContent = `${hp.displayName} · ${hp.cpuName} · ${hp.gpuName}`;
+      if ($("kpiCpuName")) $("kpiCpuName").textContent = (hp.cpuName || "İŞLEMCİ").replace(/\(R\)|\(TM\)|12th Gen |13th Gen |14th Gen /gi, "").slice(0, 24);
+      if ($("mdlDetectInfo")) $("mdlDetectInfo").textContent = `Algılanan PC: ${hp.displayName} (${hp.formFactor === "laptop" ? "Laptop" : "Masaüstü"} · ${hp.cachedFaces}/7 açı hazır)`;
+      if ($("mdlFetchStatus") && hp.fetchStatus) $("mdlFetchStatus").textContent = hp.fetchStatus;
+
+      state.viewer?.applyHardwareProfile(hp);
+
+      // On ANY other user's PC (not Monster Abra A5 V20.4), automatically discover & download their PC's multi-angle photos!
+      if (autoFetchIfNeeded && !hp.isBuiltInAbra && hp.cachedFaces < 2 && !hp.fetching) {
+        apiPost("/api/system/fetch-3d-assets", {}).then(() => {
+          setTimeout(() => loadHardwareProfile(false), 6000);
+        }).catch(() => {});
+      }
+    } catch {}
+  }
+
+  async function pollLiveMirror() {
+    try {
+      const m = await apiGet("/api/system/live-mirror");
+      if (!m || !m.ok) return;
+      state.mirror = m;
+      state.viewer?.applyLiveMirror(m);
+
+      const wf = (state.tray && state.tray.wifi) || {};
+      paintMetrics(
+        Math.round(m.cpuPercent ?? 0),
+        Math.round(m.ramPercent ?? 0),
+        m.ramUsedGb ?? 0,
+        m.ramTotalGb ?? 0,
+        Math.round(m.batteryPercent ?? 100),
+        !!m.batteryPlugged,
+        m.batteryText || "",
+        String(m.fanMode || "gaming").toLowerCase(),
+        wf.ssid || state.tray.wifiName || "",
+        wf.signal || state.tray.wifiSignal || 0,
+        wf.ip || state.tray.ip || "",
+        state.tray.uptime || ""
+      );
+
+      // Live-sync open inspector controls if user physically changed brightness or RGB!
+      if (state.selectedPart === "keyboard" && m.laptopKbd && document.activeElement !== $("inpLapRgb") && document.activeElement !== $("rngKbBr")) {
+        if ($("inpLapRgb") && m.laptopKbd.color) $("inpLapRgb").value = m.laptopKbd.color;
+        if ($("rngKbBr") && typeof m.laptopKbd.brightness === "number") {
+          $("rngKbBr").value = m.laptopKbd.brightness;
+          if ($("lblKbBr")) $("lblKbBr").textContent = `${m.laptopKbd.brightness}/4`;
+        }
+        if ($("chkLapKbdPwr")) $("chkLapKbdPwr").checked = m.laptopKbd.power !== false && (m.laptopKbd.brightness ?? 4) > 0;
+      }
+      if (state.selectedPart === "display" && typeof m.brightness === "number" && document.activeElement !== $("rngDispBr")) {
+        if ($("rngDispBr")) $("rngDispBr").value = m.brightness;
+        if ($("lblDispBr")) $("lblDispBr").textContent = `%${m.brightness}`;
+      }
+    } catch {}
+  }
+
   async function refreshTelemetry() {
     try {
       const [tray, mon] = await Promise.all([
@@ -575,33 +680,27 @@
       state.tray = tray || {};
       state.monster = mon || {};
 
-      const cpu = Math.round(tray.cpuPercent ?? 0);
-      const ram = Math.round(tray.ramPercent ?? 0);
-      const bat = Math.round(tray.batteryPercent ?? 100);
-      const fanMode = String(mon.fanMode || mon.preset || "gaming").toLowerCase();
-      const fanTr = fanMode === "office" ? "Ofis" : (fanMode === "turbo" ? "Turbo" : "Oyun");
+      const mem = tray.memory || {};
+      const batObj = tray.battery || {};
+      const wf = tray.wifi || {};
+      const cpu = Math.round(tray.cpuPercent ?? tray.cpu ?? 0);
+      const ram = Math.round(tray.ramPercent ?? mem.percent ?? 0);
+      const bat = Math.round(tray.batteryPercent ?? batObj.percent ?? 100);
+      const plugged = tray.batteryPlugged ?? batObj.pluggedIn ?? true;
+      const fanMode = String(state.mirror.fanMode || (mon.fan && mon.fan.mode) || "gaming").toLowerCase();
 
-      if ($("topCpu")) $("topCpu").textContent = `${cpu}%`;
-      if ($("topRam")) $("topRam").textContent = `${ram}%`;
-      if ($("topBat")) $("topBat").textContent = `${bat}%`;
-      if ($("topFan")) $("topFan").textContent = fanTr;
-
-      if ($("kpiCpu")) $("kpiCpu").textContent = `${cpu}%`;
-      if ($("kpiCpuSub")) $("kpiCpuSub").textContent = tray.uptime || "Aktif";
-      if ($("kpiRam")) $("kpiRam").textContent = `${ram}%`;
-      if ($("kpiRamSub")) $("kpiRamSub").textContent = tray.ramUsedGb ? `${tray.ramUsedGb} / ${tray.ramTotalGb} GB` : "Bellek";
-      if ($("kpiBat")) $("kpiBat").textContent = `${bat}%`;
-      if ($("kpiBatSub")) $("kpiBatSub").textContent = tray.batteryPlugged ? "⚡ Prizde" : "🔋 Pilde";
-      if ($("kpiWifi")) $("kpiWifi").textContent = tray.wifiName || "Bağlı";
-      if ($("kpiWifiSub")) $("kpiWifiSub").textContent = `IP: ${tray.ip || "--"}`;
-
-      state.viewer?.updateLiveState({
-        cpu, ram, battery: bat,
-        brightness: typeof tray.brightness === "number" ? tray.brightness : 85,
-        hz: Number(mon.refreshRate || 144),
-        fanMode: fanTr,
-      });
-      state.viewer?.setFanModeVisual(fanMode);
+      paintMetrics(
+        cpu, ram,
+        tray.ramUsedGb ?? mem.usedGb ?? 0,
+        tray.ramTotalGb ?? mem.totalGb ?? 0,
+        bat, plugged,
+        tray.batteryText || batObj.remainingText || "",
+        fanMode,
+        tray.wifiName || wf.ssid || "Bağlı",
+        tray.wifiSignal ?? wf.signal ?? 0,
+        tray.ip || wf.ip || "--",
+        tray.uptime || ""
+      );
     } catch {}
   }
 
@@ -677,6 +776,21 @@
     $("btnResetAccent")?.addEventListener("click", () => { $("inpAccentColor").value = "#00e664"; applyAccent("#00e664"); apiPost("/api/settings", { accent: "#00e664" }); });
     $("chkAutoStart")?.addEventListener("change", (e) => apiPost("/api/settings", { autoStart: e.target.checked }));
     $("btnSetupAdmin")?.addEventListener("click", () => apiPost("/api/monster/setup-auto-admin", {}).then((r) => setStatus(r.message || "Yönetici izni ayarlandı!")));
+    $("btnFetch3dModel")?.addEventListener("click", async () => {
+      const custom = ($("inpCustomModel")?.value || "").trim();
+      if ($("mdlFetchStatus")) $("mdlFetchStatus").textContent = "🔍 İnternetten çok açılı PC görselleri aranıyor...";
+      const res = await apiPost("/api/system/fetch-3d-assets", { model: custom || "__AUTO__", force: true });
+      if ($("mdlFetchStatus")) $("mdlFetchStatus").textContent = res.message || "Tarama başlatıldı...";
+      const watch = setInterval(async () => {
+        const hp = await apiGet("/api/system/hardware-profile").catch(() => null);
+        if (!hp) return;
+        if ($("mdlFetchStatus")) $("mdlFetchStatus").textContent = `${hp.fetchStatus || ""} (${hp.fetchProgress || 0}%)`;
+        if (!hp.fetching) {
+          clearInterval(watch);
+          loadHardwareProfile(false);
+        }
+      }, 1500);
+    });
 
     // Manual Driver Modal
     $("btnAddManualDriver")?.addEventListener("click", () => $("manualDriverModal")?.classList.remove("hidden"));
@@ -698,10 +812,13 @@
     });
 
     select3DPart("fans");
+    loadHardwareProfile(true);
     refreshTelemetry();
+    pollLiveMirror();
     loadDevices();
     checkUpdater();
-    setInterval(refreshTelemetry, 4000);
+    setInterval(pollLiveMirror, 450);
+    setInterval(refreshTelemetry, 3500);
   }
 
   boot();
