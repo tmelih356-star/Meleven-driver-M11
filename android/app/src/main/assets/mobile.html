@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Meleven Plan — Planlama &amp; Bildirim Takibi</title>
+  <title>Meleven Plan — Kişisel Planlama &amp; Bildirim Takibi</title>
   <meta name="theme-color" content="#05080a" />
   <link rel="icon" href="icon-192.png" />
   <style>
     :root {
       --bg: #05080a;
-      --surface: rgba(12, 22, 18, 0.84);
-      --surface-2: rgba(18, 32, 26, 0.82);
-      --border: rgba(255, 255, 255, 0.08);
+      --surface: rgba(12, 22, 18, 0.86);
+      --surface-2: rgba(18, 32, 26, 0.84);
+      --border: rgba(255, 255, 255, 0.085);
       --green: #00e664;
       --green-2: #34ffa0;
       --teal: #06d6a0;
@@ -32,8 +32,8 @@
     input, textarea { -webkit-user-select: text !important; user-select: text !important; }
     html { background: #05080a; min-height: 100%; overflow-x: clip; }
     body {
-      min-height: 100vh; color: var(--text); max-width: 500px; margin: 0 auto; overflow-x: clip;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(104px + env(safe-area-inset-bottom, 0px));
+      width: 100%; min-height: 100vh; color: var(--text); max-width: 500px; margin: 0 auto; overflow-x: clip;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(106px + env(safe-area-inset-bottom, 0px));
       background:
         radial-gradient(ellipse 92% 44% at 50% -10%, rgba(0, 230, 100, 0.17), transparent 64%),
         radial-gradient(ellipse 68% 36% at 96% 24%, rgba(6, 214, 160, 0.09), transparent 60%),
@@ -46,7 +46,7 @@
       position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 60;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 13px; border-radius: 20px; margin-bottom: 12px;
-      background: rgba(9, 17, 14, 0.86); backdrop-filter: blur(22px);
+      background: rgba(9, 17, 14, 0.88); backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -68,7 +68,7 @@
     .card.glow { border-color: rgba(0, 230, 100, 0.32); }
     .kicker {
       font-size: 10px; font-weight: 900; letter-spacing: 1px; color: var(--teal);
-      text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;
+      text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700; }
 
@@ -82,6 +82,7 @@
       position: absolute; inset: 0; display: grid; place-items: center;
       font-size: 15px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums;
     }
+    .hero-meta { min-width: 0; flex: 1; }
     .hero-meta h2 { font-size: 16px; font-weight: 900; margin-bottom: 3px; }
     .hero-meta p { font-size: 11.5px; color: var(--sec); line-height: 1.4; }
     .next-alarm-bar {
@@ -90,11 +91,18 @@
       border: 1px solid rgba(0, 230, 100, 0.28); color: var(--green-2);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .stat-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px;
+    }
+    .stat-mini {
+      padding: 8px 6px; border-radius: 13px; text-align: center;
+      background: rgba(5, 11, 9, 0.72); border: 1px solid var(--border);
+    }
+    .stat-mini strong { display: block; font-size: 16px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums; }
+    .stat-mini span { font-size: 9.5px; font-weight: 800; color: var(--muted); }
 
     /* ===== 7-DAY HORIZONTAL STRIP ===== */
-    .day-strip {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 12px;
-    }
+    .day-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 12px; }
     .day-cell {
       padding: 8px 2px; border-radius: 15px; text-align: center; cursor: pointer;
       background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); transition: 0.16s;
@@ -108,6 +116,15 @@
       border-color: rgba(0, 230, 100, 0.62); box-shadow: 0 6px 18px rgba(0, 230, 100, 0.18);
     }
     .day-cell.active .dn, .day-cell.active .dd { color: var(--green-2); }
+
+    /* ===== QUICK TEMPLATES ===== */
+    .tpl-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 3px; margin-bottom: 12px; }
+    .tpl-pill {
+      flex: 0 0 auto; padding: 7px 11px; border-radius: 14px;
+      background: rgba(12, 22, 18, 0.85); border: 1px solid rgba(0, 230, 100, 0.22);
+      color: var(--sec); font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .tpl-pill:active { transform: scale(0.95); background: rgba(0, 230, 100, 0.18); color: var(--green-2); }
 
     /* ===== PLAN / TASK CARDS ===== */
     .plan-card {
@@ -242,11 +259,19 @@
     }
     .wd-btn.on { background: rgba(0, 230, 100, 0.22); border-color: rgba(0, 230, 100, 0.6); color: var(--green-2); }
 
-    /* FOCUS RING */
+    .date-preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+    .dp-btn {
+      padding: 7px 4px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--sec); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .dp-btn.on { background: rgba(0, 230, 100, 0.2); border-color: rgba(0, 230, 100, 0.55); color: var(--green-2); }
+
     .focus-clock {
       text-align: center; font-size: 46px; font-weight: 900; color: var(--green-2);
       font-variant-numeric: tabular-nums; letter-spacing: 1px; margin: 8px 0 12px;
     }
+    .swatch-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); cursor: pointer; }
 
     /* TOAST & BOTTOM DOCK */
     .toast {
@@ -302,17 +327,31 @@
           <div id="heroPct" class="ring-txt">0%</div>
         </div>
         <div class="hero-meta">
-          <h2 id="heroGreeting">Günün Planı</h2>
-          <p id="heroSub">Bugün için henüz plan eklenmedi. Sağ alttaki + tuşuna basıp ilk planını oluştur!</p>
+          <h2 id="heroGreeting">Bugünün Akışı</h2>
+          <p id="heroSub">Bugün için plan oluşturmak için + tuşuna bas.</p>
         </div>
       </div>
       <div id="nextAlarmBar" class="next-alarm-bar">
         <span>🔔 Yaklaşan bildirim yok</span>
         <span style="opacity:0.8;">--</span>
       </div>
+      <div class="stat-strip">
+        <div class="stat-mini"><strong id="stTodayRem">0</strong><span>KALAN</span></div>
+        <div class="stat-mini"><strong id="stAlarmsOn">0</strong><span>BİLDİRİM</span></div>
+        <div class="stat-mini"><strong id="stTotalDone">0</strong><span>TAMAMLANAN</span></div>
+      </div>
     </div>
 
     <div id="dayStrip" class="day-strip"></div>
+
+    <!-- ONE-TAP QUICK PLAN TEMPLATES -->
+    <div class="tpl-row">
+      <button class="tpl-pill" onclick="openTemplate('💧 Su İç', 'habit', 'daily', ['10:00','14:00','18:00','21:00'])">💧 Su Hatırlat</button>
+      <button class="tpl-pill" onclick="openTemplate('📚 Ders / Çalışma', 'work', 'daily', ['19:00'])">📚 Ders Planla</button>
+      <button class="tpl-pill" onclick="openTemplate('💊 İlaç / Vitamin', 'urgent', 'daily', ['09:00','21:00'])">💊 İlaç Takibi</button>
+      <button class="tpl-pill" onclick="openTemplate('🏋️ Spor / Yürüyüş', 'habit', 'weekdays', ['17:30'])">🏋️ Spor</button>
+      <button class="tpl-pill" onclick="openTemplate('🛒 Market Eksikleri', 'shop', 'once', [])">🛒 Eksikler</button>
+    </div>
 
     <div class="card">
       <div class="kicker">
@@ -332,12 +371,14 @@
         <button class="chip active" data-f="all" onclick="setFilter('all', this)">Tümü</button>
         <button class="chip" data-f="timed" onclick="setFilter('timed', this)">⏰ Bildirimli</button>
         <button class="chip" data-f="urgent" onclick="setFilter('urgent', this)">🔥 Acil</button>
+        <button class="chip" data-f="work" onclick="setFilter('work', this)">💼 İş / Okul</button>
         <button class="chip" data-f="shop" onclick="setFilter('shop', this)">🛒 Eksikler</button>
+        <button class="chip" data-f="habit" onclick="setFilter('habit', this)">🎯 Alışkanlık</button>
         <button class="chip" data-f="note" onclick="setFilter('note', this)">📝 Notlar</button>
         <button class="chip" data-f="done" onclick="setFilter('done', this)">✓ Biten</button>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <input id="inpQuickAdd" class="inp" placeholder="Hızlı eksik veya not ekle..." onkeydown="if(event.key==='Enter')quickAddItem()" />
+        <input id="inpQuickAdd" class="inp" placeholder="Hızlı eksik, görev veya not yaz..." onkeydown="if(event.key==='Enter')quickAddItem()" />
         <button class="btn primary" style="white-space:nowrap;" onclick="quickAddItem()">+ Ekle</button>
       </div>
       <div id="allList"></div>
@@ -365,7 +406,7 @@
     <div class="card">
       <div class="kicker">📲 TELEFON BİLDİRİM İZİNLERİ</div>
       <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px;line-height:1.45;">
-        Uygulama kapalıyken bile bildirimlerin tam vaktinde üst çubuktan düşmesi için sistem bildirimlerinin açık olduğundan emin ol.
+        Uygulama kapalıyken bile bildirimlerin tam vaktinde üst bildirim çubuğundan düşmesi için sistem bildirimlerini açık tut.
       </div>
       <div class="grid2">
         <button class="btn primary" onclick="openSysNotifSettings()">⚙️ Bildirim Ayarları</button>
@@ -393,8 +434,16 @@
     <div class="card">
       <div class="kicker">⚙️ UYGULAMA AYARLARI</div>
       <div class="row">
-        <span>🎨 Vurgu Rengi</span>
+        <span>🎨 Tema Vurgu Rengi</span>
         <input id="inpThemeCol" type="color" value="#00e664" oninput="setTheme(this.value)" style="width:42px;height:32px;border-radius:10px;background:none;border:1px solid rgba(0,230,100,0.45);" />
+      </div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#00e664;" onclick="setTheme('#00e664')"></span>
+        <span class="swatch" style="background:#06d6a0;" onclick="setTheme('#06d6a0')"></span>
+        <span class="swatch" style="background:#38bdf8;" onclick="setTheme('#38bdf8')"></span>
+        <span class="swatch" style="background:#a855f7;" onclick="setTheme('#a855f7')"></span>
+        <span class="swatch" style="background:#ff4d6d;" onclick="setTheme('#ff4d6d')"></span>
+        <span class="swatch" style="background:#f59e0b;" onclick="setTheme('#f59e0b')"></span>
       </div>
       <div class="row">
         <span>📳 Bildirimlerde Titreşim</span>
@@ -404,13 +453,18 @@
         <span>🔊 Bildirim Sesi</span>
         <input id="chkDefSound" type="checkbox" checked onchange="savePrefs()" />
       </div>
-      <div class="grid2" style="margin-top:8px;">
+      <div class="grid2" style="margin-top:8px;margin-bottom:8px;">
         <button class="btn primary" onclick="checkOta()">⚡ Güncelleme Kontrolü</button>
         <button class="btn danger" onclick="clearCompleted()">🗑 Bitenleri Temizle</button>
       </div>
-      <div style="font-size:10.5px;color:var(--muted);margin-top:11px;display:flex;justify-content:space-between;">
+      <div class="grid2">
+        <button class="btn" onclick="exportBackup()">📤 Yedek Kopyala</button>
+        <button class="btn" onclick="importBackup()">📥 Yedek Yükle</button>
+      </div>
+      <div id="otaStatusTxt" style="font-size:11px;color:var(--green-2);margin-top:10px;min-height:15px;"></div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;">
         <span>Meleven Plan · Bağımsız Mobil Uygulama</span>
-        <strong style="color:var(--green-2);">v2.0</strong>
+        <strong id="verLabel" style="color:var(--green-2);">v16.2</strong>
       </div>
     </div>
   </section>
@@ -463,11 +517,12 @@
         </div>
 
         <div class="chip-bar" style="margin-bottom:6px;">
-          <button class="chip" type="button" onclick="addQuickTime('09:00')">09:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('08:30')">08:30</button>
           <button class="chip" type="button" onclick="addQuickTime('12:00')">12:00</button>
           <button class="chip" type="button" onclick="addQuickTime('15:00')">15:00</button>
           <button class="chip" type="button" onclick="addQuickTime('18:00')">18:00</button>
           <button class="chip" type="button" onclick="addQuickTime('21:00')">21:00</button>
+          <button class="chip" type="button" onclick="addQuickTime('23:00')">23:00</button>
         </div>
         <div id="pickedTimesBox" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
 
@@ -490,6 +545,12 @@
         </div>
 
         <div id="onceDateWrap" style="margin-bottom:9px;">
+          <div class="date-preset-row">
+            <button class="dp-btn" type="button" onclick="pickDateOffset(0)">Bugün</button>
+            <button class="dp-btn" type="button" onclick="pickDateOffset(1)">Yarın</button>
+            <button class="dp-btn" type="button" onclick="pickDateOffset(2)">2 Gün</button>
+            <button class="dp-btn" type="button" onclick="pickDateOffset(7)">1 Hafta</button>
+          </div>
           <input id="fDate" class="inp" type="date" />
         </div>
 
@@ -511,7 +572,7 @@
     </div>
   </div>
 
-  <!-- BOTTOM 4-TAB NAVIGATION -->
+  <!-- BOTTOM 4-TAB NAVIGATION (NO PC CONNECT / NO BAĞLAN TAB!) -->
   <nav class="dock">
     <button class="dock-btn active" data-t="today" onclick="switchTab('today')">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -550,9 +611,12 @@
     const isoOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     const todayIso = () => isoOf(new Date());
 
-    let plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    let historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
-    let prefs = Object.assign({ accent: "#00e664", sound: true, vibrate: true }, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
+    let plans = [];
+    let historyLog = [];
+    let prefs = { accent: "#00e664", sound: true, vibrate: true };
+    try { plans = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { plans = []; }
+    try { historyLog = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { historyLog = []; }
+    try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch {}
 
     let selectedDate = todayIso();
     let activeFilter = "all";
@@ -565,7 +629,6 @@
     let toastTmr = null;
     let firedSlots = new Set();
 
-    // Focus Pomodoro state
     let focusTotalSec = 25 * 60, focusRemSec = 25 * 60, focusRunning = false, focusInt = null;
 
     function say(msg) {
@@ -577,15 +640,32 @@
     }
 
     function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
-      localStorage.setItem(HIST_KEY, JSON.stringify(historyLog.slice(0, 40)));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
+        localStorage.setItem(HIST_KEY, JSON.stringify(historyLog.slice(0, 50)));
+      } catch {}
     }
 
     function switchTab(tab) {
-      ["today", "all", "notifs", "settings"].forEach(k => $("pane-" + k).classList.toggle("hidden", k !== tab));
-      document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === tab));
+      const valid = ["today", "all", "notifs", "settings"];
+      const target = valid.includes(tab) ? tab : "today";
+      valid.forEach(k => $("pane-" + k).classList.toggle("hidden", k !== target));
+      document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.t === target));
       renderEverything();
     }
+
+    // Legacy OTA validator & Android bridge compatibility aliases (keeps silent zero-APK OTA working on APK v14.0!)
+    function switchMobTab(tab) { switchTab(tab); }
+    function toggleCepRail() {}
+    window.switchMobTab = switchMobTab;
+    window.toggleCepRail = toggleCepRail;
+
+    // Android OTA live status callback
+    window.onAndroidOtaStatus = function(state, msg, ver) {
+      if ($("otaStatusTxt")) $("otaStatusTxt").textContent = msg || "";
+      if ($("verLabel") && ver) $("verLabel").textContent = "v" + ver;
+      if (msg) say(msg);
+    };
 
     function alertStyleStr() {
       if (prefs.sound && prefs.vibrate) return "sound_vibrate";
@@ -724,14 +804,17 @@
       $("heroGreeting").textContent = isToday ? "Bugünün Akışı" : `${selectedDate} Planı`;
       $("heroSub").textContent = tot
         ? `${done} / ${tot} plan tamamlandı · ${tot - done} kalan görev var.`
-        : "Bu gün için plan yok. + butonuna basarak anında plan ve bildirim ekle!";
+        : "Bu gün için plan yok. + tuşundan veya şablonlardan anında plan ekle!";
       $("dayListTitle").textContent = isToday ? `📅 BUGÜNÜN PLANLARI (${tot})` : `📅 ${selectedDate} (${tot})`;
+
+      $("stTodayRem").textContent = String(tot - done);
+      $("stAlarmsOn").textContent = String(plans.filter(x => !x.done && x.hasAlarm && x.times?.length).length);
+      $("stTotalDone").textContent = String(plans.filter(x => x.done).length);
 
       $("todayList").innerHTML = dayItems.length
         ? dayItems.map(renderPlanCard).join("")
         : `<div style="text-align:center;padding:22px 10px;color:var(--muted);font-size:12.5px;">Bu gün boş görünüyor ✨<br/>Sağ alttaki <strong>+</strong> butonundan yeni plan ekle.</div>`;
 
-      // Next upcoming notification
       const upcoming = plans.map(p => ({ p, nxt: nextOccurrenceMs(p) })).filter(x => x.nxt).sort((a, b) => a.nxt.ms - b.nxt.ms);
       if (upcoming.length) {
         const u = upcoming[0];
@@ -754,7 +837,9 @@
         if (q && !p.title.toLowerCase().includes(q) && !(p.note || "").toLowerCase().includes(q)) return false;
         if (activeFilter === "timed") return !!p.hasAlarm && !p.done;
         if (activeFilter === "urgent") return p.cat === "urgent" && !p.done;
+        if (activeFilter === "work") return p.cat === "work" && !p.done;
         if (activeFilter === "shop") return p.cat === "shop";
+        if (activeFilter === "habit") return p.cat === "habit";
         if (activeFilter === "note") return !p.hasAlarm || p.cat === "note";
         if (activeFilter === "done") return !!p.done;
         return true;
@@ -782,7 +867,7 @@
         : `<div style="text-align:center;padding:16px;color:var(--muted);">Aktif zamanlanmış bildirim yok.</div>`;
 
       $("notifHistoryList").innerHTML = historyLog.length
-        ? historyLog.slice(0, 15).map(h => `
+        ? historyLog.slice(0, 20).map(h => `
             <div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;">
               <strong style="font-size:12px;color:var(--text);">${esc(h.title)}</strong>
               <span style="font-size:10.5px;color:var(--green-2);white-space:nowrap;">${esc(h.at)}</span>
@@ -800,7 +885,21 @@
       renderNotifs();
     }
 
-    // ===== COMPOSER ACTIONS =====
+    // ===== COMPOSER & QUICK TEMPLATES =====
+    function openTemplate(title, cat, rep, times) {
+      openComposer(null);
+      $("fTitle").value = title;
+      draftCat = cat;
+      draftRepeat = rep;
+      draftTimes = Array.isArray(times) ? [...times] : [];
+      $("fHasAlarm").checked = draftTimes.length > 0;
+      document.querySelectorAll("#catChips .chip").forEach(c => c.classList.toggle("active", c.dataset.c === draftCat));
+      document.querySelectorAll("#repChips .chip").forEach(c => c.classList.toggle("active", c.dataset.r === draftRepeat));
+      toggleAlarmFields();
+      updateRepeatUI();
+      renderPickedTimes();
+    }
+
     function openComposer(id = null) {
       editId = id;
       const existing = id ? plans.find(x => x.id === id) : null;
@@ -869,6 +968,11 @@
     }
     function pickCat(c, btn) { draftCat = c; document.querySelectorAll("#catChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); }
     function pickRepeat(r, btn) { draftRepeat = r; document.querySelectorAll("#repChips .chip").forEach(x => x.classList.remove("active")); btn.classList.add("active"); updateRepeatUI(); }
+    function pickDateOffset(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      $("fDate").value = isoOf(d);
+    }
     function pickTone(t, btn) {
       draftTone = t;
       document.querySelectorAll("#toneChips .chip").forEach(x => x.classList.remove("active"));
@@ -918,7 +1022,7 @@
     function quickAddItem() {
       const title = $("inpQuickAdd").value.trim();
       if (!title) return;
-      const cat = activeFilter === "shop" ? "shop" : (activeFilter === "urgent" ? "urgent" : "note");
+      const cat = activeFilter === "shop" ? "shop" : (activeFilter === "urgent" ? "urgent" : (activeFilter === "work" ? "work" : "note"));
       plans.unshift({ id: "pl_" + Date.now(), title, note: "", cat, hasAlarm: false, times: [], repeat: "once", date: selectedDate, done: false, createdAt: Date.now() });
       $("inpQuickAdd").value = "";
       persist();
@@ -983,6 +1087,33 @@
       say("Tamamlanan planlar temizlendi ✓");
     }
 
+    function exportBackup() {
+      const data = JSON.stringify({ plans, prefs, exportedAt: new Date().toISOString() });
+      if (window.M11Android && window.M11Android.copyToPhoneClipboard) {
+        window.M11Android.copyToPhoneClipboard(data);
+        say("📤 Yedek panoya kopyalandı!");
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(data).then(() => say("📤 Yedek panoya kopyalandı!")).catch(() => say("Kopyalanamadı"));
+      }
+    }
+
+    function importBackup() {
+      const raw = prompt("Yedek JSON metnini yapıştır:");
+      if (!raw) return;
+      try {
+        const obj = JSON.parse(raw);
+        if (Array.isArray(obj.plans)) {
+          plans = obj.plans;
+          persist();
+          resyncAllAlarms();
+          renderEverything();
+          say(`📥 ${plans.length} plan geri yüklendi!`);
+        }
+      } catch {
+        say("⚠️ Geçersiz yedek formatı!");
+      }
+    }
+
     // ===== FOCUS TIMER =====
     function fmtFocus(sec) { return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`; }
     function setFocusMins(m) { focusRunning = false; clearInterval(focusInt); focusTotalSec = m * 60; focusRemSec = focusTotalSec; $("focusClock").textContent = fmtFocus(focusRemSec); $("btnFocusToggle").textContent = "▶ Başlat"; }
@@ -1006,7 +1137,7 @@
       }
     }
 
-    // ===== FOREGROUND MINUTE CHECKER (IN-APP SAFETY NET ALONGSIDE ANDROID NATIVE ALARMS) =====
+    // ===== FOREGROUND MINUTE CHECKER =====
     function checkMinuteTick() {
       const now = new Date();
       const ds = isoOf(now);
@@ -1037,22 +1168,39 @@
       prefs.accent = hex;
       document.documentElement.style.setProperty("--green", hex);
       document.documentElement.style.setProperty("--green-2", hex);
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      if ($("inpThemeCol")) $("inpThemeCol").value = hex;
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
     }
     function savePrefs() {
       prefs.vibrate = $("chkDefVib").checked;
       prefs.sound = $("chkDefSound").checked;
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
       resyncAllAlarms();
     }
     function checkOta() {
-      if (window.M11Android && window.M11Android.checkOtaNow) window.M11Android.checkOtaNow();
-      else say("Meleven Plan v2.0 güncel ✓");
+      if (window.M11Android && window.M11Android.checkOtaNow) {
+        window.M11Android.checkOtaNow();
+        say("🔄 Güncelleme kontrol ediliyor...");
+      } else {
+        say("Meleven Plan v16.2 güncel ✓");
+      }
     }
 
-    // BOOT
+    // ===== BOOT: PERMANENTLY DETACH FROM OLD PC-CONNECT FLOW ON ANDROID =====
+    if (window.M11Android) {
+      try {
+        if (window.M11Android.setAutoConnect) window.M11Android.setAutoConnect(false);
+        if (window.M11Android.setBgServiceEnabled) window.M11Android.setBgServiceEnabled(false);
+        if (location.protocol !== "file:" && window.M11Android.disconnectToOffline) {
+          window.M11Android.disconnectToOffline();
+        }
+        if (window.M11Android.getOtaVersion && $("verLabel")) {
+          $("verLabel").textContent = "v" + window.M11Android.getOtaVersion();
+        }
+      } catch {}
+    }
+
     setTheme(prefs.accent || "#00e664");
-    $("inpThemeCol").value = prefs.accent || "#00e664";
     $("chkDefVib").checked = prefs.vibrate !== false;
     $("chkDefSound").checked = prefs.sound !== false;
     renderEverything();

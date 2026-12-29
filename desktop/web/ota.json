@@ -1,7 +1,7 @@
 {
-  "uiVersion": "16.1.0",
+  "uiVersion": "16.2.0",
   "minApkCode": 140,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Meleven v16.1: Canlı fiziksel klavye/fan/parlaklık 3D senkronizasyonu, evrensel PC 360° algılama, Açık/Kapalı anahtarları ve sıfırdan bağımsız Mobil Planlayıcı (Meleven Plan)!"
+  "notes": "Meleven Plan v16.2: PC Bağlan ekranı tamamen kaldırıldı! Bağımsız kişisel planlayıcı, bildirim takip merkezi, hızlı şablonlar ve odak sayacı!"
 }

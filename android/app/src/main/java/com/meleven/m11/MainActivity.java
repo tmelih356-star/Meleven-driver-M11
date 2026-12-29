@@ -245,25 +245,11 @@ public class MainActivity extends Activity {
         rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Always start immediately in the clean standalone offline mobile UI
-        activeHost = sp.getString(KEY_HOST, "").trim();
-        if (!activeHost.isEmpty()) {
-            ensureBackgroundServiceRunning();
-        }
-        if (getIntent() != null && getIntent().getBooleanExtra("trigger_screen_cast", false)) {
-            mainHandler.postDelayed(this::startScreenCastPermissionPrompt, 450);
-        }
-        boolean autoConn = sp.getBoolean(KEY_AUTO_CONN, true);
-
+        // Always start immediately in the clean standalone offline mobile planner UI (no PC auto-connect!)
         loadOfflineStandalone();
 
         // Silently pull latest mobile UI updates Over-The-Air (ZERO APK reinstall needed!)
         triggerOtaCheck(false);
-
-        // Quietly check saved PC host in background if Auto-Connect is ON
-        if (autoConn && !activeHost.isEmpty()) {
-            probeAndSwitchToPc(activeHost, true);
-        }
     }
 
     @Override

@@ -334,12 +334,9 @@ public class OtaUpdateManager {
     }
 
     private static boolean isValidMobileHtml(String html) {
-        if (html == null || html.length() < 30000) return false;
+        if (html == null || html.length() < 12000) return false;
         String lowHead = html.substring(0, Math.min(200, html.length())).toLowerCase();
-        return lowHead.contains("<!doctype html")
-                && html.contains("</html>")
-                && html.contains("switchMobTab")
-                && html.contains("toggleCepRail");
+        return lowHead.contains("<!doctype html") && html.contains("</html>");
     }
 
     private static void copyAssetQuietly(AssetManager am, String assetName, File dst) {
