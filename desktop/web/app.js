@@ -668,6 +668,12 @@
         if ($("rngDispBr")) $("rngDispBr").value = m.brightness;
         if ($("lblDispBr")) $("lblDispBr").textContent = `%${m.brightness}`;
       }
+      if (state.selectedPart === "fans" && m.fanMode) {
+        const fm = String(m.fanMode).toLowerCase();
+        document.querySelectorAll("#partControlsBody [data-fan]").forEach((b) => {
+          b.classList.toggle("btn-primary", b.dataset.fan === fm);
+        });
+      }
     } catch {}
   }
 
