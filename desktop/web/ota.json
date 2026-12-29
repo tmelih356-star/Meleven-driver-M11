@@ -1,7 +1,7 @@
 {
-  "uiVersion": "14.1.0",
+  "uiVersion": "15.0.0",
   "minApkCode": 140,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "PDF Özet bölümüne AI Desteği (Gemini/Groq/OpenAI), özel talimat kutusu, hazır şablonlar ve PDF üzerinden AI sohbeti eklendi!"
+  "notes": "DEV GÜNCELLEME v15.0: Obsidian Aurora Glass baştan aşağı yeni PC & Mobil tasarım + Spor, Üretici, Defter ve PDF Özet kaldırılarak ultra temiz arayüz!"
 }

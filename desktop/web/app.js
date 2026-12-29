@@ -477,7 +477,7 @@ function renderRichHardwareInspector(containerId, d, extraMeta = []) {
 
 // --- VIEW NAVIGATION & SYSTEM / USAGE / SERIES / SETTINGS / PHONE WORKSPACES ---
 const ALL_WORKSPACES = [
-  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "studyWorkspace", "dealsWorkspace", "notesWorkspace", "toolsWorkspace", "creatorWorkspace", "sportsWorkspace", "mobileCtrlWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
+  "systemWorkspace", "monsterWorkspace", "usageWorkspace", "seriesWorkspace", "dealsWorkspace", "toolsWorkspace", "mobileCtrlWorkspace", "settingsWorkspace", "phoneWorkspace", "mailWorkspace",
   "mouseWorkspace", "touchpadWorkspace", "keyboardWorkspace",
   "audioWorkspace", "cameraWorkspace", "otherWorkspace", "customDriverWorkspace",
 ];
@@ -513,19 +513,18 @@ function openMailWorkspace() {
   clearSidebarNavSelection();
   if ($("btnOpenMail")) $("btnOpenMail").classList.add("active");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("mailWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadMailSnapshot();
 }
 
-function openNotesWorkspace() {
   stopCameraStream();
   state.activeView = "notes";
   clearSidebarNavSelection();
   if ($("btnSidebarNotes")) $("btnSidebarNotes").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("notesWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadPcNotesFromServer();
@@ -537,7 +536,7 @@ function openToolsWorkspace() {
   clearSidebarNavSelection();
   if ($("btnSidebarTools")) $("btnSidebarTools").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("toolsWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadMediaStatus();
@@ -547,25 +546,23 @@ function openToolsWorkspace() {
   loadPcTransitCards();
 }
 
-function openCreatorWorkspace() {
   stopCameraStream();
   state.activeView = "creator";
   clearSidebarNavSelection();
   if ($("btnSidebarCreator")) $("btnSidebarCreator").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("creatorWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadCreatorStudio();
 }
 
-function openSportsWorkspace() {
   stopCameraStream();
   state.activeView = "sports";
   clearSidebarNavSelection();
   if ($("btnSidebarSports")) $("btnSidebarSports").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("sportsWorkspace")?.classList.remove("hidden");
   updateBrandSubtitle();
   loadPcSports(false);
@@ -577,7 +574,7 @@ function openMobileCtrlWorkspace() {
   clearSidebarNavSelection();
   if ($("btnSidebarMobileCtrl")) $("btnSidebarMobileCtrl").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("mobileCtrlWorkspace")?.classList.remove("hidden");
   updateBrandSubtitle();
   loadMobileControlState();
@@ -599,7 +596,7 @@ function openSettingsWorkspace() {
   clearSidebarNavSelection();
   if ($("btnOpenSettings")) $("btnOpenSettings").classList.add("active");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("settingsWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadAppSettings();
@@ -611,7 +608,7 @@ function openPhoneWorkspace() {
   clearSidebarNavSelection();
   if ($("btnOpenPhoneModal")) $("btnOpenPhoneModal").classList.add("active");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("phoneWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadPhoneWorkspaceData();
@@ -624,7 +621,7 @@ function openMonsterWorkspace() {
   clearSidebarNavSelection();
   $("btnSidebarMonster").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("monsterWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadMonsterSnapshot(true);
@@ -757,7 +754,7 @@ function openSystemWorkspace() {
   $("btnSidebarSystem").classList.add("selected");
   $("btnOpenSystemTray").classList.add("active");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("systemWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   refreshSystemTray(true);
@@ -769,7 +766,7 @@ function openUsageWorkspace() {
   clearSidebarNavSelection();
   $("btnSidebarUsage").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("usageWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadLaunchableApps($("inpAppLaunchSearch")?.value || "");
@@ -783,19 +780,18 @@ function openDealsWorkspace() {
   clearSidebarNavSelection();
   if ($("btnSidebarDeals")) $("btnSidebarDeals").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("dealsWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadDealsSnapshot();
 }
 
-function openStudyWorkspace() {
   stopCameraStream();
   state.activeView = "study";
   clearSidebarNavSelection();
   if ($("btnSidebarStudy")) $("btnSidebarStudy").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("studyWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadStudySnapshot();
@@ -807,7 +803,7 @@ function openSeriesWorkspace() {
   clearSidebarNavSelection();
   $("btnSidebarSeries").classList.add("selected");
   syncDevicesDockVisibility();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   $("seriesWorkspace").classList.remove("hidden");
   updateBrandSubtitle();
   loadSeriesSnapshot();
@@ -2860,7 +2856,7 @@ function switchTab(group, tabId) {
 
 function renderSelectedWorkspace(device) {
   stopCameraStream();
-  ALL_WORKSPACES.forEach((id) => $(id).classList.add("hidden"));
+  ALL_WORKSPACES.forEach((id) => $(id)?.classList.add("hidden"));
   if (!device) return;
 
   if (device.category === "Mouse") {
@@ -4365,18 +4361,14 @@ function bindEvents() {
 
 // ==================== FAZ 4: LAYOUT CUSTOMIZER (#14), SMARTWATCH (#8), MANUAL DRIVERS (#11), AUTO-ADAPT (#12) ====================
 const PC_NAV_META = {
-  devices: { btnId: "btnSidebarDevices", label: "🔌 Donanım" },
-  system:  { btnId: "btnSidebarSystem",  label: "📊 Sistem" },
-  monster: { btnId: "btnSidebarMonster", label: "⚡ Monster / Performans" },
-  usage:   { btnId: "btnSidebarUsage",   label: "🪟 Uygulama" },
-  series:  { btnId: "btnSidebarSeries",  label: "🎬 Sosyal Medya" },
-  study:   { btnId: "btnSidebarStudy",   label: "📚 PDF Özet" },
-  deals:   { btnId: "btnSidebarDeals",   label: "🏷️ İndirimler" },
-  notes:   { btnId: "btnSidebarNotes",   label: "📓 Defter" },
-  tools:   { btnId: "btnSidebarTools",   label: "⬇️ Araçlar" },
-  creator:    { btnId: "btnSidebarCreator",    label: "📈 Üretici" },
-  sports:     { btnId: "btnSidebarSports",     label: "⚽ Spor" },
+  devices:    { btnId: "btnSidebarDevices",    label: "🔌 Donanım" },
+  system:     { btnId: "btnSidebarSystem",     label: "📊 Sistem" },
+  monster:    { btnId: "btnSidebarMonster",    label: "⚡ Monster / Performans" },
+  usage:      { btnId: "btnSidebarUsage",      label: "🪟 Uygulama" },
   mobilectrl: { btnId: "btnSidebarMobileCtrl", label: "📱 Mobil Kontrol" },
+  deals:      { btnId: "btnSidebarDeals",      label: "🏷️ İndirimler" },
+  series:     { btnId: "btnSidebarSeries",     label: "🎬 Sosyal" },
+  tools:      { btnId: "btnSidebarTools",      label: "⬇️ Araçlar" },
 };
 
 // ==================== v8.0 LIVE SPORTS ACCORDION & TAB CUSTOMIZER + REMOTE ACCESS ====================
@@ -6188,18 +6180,14 @@ function selectPcDeviceCategory(cat) {
 const PC_SERVICES = [
   { ico: "🏷️", title: "Steam & Epic Oyun İndirimleri", sub: "Canlı TL fiyatları, favoriler, ücretsiz oyunlar", cat: "İndirimler", kw: "indirim steam epic games ucuz oyun bedava ucretsiz firsat tl", go: () => { openDealsWorkspace(); $("btnDealsSubAll")?.click(); } },
   { ico: "🎉", title: "Özel & Mevsimsel İndirimler", sub: "Yaz, Kış, MEGA ve etkinlik indirimleri", cat: "İndirimler", kw: "ozel indirim yaz indirimleri kis sonbahar bahar mega cadilar bayrami", go: () => { openDealsWorkspace(); $("btnDealsSubSpecial")?.click(); } },
-  { ico: "📚", title: "PDF Özet & Birleştirici (20 PDF)", sub: "PDF birleştir, bölüm sırasına göre özetle", cat: "PDF Özet", kw: "pdf ozet birlestir ders calisma not soru rehber merge", go: () => openStudyWorkspace() },
-  { ico: "📓", title: "Defterim & Eksikler Listesi", sub: "Başlıklı düz defter ve PC + Mobil senkron eksikler listesi", cat: "Defter", kw: "defter not baslik eksikler alisveris liste senkron", go: () => openNotesWorkspace() },
   { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X, Kick video/MP3/resim indir", cat: "Araçlar", kw: "video indir resim indir mp4 mp3 savefrom ytdlp link medya", go: () => openToolsWorkspace() },
   { ico: "🛡️", title: "GoodbyeDPI Tek Tık Aç / Kapat", sub: "PC GoodbyeDPI kontrolü ve özel klasör ayarı", cat: "Araçlar", kw: "goodbyedpi dpi engelleme ac kapat turkey dns", go: () => openToolsWorkspace() },
   { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutin planla (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Araçlar", kw: "planlayici gunluk plan saat hatirlatici bildirim rutin", go: () => openToolsWorkspace() },
   { ico: "🎵", title: "Bağımsız Ekran Üstü Spotify Widget'ı", sub: "Tüm Windows ekranında sürüklenebilir mini Spotify penceresi", cat: "Ayarlar", kw: "spotify widget mini pencere ekran ustu masaustu", go: () => toggleDesktopSpotifyWidget(true) },
   { ico: "🟢", title: "Kick Canlı Yayın Takibi & Favoriler", sub: "Kick hesabı bağla, favori yayıncılar canlı olunca bildirim al", cat: "Sosyal Medya", kw: "kick canli yayin yayinci favori takip bildirim", go: () => { openSeriesWorkspace(); loadKickTracker(); return "kickChannelsGrid"; } },
   { ico: "💳", title: "Abonelik Takibi (Google Play & Kick)", sub: "Google hesabından otomatik abonelik ve yaklaşan ödeme uyarıları", cat: "Araçlar", kw: "abonelik play store google play kick odeme fatura yenileme", go: () => { openToolsWorkspace(); return "subListBox"; } },
-  { ico: "📈", title: "İçerik Üretici Stüdyosu & Analiz", sub: "YouTube, TikTok, Instagram, Kick istatistikleri ve büyüme analizi", cat: "Üretici", kw: "icerik uretici analiz istatistik youtube tiktok instagram takipci abone begeni yorum", go: () => openCreatorWorkspace() },
   { ico: "⌚", title: "Akıllı Kol Saati & Bluetooth", sub: "Samsung Galaxy Watch 6, manuel model ekleme ve Bluetooth bağlantısı", cat: "Ayarlar", kw: "saat akilli saat samsung watch 6 galaxy wearable bluetooth kol saati", go: () => { openSettingsWorkspace(); loadPcSmartwatches(false); return "pcWatchList"; } },
   { ico: "🔌", title: "Manuel Cihaz & Driver Ekleme", sub: "Kendi fare, klavye veya donanım sürücünü ekle ve tek tıkla aç", cat: "Ayarlar", kw: "manuel driver surucu cihaz ekle logitech razer donanim", go: () => { openSettingsWorkspace(); loadPcCustomDrivers(); return "manualDriverCard"; } },
-  { ico: "⚽", title: "Canlı Skor & Spor Merkezi", sub: "Mackolik / SofaScore tarzı Futbol, Basketbol, E-Spor, Tenis, F1 & MMA", cat: "Spor", kw: "spor mac futbol super lig sampiyonlar ligi nba espor lol dota tenis f1 mma mackolik sofascore", go: () => { openSportsWorkspace(); return "spMatchesGrid"; } },
   { ico: "🌐", title: "İnternetten Uzaktan Bağlantı", sub: "Aynı Wi-Fi'da olmadan kayıtlı telefondan PC'ye internet üzerinden bağlan", cat: "Telefon", kw: "uzaktan internet tunel disaridan baglan cihaz kaydet cloudflare", go: () => { openPhoneWorkspace(); return "remInfoBox"; } },
   { ico: "🧩", title: "Fare ile Düzenleme Modu", sub: "Sol menüdeki sekmeleri fareyle sürükle-bırak ile sırala ve gizle", cat: "Ayarlar", kw: "duzen sira ozellestir menu yer degistir gizle goster surukle", go: () => { openSettingsWorkspace(); return "chkPcEditMode"; } },
   { ico: "🎮", title: "LoL & CS2 Oto Maç Kabul", sub: "LoL ve CS2 maç bulunca sessizce onayla", cat: "Sistem", kw: "lol cs2 cs go oto kabul mac kabul auto accept aram oyun", go: () => { openSystemWorkspace(); return "lolAutoAcceptCard"; } },

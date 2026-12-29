@@ -805,6 +805,134 @@
       color: var(--text); font-size: 11px; font-weight: 800; cursor: pointer; text-align: center;
     }
     .m11-wd-pill.active { background: rgba(0,230,100,0.2); border-color: var(--green); color: var(--green); }
+
+    /* ==========================================================================
+       MELEVEN M11 v15.0 — OBSIDIAN AURORA GLASS MOBILE REDESIGN
+       ========================================================================== */
+    :root {
+      --bg: #05080a;
+      --card: rgba(12, 21, 17, 0.78);
+      --card-2: rgba(9, 16, 13, 0.84);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-soft: rgba(255, 255, 255, 0.09);
+      --green: #00e664;
+      --green-2: #34ffa0;
+      --teal: #06d6a0;
+      --text: #f4faf7;
+      --muted: #8ea89a;
+    }
+    body {
+      background:
+        radial-gradient(ellipse 90% 45% at 50% -10%, rgba(0, 230, 100, 0.18), transparent 64%),
+        radial-gradient(ellipse 70% 40% at 95% 25%, rgba(6, 214, 160, 0.09), transparent 60%),
+        radial-gradient(ellipse 65% 35% at 5% 95%, rgba(14, 165, 233, 0.07), transparent 60%),
+        linear-gradient(180deg, #05080a 0%, #070e0b 100%) !important;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 13px calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .top {
+      background: rgba(10, 18, 15, 0.78) !important;
+      backdrop-filter: blur(24px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 20px !important;
+      padding: 10px 13px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    }
+    .badge-img {
+      border-radius: 12px !important;
+      border: 1.5px solid rgba(0, 230, 100, 0.6) !important;
+      box-shadow: 0 0 18px rgba(0, 230, 100, 0.35) !important;
+    }
+    .mob-gsearch-box {
+      background: rgba(12, 21, 17, 0.78) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 999px !important;
+      padding: 8px 14px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+    .card {
+      background: rgba(12, 21, 17, 0.76) !important;
+      backdrop-filter: blur(20px) saturate(135%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(135%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: 20px !important;
+      padding: 15px !important;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+    .kicker {
+      color: var(--teal) !important;
+      letter-spacing: 0.95px !important;
+    }
+    .btn {
+      border-radius: 13px !important;
+      font-weight: 800 !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease !important;
+    }
+    .btn:active { transform: scale(0.96) !important; }
+    .btn.primary {
+      background: linear-gradient(135deg, #00f06a 0%, #00c456 100%) !important;
+      color: #03150b !important;
+      border: 1px solid rgba(52, 255, 160, 0.55) !important;
+      box-shadow: 0 6px 20px rgba(0, 230, 100, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+    }
+    .btn.danger {
+      background: rgba(255, 77, 109, 0.14) !important;
+      border-color: rgba(255, 77, 109, 0.42) !important;
+      color: #ff8097 !important;
+    }
+    .inp, .m-sel, .m11-sel-btn {
+      background: rgba(6, 11, 9, 0.86) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 13px !important;
+    }
+    .inp:focus {
+      border-color: rgba(0, 230, 100, 0.6) !important;
+      box-shadow: 0 0 0 3px rgba(0, 230, 100, 0.14) !important;
+    }
+    .cep-rail {
+      background: rgba(10, 18, 15, 0.82) !important;
+      backdrop-filter: blur(22px) saturate(140%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+    .cep-btn {
+      border-radius: 13px !important;
+    }
+    .cep-btn.active {
+      background: linear-gradient(145deg, rgba(0, 230, 100, 0.25), rgba(6, 214, 160, 0.08)) !important;
+      border-color: rgba(0, 230, 100, 0.58) !important;
+      color: var(--green-2) !important;
+      box-shadow: 0 6px 18px rgba(0, 230, 100, 0.22) !important;
+    }
+    /* FLOATING GLASS CAPSULE BOTTOM DOCK */
+    .mob-tab-bar {
+      left: 12px !important;
+      right: 12px !important;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+      max-width: 476px !important;
+      margin: 0 auto !important;
+      border-radius: 24px !important;
+      padding: 6px 8px !important;
+      background: rgba(9, 17, 14, 0.88) !important;
+      backdrop-filter: blur(26px) saturate(155%) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 24px rgba(0, 230, 100, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+    }
+    .mob-tab {
+      border-radius: 17px !important;
+      padding: 7px 6px !important;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    .mob-tab.active {
+      background: linear-gradient(155deg, rgba(0, 230, 100, 0.24), rgba(6, 214, 160, 0.08)) !important;
+      border: 1px solid rgba(0, 230, 100, 0.45) !important;
+      color: var(--green-2) !important;
+      box-shadow: 0 6px 18px rgba(0, 230, 100, 0.2) !important;
+    }
   </style>
 </head>
 <body>
@@ -1090,11 +1218,8 @@
           <span class="cep-ico"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>
           <span class="cep-lbl">Not &amp; Plan</span>
         </button>
-        <button id="phBtn-sports" class="cep-btn" type="button" onclick="switchPhoneSub('sports')" title="Canlı Skor &amp; Spor">
-          <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></span>
-          <span class="cep-lbl">Spor</span>
-        </button>
-        <button id="phBtn-dl" class="cep-btn" type="button" onclick="switchPhoneSub('dl')" title="Video/Resim İndir">
+
+<button id="phBtn-dl" class="cep-btn" type="button" onclick="switchPhoneSub('dl')" title="Video/Resim İndir">
           <span class="cep-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/></svg></span>
           <span class="cep-lbl">İndir</span>
         </button>
@@ -1120,38 +1245,15 @@
     <!-- UNIFIED HUB: DEFTER + PLAN & NOT + EKSİKLER + ODAK (#2, #3, #5, #10, #12) -->
     <div id="phSub-hub">
       <div class="grid4" style="margin-bottom:9px;">
-        <button id="hubBtn-notes" class="btn sm primary" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('notes')">📓 Defter</button>
-        <button id="hubBtn-plan" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('plan')">📅 Plan</button>
+
+<button id="hubBtn-plan" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('plan')">📅 Plan</button>
         <button id="hubBtn-pomo" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('pomo')">⏱ Odak</button>
         <button id="hubBtn-missing" class="btn sm" style="padding:7px 4px;font-size:10.5px;" onclick="switchHubPane('missing')">🛒 Eksik</button>
       </div>
 
-      <!-- HUB PANE 1: DÜZ DEFTERİM (100% OFFLINE + YENİ BAŞLIK KUTUSU!) -->
-      <div id="hubPane-notes">
-        <div class="card">
-          <div class="row" style="margin-bottom:8px;">
-            <div class="kicker" style="margin:0;">📓 DEFTERİM (ÇEVRİMDIŞI + PC)</div>
-            <button class="btn primary sm" onclick="toggleMobNbNewBox(true)">+ Başlık</button>
-          </div>
-          <div id="mobNbNewBox" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;">
-            <input id="mobNbNewTitleInp" class="inp" type="text" placeholder="Yeni başlık adı yaz (örn: Ders, Fikirler...)" style="margin-bottom:7px;padding:9px 11px;font-size:12.5px;" onkeydown="if(event.key==='Enter')confirmMobNbCreate()" />
-            <div class="grid2">
-              <button class="btn primary sm" onclick="confirmMobNbCreate()">✓ Başlık Aç</button>
-              <button class="btn sm" onclick="toggleMobNbNewBox(false)">Vazgeç</button>
-            </div>
-          </div>
-          <div id="mobNbStrip" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
-          <div class="row" style="gap:6px;margin-bottom:8px;">
-            <input id="mobNbTitle" class="inp" type="text" placeholder="Sayfa başlığı..." style="flex:1;min-width:0;font-weight:800;" oninput="scheduleMobNbSave()" />
-            <button class="btn danger sm" onclick="delMobNotebookPage()" title="Sayfayı Sil">🗑</button>
-          </div>
-          <textarea id="mobNbContent" class="inp" rows="10" placeholder="İstediğin notları düz defter gibi yaz... İnternetsiz çalışır, anında kaydedilir." style="resize:vertical;line-height:1.55;font-family:inherit;" oninput="scheduleMobNbSave()"></textarea>
-          <div id="mobNbSyncStatus" style="font-size:10px;color:var(--muted);margin-top:5px;">✓ Cihazda kayıtlı (internetsiz çalışır)</div>
-        </div>
-      </div>
 
       <!-- HUB PANE 2: BİRLEŞİK PLANLAYICI & HIZLI NOTLAR (DÜZENLENEBİLİR + ÖZEL ALARM SESLERİ!) -->
-      <div id="hubPane-plan" class="hidden">
+      <div id="hubPane-plan">
         <div class="card">
           <div class="row" style="margin-bottom:8px;">
             <div class="kicker" style="margin:0;">📅 PLAN &amp; HIZLI NOTLAR</div>
@@ -1274,49 +1376,6 @@
       </div>
     </div>
 
-    <!-- PHONE SUB SPORTS: MACKOLİK / SOFASCORE CANLI SKOR & E-SPOR (#6) -->
-    <div id="phSub-sports" class="hidden">
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <div class="kicker" style="margin:0;">⚽ CANLI SKOR &amp; SPOR</div>
-          <div style="display:flex;gap:5px;">
-            <button id="btnMobSpEdit" class="btn sm" style="padding:5px 7px;" onclick="toggleMobSpTabEdit()" title="Sekmeleri Düzenle">🧩</button>
-            <button class="btn sm" style="padding:5px 8px;" onclick="$('mobSpCustForm').classList.toggle('hidden')">+ Ekle</button>
-            <button class="btn primary sm" style="padding:5px 9px;" onclick="loadMobSports(true)">↻</button>
-          </div>
-        </div>
-        <div id="mobSpCatBar" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;"></div>
-
-        <div class="row" style="gap:5px;margin-bottom:6px;">
-          <input id="mobSpFavInp" class="inp" type="text" placeholder="Favori takım ekle (GS, FB, T1...)" style="flex:1;min-width:0;padding:7px 9px;font-size:12px;" />
-          <button class="btn sm" onclick="addMobSpFavTeam()">⭐</button>
-        </div>
-        <div id="mobSpFavTeamsRow" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
-
-        <div id="mobSpCustForm" class="hidden" style="padding:9px;border-radius:12px;background:#070f0b;border:1px solid #1e3528;margin-bottom:9px;">
-          <select id="mobSpCustCat" class="m-sel" style="margin-bottom:6px;">
-            <option value="esports">🎮 E-Spor (Valorant, CS2, LoL...)</option>
-            <option value="football">⚽ Futbol</option>
-            <option value="basketball">🏀 Basketbol</option>
-            <option value="tennis">🎾 Tenis</option>
-            <option value="other">🏅 Diğer Spor (Voleybol, Boks vb.)</option>
-          </select>
-          <input id="mobSpCustLg" class="inp" type="text" placeholder="Lig / Turnuva (örn: VCT, ESL CS2)" style="margin-bottom:6px;" />
-          <div class="grid2" style="margin-bottom:6px;">
-            <input id="mobSpCustH" class="inp" type="text" placeholder="1. Takım" />
-            <input id="mobSpCustA" class="inp" type="text" placeholder="2. Takım" />
-          </div>
-          <input id="mobSpCustSt" class="inp" type="text" placeholder="Saat / Canlı" style="margin-bottom:7px;" />
-          <div class="grid2">
-            <button class="btn primary sm" onclick="addMobSpCustom()">💾 Ekle</button>
-            <button class="btn sm" onclick="cancelMobSpCustom()">Vazgeç</button>
-          </div>
-        </div>
-
-        <div id="mobSpDetailBox" class="hidden" style="padding:10px;border-radius:12px;background:rgba(0,230,100,0.08);border:1px solid rgba(0,230,100,0.45);margin-bottom:9px;font-size:11.5px;line-height:1.5;"></div>
-        <div id="mobSpList" style="font-size:12px;color:var(--muted);">Canlı maçlar yükleniyor...</div>
-      </div>
-    </div>
 
     <!-- PHONE SUB 0D: LINK ILE VIDEO / SES / RESIM INDIRICI (100% STANDALONE GALERIYE INDIRIR!) -->
     <div id="phSub-dl" class="hidden">
@@ -2175,7 +2234,7 @@
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;">
         <span>Meleven driver (M11) Mobil</span>
-        <span style="color:var(--green);font-weight:800;">v14.0</span>
+        <span style="color:var(--green);font-weight:800;">v15.0</span>
       </div>
     </div>
   </section>
@@ -2329,7 +2388,7 @@
     let mCdRun = false, mCdRem = 300, mCdTimer = null;
 
     const TAB_DEFS = {
-      phone:   { ico: `<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>`, lbl: "Cep",      sub: "Defter, Plan, Odak, Uygulama Bul & Araçlar", standalone: true },
+      phone:   { ico: `<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>`, lbl: "Cep",      sub: "Plan, Odak, İndirici, Uygulama Bul & Araçlar", standalone: true },
       system:  { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`, lbl: "Sistem",   sub: "Sistem, Hava Durumu, Ses & Zamanlayıcı" },
       games:   { ico: `<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M7.5 12h3M9 10.5v3M15.5 11.2h.01M17.5 12.8h.01"/></svg>`, lbl: "Oyun",     sub: "LoL & CS2 Oto Kabul, Şampiyon Seçimi & ARAM" },
       devices: { ico: `<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>`, lbl: "Donanım",  sub: "Blic T60 RGB, Laptop Işığı & Fare Makro" },
@@ -2468,7 +2527,7 @@
       el.addEventListener("pointercancel", finish);
     }
 
-    const CEP_DEFAULT_ORDER = ["hub", "sports", "dl", "appfinder", "habits", "wallet", "tools"];
+    const CEP_DEFAULT_ORDER = ["hub", "dl", "appfinder", "habits", "wallet", "tools"];
     let mobCepPrefs = phLoad("m11_mob_cep_prefs", { order: CEP_DEFAULT_ORDER.slice(), hidden: {} });
     function applyMobCepRailOrder() {
       const rail = $("cepRail"); if (!rail) return;
@@ -3058,7 +3117,6 @@
 
     // --- GLOBAL MOBILE SERVICE SEARCH ENGINE ---
     const MOB_SERVICES = [
-      { ico: "📓", title: "Defterim (Başlıklı Düz Defter)", sub: "İstediğin başlığı aç, not al (PC + Mobil senkron)", cat: "Cep", standalone: true, kw: "defter baslik sayfa not yazma cep", go: () => { switchMobTab("phone"); switchPhoneSub("notebook"); return "phSub-notebook"; } },
       { ico: "🛒", title: "Eksikler Listesi (İnternetsiz)", sub: "Offline çalışır, PC bağlanınca anında eşitlenir", cat: "Cep", standalone: true, kw: "eksikler eksik alisveris market liste offline cep", go: () => { switchMobTab("phone"); switchPhoneSub("missing"); return "phSub-missing"; } },
       { ico: "📅", title: "Günlük Planlayıcı & Hedefli Bildirim", sub: "Saatli rutinler (Sadece PC / Mobil / İkisi / Sessiz)", cat: "Cep", standalone: true, kw: "planlayici gunluk plan saat hatirlatici bildirim rutin cep", go: () => { switchMobTab("phone"); switchPhoneSub("plan"); return "phSub-plan"; } },
       { ico: "⬇️", title: "Link ile Video, Ses & Resim İndirici", sub: "YouTube, Instagram, TikTok, X video/ses/resim indir", cat: "Cep", standalone: true, kw: "video indir resim indir mp4 mp3 savefrom link medya", go: () => { switchMobTab("phone"); switchPhoneSub("dl"); return "phSub-dl"; } },
@@ -4762,7 +4820,7 @@
 
     // --- STANDALONE PHONE TOOLS ENGINE (100% LOCAL & OFFLINE READY!) ---
     let phSub = "hub";
-    let hubPane = "notes";
+    let hubPane = "plan";
     let phNoteFilter = "all";
 
     function toggleCepRail(force = null) {
@@ -4801,18 +4859,18 @@
 
     function switchPhoneSub(sub) {
       // Backwards-compatibility aliases for unified hub!
-      if (sub === "notebook" || sub === "notes") { sub = "hub"; hubPane = "notes"; }
+      if (sub === "notebook" || sub === "notes") { sub = "hub"; hubPane = "plan"; }
       else if (sub === "plan") { sub = "hub"; hubPane = "plan"; }
       else if (sub === "pomo") { sub = "hub"; hubPane = "pomo"; }
       else if (sub === "missing") { sub = "hub"; hubPane = "missing"; }
       phSub = sub;
       $("cepRail")?.classList.remove("expanded");
-      ["hub", "sports", "dl", "appfinder", "habits", "wallet", "tools"].forEach(k => {
+      ["hub", "dl", "appfinder", "habits", "wallet", "tools"].forEach(k => {
         $(`phSub-${k}`)?.classList.toggle("hidden", k !== sub);
         $(`phBtn-${k}`)?.classList.toggle("active", k === sub);
       });
       if (sub === "hub") switchHubPane(hubPane);
-      if (sub === "sports") loadMobSports(false);
+      
       if (sub === "dl") loadMobMediaStatus();
       if (sub === "appfinder") loadInstalledPhoneApps(false);
       if (sub === "habits") { renderPhWater(); renderPhHabits(); }
