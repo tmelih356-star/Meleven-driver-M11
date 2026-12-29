@@ -344,30 +344,67 @@ _last_app_fan_write_ts: float = 0.0
 
 _WARM_WMI_PS = r"""
 $ErrorActionPreference = 'SilentlyContinue'
-$ec = Get-CimInstance -Namespace root/WMI -ClassName AcpiTest_MULong | Where-Object { $_.InstanceName -like '*1_1' } | Select-Object -First 1
-if (-not $ec) { $ec = Get-CimInstance -Namespace root/WMI -ClassName AcpiTest_MULong | Select-Object -First 1 }
+Add-Type -AssemblyName System.Management
+$ec = $null
+try {
+  $ecObj = New-Object System.Management.ManagementObject('root\WMI', "AcpiTest_MULong.InstanceName='ACPI\PNP0C14\1_1'", $null)
+  $ecObj.Get()
+  $ec = $ecObj
+} catch {
+  try {
+    $srch = New-Object System.Management.ManagementObjectSearcher('root\WMI', 'SELECT * FROM AcpiTest_MULong')
+    foreach ($obj in $srch.Get()) {
+      $ec = $obj
+      if ([string]$obj['InstanceName'] -like '*1_1') { break }
+    }
+  } catch {}
+}
+
+$brQuery = $null
+$brMethod = $null
+try {
+  $s1 = New-Object System.Management.ManagementObjectSearcher('root\WMI', 'SELECT * FROM WmiMonitorBrightness')
+  foreach ($o in $s1.Get()) { $brQuery = $o; break }
+  $s2 = New-Object System.Management.ManagementObjectSearcher('root\WMI', 'SELECT * FROM WmiMonitorBrightnessMethods')
+  foreach ($o in $s2.Get()) { $brMethod = $o; break }
+} catch {}
 
 function Read-EcByte([int]$addr) {
   if (-not $ec) { return -1 }
-  $r = Invoke-CimMethod -InputObject $ec -MethodName GetSetULong -Arguments @{ Data = [uint64](0x10000000000 -bor ($addr -band 0xFFFF)) }
-  if ($null -eq $r) { return -1 }
-  return [int]([uint64]$r.Return -band 0xFF)
+  try {
+    $inP = $ec.GetMethodParameters('GetSetULong')
+    $inP['Data'] = [uint64](0x10000000000L -bor ([int64]($addr -band 0xFFFF)))
+    $outP = $ec.InvokeMethod('GetSetULong', $inP, $null)
+    if ($null -eq $outP) { return -1 }
+    return [int]([uint64]$outP['Return'] -band 0xFF)
+  } catch { return -1 }
 }
+
 function Write-EcByte([int]$addr, [int]$val) {
   if (-not $ec) { return $false }
-  $d = [uint64]((([uint64]($val -band 0xFF)) -shl 16) -bor ($addr -band 0xFFFF))
-  $r = Invoke-CimMethod -InputObject $ec -MethodName GetSetULong -Arguments @{ Data = $d }
-  return ($null -ne $r)
+  try {
+    $inP = $ec.GetMethodParameters('GetSetULong')
+    $d = [uint64]((([uint64]($val -band 0xFF)) -shl 16) -bor ([uint64]($addr -band 0xFFFF)))
+    $inP['Data'] = $d
+    $outP = $ec.InvokeMethod('GetSetULong', $inP, $null)
+    return ($null -ne $outP)
+  } catch { return $false }
 }
 
 while ($line = [Console]::In.ReadLine()) {
   $line = $line.Trim()
   if ($line -eq 'POLL') {
-    $b = (Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness | Select-Object -First 1).CurrentBrightness
-    if ($null -eq $b) { $b = -1 }
+    $b = -1
+    try {
+      if ($brQuery) { $brQuery.Get(); $b = [int]$brQuery['CurrentBrightness'] }
+      else {
+        $s1 = New-Object System.Management.ManagementObjectSearcher('root\WMI', 'SELECT * FROM WmiMonitorBrightness')
+        foreach ($o in $s1.Get()) { $brQuery = $o; $b = [int]$o['CurrentBrightness']; break }
+      }
+    } catch {}
     $ecOut = ''
     if ($ec) {
-      # Official Monster Abra A5 V20.4 EC addresses (read with exact bit-40 0x10000000000 flag):
+      # Official Monster Abra A5 V20.4 EC addresses (verified from GCUService.exe):
       # 0x0751 FanMode/LED, 0x078C KbdPower+Bright, 0x0769..0x076B RGB(0..50), 0x0768 Status(WinLock),
       # 0x0464/0x0465 MainFanRPM, 0x046C/0x046B SecondFanRPM, 0x043E CpuTemp
       $addrs = @(0x0751, 0x078C, 0x0769, 0x076A, 0x076B, 0x0768, 0x0464, 0x0465, 0x046C, 0x046B, 0x043E)
@@ -378,13 +415,21 @@ while ($line = [Console]::In.ReadLine()) {
   }
   elseif ($line.StartsWith('BR ')) {
     $v = [int]$line.Substring(3).Trim()
-    $m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1
-    if ($m) {
-      $null = Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$v }
-      [Console]::Out.WriteLine('OK')
-    } else {
-      [Console]::Out.WriteLine('ERR')
-    }
+    $okBr = $false
+    try {
+      if (-not $brMethod) {
+        $s2 = New-Object System.Management.ManagementObjectSearcher('root\WMI', 'SELECT * FROM WmiMonitorBrightnessMethods')
+        foreach ($o in $s2.Get()) { $brMethod = $o; break }
+      }
+      if ($brMethod) {
+        $inB = $brMethod.GetMethodParameters('WmiSetBrightness')
+        $inB['Timeout'] = [uint32]1
+        $inB['Brightness'] = [byte]$v
+        $null = $brMethod.InvokeMethod('WmiSetBrightness', $inB, $null)
+        $okBr = $true
+      }
+    } catch {}
+    [Console]::Out.WriteLine($(if ($okBr) { 'OK' } else { 'ERR' }))
   }
   elseif ($line.StartsWith('ECOPS ')) {
     if (-not $ec) {
