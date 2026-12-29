@@ -112,7 +112,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "15.0"
+APP_VERSION = "16.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -2080,7 +2080,8 @@ def main() -> None:
             title=t, message=m, category="mail", level=lvl, show_popup=False, windows_balloon=False, link=link
         )
     )
-    LOL_AUTO_ACCEPT.start(on_accepted=None)
+    # LoL/CS2 Auto-Accept moved to standalone Meleven GameAssist app!
+    # LOL_AUTO_ACCEPT.start(on_accepted=None)
     GAME_DEALS.start(
         on_notify=lambda t, m, lvl="info", link="": NOTIFICATION_CENTER.push(
             title=t, message=m, category="deals", level=lvl, show_popup=True, windows_balloon=False, link=link
