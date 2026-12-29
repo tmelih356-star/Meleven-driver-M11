@@ -802,9 +802,10 @@ def set_laptop_keyboard_rgb(patch: dict[str, Any]) -> dict[str, Any]:
 
 
 def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
-    """Official Windows Task Scheduler (schtasks /RL HIGHEST) one-time setup:
-    Writes a clean UTF-8 .ps1 script to %TEMP% (zero quote-escaping bugs!) and runs it once
-    via UAC to register 'MelevenDriverM11-Admin', update the Desktop shortcut, and start elevated!
+    """Official Windows Task Scheduler (RunLevel Highest) ONE-TIME PERMANENT setup:
+    - Uses Register-ScheduledTask with AllowStartIfOnBatteries + DontStopIfGoingOnBatteries + no time limit!
+    - Updates Desktop shortcut so opening Meleven Driver NEVER prompts UAC ever again.
+    - Immediately starts the elevated server on port 47110 so the open UI switches to 'EC Aktif' in ~1.5s!
     """
     import tempfile as _tf
     root_dir = Path(__file__).parent.parent.resolve()
@@ -812,14 +813,20 @@ def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
     pyw = Path(sys.executable).with_name("pythonw.exe")
     exe = str(pyw) if pyw.exists() else sys.executable
     ico = root_dir / "meleven.ico"
+    cur_user = os.environ.get("USERNAME") or ""
 
     ps_lines = [
         "$ErrorActionPreference = 'SilentlyContinue'",
         f"$exe = '{exe}'",
         f"$mainPy = '{main_py}'",
         f"$rootDir = '{root_dir}'",
-        '$tr = "`"$exe`" `"$mainPy`" --port 47110 --wait-port"',
-        'schtasks.exe /Create /TN "MelevenDriverM11-Admin" /TR $tr /SC ONCE /ST 00:00 /RL HIGHEST /F | Out-Null',
+        "$taskName = 'MelevenDriverM11-Admin'",
+        '$argsFull = "`"$mainPy`" --port 47110 --wait-port"',
+        '$argsBg   = "`"$mainPy`" --port 47110 --no-browser --wait-port"',
+        "$act = New-ScheduledTaskAction -Execute $exe -Argument $argsFull -WorkingDirectory $rootDir",
+        "$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew",
+        f"$prin = New-ScheduledTaskPrincipal -UserId '{cur_user}' -LogonType Interactive -RunLevel Highest",
+        "Register-ScheduledTask -TaskName $taskName -Action $act -Settings $set -Principal $prin -Force | Out-Null",
         "$desk = [Environment]::GetFolderPath('Desktop')",
         "$lnk = Join-Path $desk 'Meleven driver (M11).lnk'",
         "$ws = New-Object -ComObject WScript.Shell",
@@ -833,7 +840,7 @@ def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
         ps_lines.append(f"$s.IconLocation = '{ico}'")
     ps_lines.extend([
         "$s.Save()",
-        'Start-Process -FilePath $exe -ArgumentList "`"$mainPy`" --port 47110 --no-browser --wait-port" -WorkingDirectory $rootDir -WindowStyle Hidden',
+        "Start-Process -FilePath $exe -ArgumentList $argsBg -WorkingDirectory $rootDir -WindowStyle Hidden",
     ])
 
     tmp_ps1 = Path(_tf.gettempdir()) / "meleven_setup_admin.ps1"
@@ -854,7 +861,7 @@ def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
         "ok": ok,
         "restarting": ok,
         "message": (
-            "✓ Kalıcı Yönetici görevi kuruldu! Meleven Driver 1 sn içinde tam donanım yetkisiyle bağlanıyor (bir daha izin sormaz)."
+            "✓ Tek seferlik kalıcı yetki kuruldu! Artık her açılışta izin sormadan Fan, Güç LED ve Klavye RGB otomatik çalışır."
             if ok
             else "İzin iptal edildi."
         ),

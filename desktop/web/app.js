@@ -380,44 +380,18 @@
     }
     return `
       <div id="ecNeedsAdminBox" style="padding:9px 10px;border-radius:12px;margin-bottom:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.48);font-size:11.5px;line-height:1.4;">
-        <div style="font-weight:900;color:#fbbf24;margin-bottom:6px;">⚠️ Fiziksel Fan, Güç Yanı Işığı &amp; Klavye RGB için Yönetici İzni Gerekli</div>
-        <div class="grid2">
-          <button id="btnInlineElevate" class="btn btn-primary btn-sm" type="button">⚡ Şimdi Yetki Ver</button>
-          <button id="btnInlineAutoAdmin" class="btn btn-sm" type="button">🔒 Kalıcı İzinsiz Kur</button>
-        </div>
+        <div style="font-weight:900;color:#fbbf24;margin-bottom:6px;">🛡️ Tek Seferlik Kalıcı Donanım İzni (Bir Daha Sormaz!)</div>
+        <button id="btnInlineAutoAdmin" class="btn btn-primary btn-sm" type="button" style="width:100%;">🔒 Tek Seferlik Kalıcı Yetki Ver (Fan + LED + RGB)</button>
       </div>`;
   }
 
   function wireAdminButtons(root) {
-    root?.querySelector("#btnInlineElevate")?.addEventListener("click", triggerElevateNow);
+    root?.querySelector("#btnInlineElevate")?.addEventListener("click", triggerSetupAutoAdmin);
     root?.querySelector("#btnInlineAutoAdmin")?.addEventListener("click", triggerSetupAutoAdmin);
   }
 
   async function triggerElevateNow() {
-    setStatus("🛡️ Windows Yönetici izni bekleniyor...");
-    try {
-      const r = await apiPost("/api/monster/elevate", {});
-      setStatus(r.message || "Yönetici yetkisiyle yeniden başlatılıyor...");
-      if (r.ok && r.restarting) {
-        let tries = 0;
-        const waitRe = setInterval(async () => {
-          tries++;
-          try {
-            const m = await apiGet("/api/system/live-mirror");
-            if (m && m.ok && m.isAdmin) {
-              clearInterval(waitRe);
-              state.mirror = m;
-              updateAdminBadge();
-              renderPartControls(state.selectedPart);
-              setStatus("✅ Tam Fiziksel Donanım Kontrolü (EC) aktif! Artık Fan, Güç LED ve Klavye RGB anında işler.");
-            }
-          } catch {}
-          if (tries > 25) clearInterval(waitRe);
-        }, 650);
-      }
-    } catch {
-      setStatus("⚠️ İzin isteği başlatılamadı.");
-    }
+    return triggerSetupAutoAdmin();
   }
 
   async function triggerSetupAutoAdmin() {
@@ -1243,10 +1217,10 @@
       });
     });
 
-    // Topbar 1-Click Hardware Admin Elevation
+    // Topbar 1-Click Permanent Hardware Admin Setup (NEVER asks again!)
     $("btnAdminStatus")?.addEventListener("click", () => {
       if (state.mirror.isAdmin) setStatus("✅ Tam fiziksel donanım kontrolü (EC) zaten aktif!");
-      else triggerElevateNow();
+      else triggerSetupAutoAdmin();
     });
 
     // Settings Modal & Theme Studio
@@ -1272,7 +1246,7 @@
       if (savedTheme && savedTheme.accent) applyDriverTheme(savedTheme.accent, savedTheme.bg, savedTheme.bg2, false);
     } catch {}
     $("chkAutoStart")?.addEventListener("change", (e) => apiPost("/api/settings", { autoStart: e.target.checked }));
-    $("btnSetupAdmin")?.addEventListener("click", () => apiPost("/api/monster/setup-auto-admin", {}).then((r) => setStatus(r.message || "Yönetici izni ayarlandı!")));
+    $("btnSetupAdmin")?.addEventListener("click", triggerSetupAutoAdmin);
     $("btnFetch3dModel")?.addEventListener("click", async () => {
       const custom = ($("inpCustomModel")?.value || "").trim();
       if ($("mdlFetchStatus")) $("mdlFetchStatus").textContent = "🔍 İnternetten çok açılı PC görselleri aranıyor...";
