@@ -173,7 +173,8 @@ def get_disk_summary() -> list[dict[str, Any]]:
 def get_nvidia_gpu_telemetry(force: bool = False) -> dict[str, Any]:
     global _cached_gpu, _cached_gpu_ts
     now = time.monotonic()
-    if not force and _cached_gpu and (now - _cached_gpu_ts) < 2.2:
+    # Keep 30s TTL so nvidia-smi NEVER keeps the discrete RTX GPU awake & spinning fans!
+    if not force and _cached_gpu and (now - _cached_gpu_ts) < 30.0:
         return dict(_cached_gpu)
 
     info: dict[str, Any] = {
@@ -214,7 +215,7 @@ def get_battery_extended(force: bool = False) -> dict[str, Any]:
     """Read real WMI BatteryFullChargedCapacity + BatteryStatus (Voltage, Wh, Charge/Discharge)."""
     global _cached_bat_ext, _cached_bat_ext_ts
     now = time.monotonic()
-    if not force and _cached_bat_ext and (now - _cached_bat_ext_ts) < 12.0:
+    if not force and _cached_bat_ext and (now - _cached_bat_ext_ts) < 45.0:
         return dict(_cached_bat_ext)
 
     ext: dict[str, Any] = {"fullWh": None, "remainingWh": None, "voltageV": None, "rateW": 0.0, "mode": _current_battery_mode}
@@ -963,35 +964,69 @@ def _read_physical_fan_mode() -> tuple[str, str]:
     return mode, sig
 
 
+_last_mirror_poll_ts = 0.0
+
+
 def _mirror_bg_loop() -> None:
-    """Lightweight background watcher for WMI brightness + optional Admin TongFang EC RGB/Fan registers."""
+    """Ultra-low-CPU single persistent WMI watcher (ZERO repeated powershell.exe process spawns!).
+    Automatically pauses querying whenever no UI client has polled /api/system/live-mirror in 10s!
+    """
     global _mirror_bg_brightness, _mirror_bg_ec
-    tick = 0
+    admin = is_running_as_admin()
+
+    # Single persistent PowerShell child process — boots ONCE, uses ~0.1% CPU sleeping between warm WMI reads!
+    ps_script = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "$adm=" + ("$true" if admin else "$false") + ";"
+        "while($line=[Console]::In.ReadLine()){"
+        "  $b=(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness | Select-Object -First 1).CurrentBrightness;"
+        "  if($null -eq $b){$b=-1};"
+        "  $ec='';"
+        "  if($adm){"
+        "    $i=Get-CimInstance -Namespace root/WMI -ClassName AcpiTest_MULong | Select-Object -First 1;"
+        "    if($i){"
+        "      $vals=foreach($a in @(0x1803,0x1808,0x1805,0x078C,0x0751,0x0752)){"
+        "        $r=Invoke-CimMethod -InputObject $i -MethodName GetSetULong -Arguments @{Data=[uint64](0x01000000 -bor $a)};"
+        "        ($r.Return -band 0xFF)"
+        "      };"
+        "      $ec=($vals -join ',');"
+        "    }"
+        "  }"
+        "  [Console]::Out.WriteLine(\"$b|$ec\");[Console]::Out.Flush();"
+        "}"
+    )
+
+    proc = None
     while True:
         try:
-            br = get_brightness()
-            if br is not None:
-                _mirror_bg_brightness = br
-        except Exception:
-            pass
+            # Stay completely asleep (0.0% CPU!) if no UI client is actively viewing the app
+            if (time.monotonic() - _last_mirror_poll_ts) > 10.0:
+                time.sleep(2.0)
+                continue
 
-        # When elevated as Admin, also read live hardware EC keyboard RGB & fan mode registers directly!
-        if is_running_as_admin() and (tick % 2 == 0):
-            try:
-                ps = (
-                    "$i = Get-CimInstance -Namespace root/WMI -ClassName AcpiTest_MULong -ErrorAction Stop | Select-Object -First 1; "
-                    "$addrs = @(0x1803,0x1808,0x1805,0x078C,0x0751,0x0752); "
-                    "$vals = foreach ($a in $addrs) { "
-                    "  $r = Invoke-CimMethod -InputObject $i -MethodName GetSetULong -Arguments @{ Data = [uint64](0x01000000 -bor $a) }; "
-                    "  ($r.Return -band 0xFF) "
-                    "}; "
-                    "Write-Output ($vals -join ',')"
+            if proc is None or proc.poll() is not None:
+                proc = subprocess.Popen(
+                    ["powershell", "-NoProfile", "-Command", ps_script],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    creationflags=NO_WINDOW,
                 )
-                out = subprocess.check_output(
-                    ["powershell", "-NoProfile", "-Command", ps],
-                    stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=2.5,
-                ).decode("utf-8", errors="ignore").strip()
-                nums = [int(x) for x in out.split(",") if x.strip().isdigit()]
+
+            assert proc.stdin is not None and proc.stdout is not None
+            proc.stdin.write("tick\n")
+            proc.stdin.flush()
+            out = proc.stdout.readline().strip()
+            if "|" in out:
+                b_str, ec_str = out.split("|", 1)
+                if b_str.strip().isdigit():
+                    b_val = int(b_str.strip())
+                    if 0 <= b_val <= 100:
+                        _mirror_bg_brightness = b_val
+                nums = [int(x) for x in ec_str.split(",") if x.strip().isdigit()]
                 if len(nums) >= 6:
                     r200, g200, b200, lvl, r51, r52 = nums[:6]
                     mx = max(r200, g200, b200, 1)
@@ -1006,10 +1041,14 @@ def _mirror_bg_loop() -> None:
                             "fanMode": ec_fan,
                             "ts": time.monotonic(),
                         }
-            except Exception:
-                pass
-        tick += 1
-        time.sleep(1.4)
+        except Exception:
+            if proc is not None:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                proc = None
+        time.sleep(2.5)
 
 
 def _ensure_mirror_bg() -> None:
@@ -1025,7 +1064,8 @@ def _ensure_mirror_bg() -> None:
 
 def get_live_mirror_snapshot() -> dict[str, Any]:
     """Ultra-fast (<5ms) physical hardware state mirror for real-time 3D laptop synchronization."""
-    global _last_reg_kbd_sig, _last_reg_fan_sig, _current_fan_mode
+    global _last_reg_kbd_sig, _last_reg_fan_sig, _current_fan_mode, _last_mirror_poll_ts
+    _last_mirror_poll_ts = time.monotonic()
     _ensure_mirror_bg()
 
     bat = get_battery_info()

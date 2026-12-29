@@ -54,8 +54,9 @@
     $("tabBtnDevices")?.classList.toggle("active", tab === "devices");
     $("viewPc")?.classList.toggle("hidden", tab !== "pc");
     $("viewDevices")?.classList.toggle("hidden", tab !== "devices");
-    if (tab === "pc" && state.viewer) {
-      setTimeout(() => state.viewer.resize(), 40);
+    if (state.viewer) {
+      state.viewer.setPaused(tab !== "pc");
+      if (tab === "pc") setTimeout(() => state.viewer.resize(), 40);
     }
     if (tab === "devices") {
       loadDevices();
@@ -633,6 +634,7 @@
   }
 
   async function pollLiveMirror() {
+    if (document.hidden) return;
     try {
       const m = await apiGet("/api/system/live-mirror");
       if (!m || !m.ok) return;
@@ -677,14 +679,13 @@
     } catch {}
   }
 
-  async function refreshTelemetry() {
+  async function refreshTelemetry(includeMonster = false) {
+    if (document.hidden) return;
     try {
-      const [tray, mon] = await Promise.all([
-        apiGet("/api/system/tray").catch(() => ({})),
-        apiGet("/api/monster/status").catch(() => ({})),
-      ]);
+      const tray = await apiGet("/api/system/tray").catch(() => ({}));
+      const mon = includeMonster ? await apiGet("/api/monster/status").catch(() => ({})) : (state.monster || {});
       state.tray = tray || {};
-      state.monster = mon || {};
+      if (includeMonster) state.monster = mon || {};
 
       const mem = tray.memory || {};
       const batObj = tray.battery || {};
@@ -852,14 +853,21 @@
       await apiPost("/api/app/self-update", {});
     });
 
+    // Pause 3D WebGL & polling automatically whenever tab/window is hidden!
+    document.addEventListener("visibilitychange", () => {
+      const isPcTab = !$("viewPc")?.classList.contains("hidden");
+      state.viewer?.setPaused(document.hidden || !isPcTab);
+      if (!document.hidden) pollLiveMirror();
+    });
+
     select3DPart("fans");
     loadHardwareProfile(true);
-    refreshTelemetry();
+    refreshTelemetry(true);
     pollLiveMirror();
     loadDevices();
     checkUpdater();
-    setInterval(pollLiveMirror, 450);
-    setInterval(refreshTelemetry, 3500);
+    setInterval(pollLiveMirror, 1200);
+    setInterval(() => refreshTelemetry(false), 6000);
   }
 
   boot();

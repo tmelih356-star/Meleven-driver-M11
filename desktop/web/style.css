@@ -146,8 +146,7 @@ body {
   border-radius: 24px;
   background:
     radial-gradient(circle 340px at 50% 45%, rgba(var(--accent-rgb), 0.12), transparent 72%),
-    rgba(9, 17, 14, 0.72);
-  backdrop-filter: blur(22px) saturate(140%);
+    rgba(9, 17, 14, 0.88);
   border: 1px solid rgba(var(--accent-rgb), 0.22);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   overflow: hidden;
@@ -161,7 +160,7 @@ body {
   pointer-events: auto;
   display: inline-flex; align-items: center; gap: 8px;
   padding: 6px 12px; border-radius: 999px;
-  background: rgba(6, 13, 10, 0.78); backdrop-filter: blur(16px);
+  background: rgba(6, 13, 10, 0.88);
   border: 1px solid rgba(var(--accent-rgb), 0.32);
   font-size: 11.5px; font-weight: 800; color: var(--text);
 }
@@ -279,10 +278,10 @@ body {
   height: 22px;
   border-radius: 50%;
   border: 1.5px solid var(--abra-glow);
-  opacity: 0.55;
-  animation: abraHsPulse 2.2s ease-out infinite;
+  opacity: 0.48;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
-.abra-photo-stage[data-fan-mode="turbo"] .abra-hs-pulse { animation-duration: 1.25s; }
+.abra-hotspot:hover .abra-hs-pulse { transform: scale(1.25); opacity: 0.85; }
 .abra-hotspot.active .abra-hs-pulse {
   border-color: #ffffff;
   opacity: 0.9;
@@ -314,8 +313,7 @@ body {
   white-space: nowrap;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(5, 12, 9, 0.92);
-  backdrop-filter: blur(14px);
+  background: rgba(5, 12, 9, 0.94);
   border: 1px solid rgba(var(--accent-rgb), 0.5);
   color: #f4faf7;
   font-size: 10.5px;
@@ -389,7 +387,7 @@ body {
 .abra-tooltip {
   position: absolute; z-index: 25; pointer-events: none;
   padding: 8px 12px; border-radius: 13px;
-  background: rgba(6, 13, 10, 0.92); backdrop-filter: blur(18px);
+  background: rgba(6, 13, 10, 0.95);
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
   display: flex; flex-direction: column; gap: 2px;
@@ -400,7 +398,7 @@ body {
 .camera-dock {
   position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 12;
   display: flex; gap: 5px; padding: 5px; border-radius: 999px;
-  background: rgba(6, 13, 10, 0.84); backdrop-filter: blur(20px);
+  background: rgba(6, 13, 10, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
   max-width: calc(100% - 24px); overflow-x: auto;
@@ -604,8 +602,7 @@ input[type="checkbox"]:checked::after {
   gap: 5px;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(6, 13, 10, 0.82);
-  backdrop-filter: blur(12px);
+  background: rgba(6, 13, 10, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--sec);
   font-size: 10px;

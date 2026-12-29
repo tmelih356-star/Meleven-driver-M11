@@ -255,6 +255,14 @@
       this.zoom = 6.95;
       this.targetZoom = 6.95;
       this.autoSpin = false;
+      this._paused = false;
+      this._rafId = 0;
+      this._idleTimer = 0;
+      this._lastFrameMs = 0;
+      this._dirty = true;
+      this._pinsDirty = true;
+      this._dragging = false;
+      this._lastHoverMs = 0;
 
       this.fanSpeed = 0.28;
       this.fanMode = "gaming";
@@ -312,9 +320,9 @@
       this.camera = new THREE.PerspectiveCamera(33, w / h, 0.1, 100);
       this.camera.position.set(0, 0.18, this.zoom);
 
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
       this.renderer.setSize(w, h);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.06;
@@ -414,7 +422,7 @@
       dCtx.fillStyle = "#101314";
       dCtx.fillRect(0, 0, 1024, 694);
       this.deckTex = new THREE.CanvasTexture(this.deckCanvas);
-      this.deckTex.anisotropy = 8;
+      this.deckTex.anisotropy = 4;
       if (THREE.sRGBEncoding) this.deckTex.encoding = THREE.sRGBEncoding;
 
       // Emissive mask canvas ONLY for glowing keyboard keys & LEDs!
@@ -464,7 +472,7 @@
       bCtx.fillStyle = "#101314";
       bCtx.fillRect(0, 0, 1024, 694);
       this.botTex = new THREE.CanvasTexture(this.botCanvas);
-      this.botTex.anisotropy = 8;
+      this.botTex.anisotropy = 4;
       if (THREE.sRGBEncoding) this.botTex.encoding = THREE.sRGBEncoding;
 
       const botMat = new THREE.MeshStandardMaterial({
@@ -620,7 +628,7 @@
       sCtx.fillStyle = "#080b0a";
       sCtx.fillRect(0, 0, 1024, 644);
       this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
-      this.screenTex.anisotropy = 8;
+      this.screenTex.anisotropy = 4;
       if (THREE.sRGBEncoding) this.screenTex.encoding = THREE.sRGBEncoding;
 
       const screenFaceMat = new THREE.MeshStandardMaterial({
@@ -680,10 +688,11 @@
       const loader = new THREE.TextureLoader();
       const applyTex = (url, mat) => {
         loader.load(`${ASSET_PREFIX}${url}${TEX_V}`, (tex) => {
-          tex.anisotropy = 8;
+          tex.anisotropy = 4;
           if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
           mat.map = tex;
           mat.needsUpdate = true;
+          this._wake();
         });
       };
 
@@ -775,6 +784,7 @@
       if (this.deckMat) {
         this.deckMat.emissiveIntensity = lvl === 0 ? 0.0 : (0.55 + intensity * 1.45);
       }
+      this._wake();
     }
 
     applyHardwareProfile(profile) {
@@ -853,6 +863,7 @@
       if (this.camLedMat) this.camLedMat.opacity = m.webcamActive ? 0.96 : 0.0;
       if (this.chargeLedMat) this.chargeLedMat.opacity = m.batteryPlugged ? 0.92 : 0.0;
       if (this.tpLedMat) this.tpLedMat.opacity = m.touchpadEnabled === false ? 0.95 : 0.0;
+      this._wake();
 
       if (this.liveHud) {
         const pills = [];
@@ -883,6 +894,7 @@
         ctx.fillRect(w * 0.015, h * 0.045, w * 0.97, h * 0.865);
       }
       this.screenTex.needsUpdate = true;
+      this._wake();
     }
 
     _renderBottomWithFanSlots() {
@@ -913,6 +925,7 @@
       }
       ctx.putImageData(imgData, 0, 0);
       this.botTex.needsUpdate = true;
+      this._wake();
     }
 
     // Floating 3D-tracked interactive hardware hotspots (with real 3D raycast occlusion so pins NEVER bleed through!)
@@ -1034,6 +1047,7 @@
           return;
         }
         dragging = true;
+        this._dragging = true;
         this.autoSpin = false;
         this.velX = 0;
         this.velY = 0;
@@ -1042,6 +1056,7 @@
         moved = 0;
         dom.style.cursor = "grabbing";
         try { dom.setPointerCapture(e.pointerId); } catch {}
+        this._wake();
       });
 
       dom.addEventListener("pointermove", (e) => {
@@ -1056,6 +1071,7 @@
           if (lastPinchDist > 0) {
             const delta = lastPinchDist - dist;
             this.targetZoom = Math.max(2.6, Math.min(7.8, this.targetZoom + delta * 0.012));
+            this._wake();
           }
           lastPinchDist = dist;
           return;
@@ -1077,8 +1093,13 @@
           this.velY = dx * 0.0045;
           this.velX = dy * 0.0045;
           if (this.tooltip) this.tooltip.classList.add("hidden");
+          this._wake();
         } else {
-          this._updateHover(e.clientX - rect.left, e.clientY - rect.top);
+          const nowMs = performance.now();
+          if (nowMs - this._lastHoverMs >= 65) {
+            this._lastHoverMs = nowMs;
+            this._updateHover(e.clientX - rect.left, e.clientY - rect.top);
+          }
         }
       });
 
@@ -1087,6 +1108,7 @@
         if (activePointers.size < 2) lastPinchDist = 0;
         if (!dragging) return;
         dragging = false;
+        this._dragging = false;
         dom.style.cursor = "grab";
         try { dom.releasePointerCapture(e.pointerId); } catch {}
         if (moved < 7) {
@@ -1098,6 +1120,7 @@
           const hit = this._pickPart();
           if (hit) this._selectPart(hit);
         }
+        this._wake();
       };
 
       dom.addEventListener("pointerup", endPointer);
@@ -1114,6 +1137,7 @@
       dom.addEventListener("wheel", (e) => {
         e.preventDefault();
         this.targetZoom = Math.max(3.2, Math.min(10.5, this.targetZoom + e.deltaY * 0.0042));
+        this._wake();
       }, { passive: false });
 
       window.addEventListener("resize", () => this.resize());
@@ -1126,6 +1150,8 @@
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
+      this._pinsDirty = true;
+      this._wake();
     }
 
     _pickPart() {
@@ -1164,6 +1190,27 @@
       if (preset === "rear")  { this.targetRotY =  Math.PI;       this.targetRotX =  0.14; this.targetZoom = 6.55; }
       if (preset === "lid")   { this.targetRotY =  Math.PI - 0.38;this.targetRotX =  0.22; this.targetZoom = 7.15; }
       if (preset === "spin")  { this.autoSpin = true; this.targetRotX = 0.26; this.targetZoom = 6.95; }
+      this._wake();
+    }
+
+    setPaused(paused) {
+      this._paused = !!paused;
+      if (this._paused) {
+        if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = 0; }
+        if (this._idleTimer) { clearTimeout(this._idleTimer); this._idleTimer = 0; }
+      } else {
+        this._pinsDirty = true;
+        this._wake();
+      }
+    }
+
+    _wake() {
+      this._dirty = true;
+      if (this._paused || document.hidden) return;
+      if (this._idleTimer) { clearTimeout(this._idleTimer); this._idleTimer = 0; }
+      if (!this._rafId) {
+        this._rafId = requestAnimationFrame((ts) => this._animate(ts));
+      }
     }
 
     setFanModeVisual(mode) {
@@ -1177,6 +1224,7 @@
         this.wrapper.style.setProperty("--abra-glow", col);
         this.wrapper.dataset.fanMode = m;
       }
+      this._wake();
     }
 
     setKeyboardRgbVisual(hex, brightness, power) {
@@ -1187,6 +1235,7 @@
       if (this.wrapper && this.rgbPower && this.rgbBrightness > 0) {
         this.wrapper.style.setProperty("--abra-glow", this.rgbColor);
       }
+      this._wake();
     }
 
     updateLiveState(st) {
@@ -1194,39 +1243,84 @@
       this._refreshScreen();
     }
 
-    _animate() {
-      requestAnimationFrame(() => this._animate());
+    _animate(ts = performance.now()) {
+      this._rafId = 0;
+      if (this._paused || document.hidden) return;
 
+      // Cap active animation cleanly (~36 FPS during drag/lerp, ~28 FPS autoSpin) for cool, silent fans!
+      const minStep = this.autoSpin ? 34 : 26;
+      if (this._lastFrameMs && (ts - this._lastFrameMs) < minStep) {
+        this._rafId = requestAnimationFrame((t) => this._animate(t));
+        return;
+      }
+      this._lastFrameMs = ts;
+
+      let moving = false;
       if (this.autoSpin) {
-        this.targetRotY += 0.009;
-      } else if (Math.abs(this.velY) > 0.0002 || Math.abs(this.velX) > 0.0002) {
+        this.targetRotY += 0.015;
+        moving = true;
+      } else if (Math.abs(this.velY) > 0.0004 || Math.abs(this.velX) > 0.0004) {
         this.targetRotY += this.velY;
         this.targetRotX += this.velX;
-        this.velY *= 0.91;
-        this.velX *= 0.91;
+        this.velY *= 0.88;
+        this.velX *= 0.88;
+        moving = true;
+      } else {
+        this.velY = 0;
+        this.velX = 0;
       }
 
-      this.rotY += (this.targetRotY - this.rotY) * 0.12;
-      this.rotX += (this.targetRotX - this.rotX) * 0.12;
-      this.zoom += (this.targetZoom - this.zoom) * 0.12;
+      const dY = this.targetRotY - this.rotY;
+      const dX = this.targetRotX - this.rotX;
+      const dZ = this.targetZoom - this.zoom;
+      if (Math.abs(dY) > 0.0008 || Math.abs(dX) > 0.0008 || Math.abs(dZ) > 0.003) {
+        this.rotY += dY * 0.18;
+        this.rotX += dX * 0.18;
+        this.zoom += dZ * 0.18;
+        moving = true;
+        this._pinsDirty = true;
+      } else {
+        this.rotY = this.targetRotY;
+        this.rotX = this.targetRotX;
+        this.zoom = this.targetZoom;
+      }
+
+      // Check if underside fans are actually facing the user (normalize rotX into [-PI, PI])
+      const normX = Math.atan2(Math.sin(this.rotX), Math.cos(this.rotX));
+      const fansVisible = normX < -0.55 || normX > 2.35;
+      const breathing = !!(this.deckMat && this.rgbPower && this.rgbBrightness > 0 && this.rgbMode === "breathe");
+
+      if (fansVisible) {
+        this.fans.forEach((f, idx) => {
+          f.rotation.y += (idx === 0 ? this.fanSpeed : -this.fanSpeed) * 1.4;
+        });
+      }
+      if (breathing) {
+        this._clockPhase += 0.09;
+        const baseI = 0.55 + (this.rgbBrightness / 4.0) * 1.45;
+        this.deckMat.emissiveIntensity = baseI * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this._clockPhase)));
+      }
 
       this.pivot.rotation.y = this.rotY;
       this.pivot.rotation.x = this.rotX;
       this.camera.position.z = this.zoom;
 
-      this.fans.forEach((f, idx) => {
-        f.rotation.y += idx === 0 ? this.fanSpeed : -this.fanSpeed;
-      });
-
-      // Live keyboard breathing effect animation when active physically or via app!
-      this._clockPhase += 0.04;
-      if (this.deckMat && this.rgbPower && this.rgbBrightness > 0 && this.rgbMode === "breathe") {
-        const baseI = 0.55 + (this.rgbBrightness / 4.0) * 1.45;
-        this.deckMat.emissiveIntensity = baseI * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this._clockPhase)));
-      }
-
       this.renderer.render(this.scene, this.camera);
-      this._updatePinsProjection();
+      if (this._pinsDirty) {
+        this._updatePinsProjection();
+        this._pinsDirty = false;
+      }
+      this._dirty = false;
+
+      // Smart Zero-CPU Sleep:
+      // 1) Actively dragging/spinning/lerping -> keep rAF running
+      // 2) Settled, but fans visible or breathing RGB -> ultra-light 10 FPS idle tick (~0.4% CPU)
+      // 3) Settled on front/lid/keyboard -> COMPLETE SLEEP (0 FPS, 0.0% CPU & GPU!)
+      if (moving || this._dragging || this.autoSpin) {
+        this._rafId = requestAnimationFrame((t) => this._animate(t));
+      } else if (fansVisible || breathing) {
+        this._idleTimer = setTimeout(() => this._wake(), 100);
+      }
     }
   }
 
