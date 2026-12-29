@@ -1,7 +1,7 @@
 {
-  "uiVersion": "16.0.2",
+  "uiVersion": "16.0.3",
   "minApkCode": 140,
   "apkUrl": "https://github.com/tmelih356-star/Meleven-driver-M11/releases/latest/download/Meleven-M11.apk",
   "mobileUrl": "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/mobile.html",
-  "notes": "Meleven Driver v1.0: Gerçek Monster Abra A5 V20.4 stüdyo fotoğraflarıyla 360° etkileşimli görünüm ve tıklanabilir donanım noktaları!"
+  "notes": "Meleven Driver v1.0: Gerçek Monster Abra A5 V20.4 fotoğraflarının 7 yüzeyine giydirildiği serbest 360°x360° 3D etkileşimli model + canlı dönen alt fanlar!"
 }

@@ -71,6 +71,7 @@
       background: radial-gradient(circle at 50% 45%, rgba(0,230,100,0.14), rgba(5,10,8,0.92));
       border: 1px solid rgba(0,230,100,0.28); margin-bottom: 8px; touch-action: none;
     }
+    .stage-3d .abra-3d-wrap,
     .stage-3d .abra-photo-stage {
       --abra-glow: var(--green); --abra-pad-x: 46px; --abra-pad-y: 34px;
       position: relative; width: 100%; height: 100%; overflow: hidden;
@@ -197,10 +198,11 @@
       </div>
       <div class="mob-angle-bar">
         <button class="mob-angle-btn active" data-cam="front" onclick="mobCam('front')">🖥️ Ön</button>
-        <button class="mob-angle-btn" data-cam="left" onclick="mobCam('left')">↙️ Sol</button>
-        <button class="mob-angle-btn" data-cam="right" onclick="mobCam('right')">↘️ Sağ</button>
-        <button class="mob-angle-btn" data-cam="lid" onclick="mobCam('lid')">⚡ Kapak</button>
         <button class="mob-angle-btn" data-cam="fans" onclick="mobCam('fans')">🌀 Alt Fan</button>
+        <button class="mob-angle-btn" data-cam="kb" onclick="mobCam('kb')">⌨️ Klavye</button>
+        <button class="mob-angle-btn" data-cam="rear" onclick="mobCam('rear')">🔌 Arka</button>
+        <button class="mob-angle-btn" data-cam="lid" onclick="mobCam('lid')">⚡ Kapak</button>
+        <button class="mob-angle-btn" data-cam="spin" onclick="mobCam('spin')">↻ 360°</button>
       </div>
       <div id="mobPartPrompt" style="font-size:12px;color:var(--green-2);margin-bottom:10px;padding:8px 10px;border-radius:12px;background:rgba(0,230,100,0.1);border:1px solid rgba(0,230,100,0.28);">
         Parmağınla sürükleyip 360° döndür veya istediğin parçaya dokun!
@@ -353,21 +355,22 @@
 
     function tryInit3D() {
       if (mobViewer || !location.origin.startsWith("http")) return;
-      const s = document.createElement("script");
-      s.src = "/abra3d.js?v=1602";
-      s.onload = () => {
-        if (window.AbraA5V204Viewer && $("mob3dStage")) {
-          mobViewer = new window.AbraA5V204Viewer($("mob3dStage"), null, (part, meta) => {
-            $("mobPartPrompt").innerHTML = `<strong>${meta.icon} ${meta.title}:</strong> ${meta.question}`;
-            say(`${meta.icon} ${meta.title}`);
-          });
-          $("mob3dStage").addEventListener("abra-view-change", (ev) => {
-            const c = ev.detail && ev.detail.camKey;
-            if (c) document.querySelectorAll(".mob-angle-btn").forEach(b => b.classList.toggle("active", b.dataset.cam === c));
-          });
-        }
+      const s1 = document.createElement("script");
+      s1.src = "/three.min.js";
+      s1.onload = () => {
+        const s2 = document.createElement("script");
+        s2.src = "/abra3d.js?v=1603";
+        s2.onload = () => {
+          if (window.AbraA5V204Viewer && $("mob3dStage")) {
+            mobViewer = new window.AbraA5V204Viewer($("mob3dStage"), null, (part, meta) => {
+              $("mobPartPrompt").innerHTML = `<strong>${meta.icon} ${meta.title}:</strong> ${meta.question}`;
+              say(`${meta.icon} ${meta.title}`);
+            });
+          }
+        };
+        document.body.appendChild(s2);
       };
-      document.body.appendChild(s);
+      document.body.appendChild(s1);
     }
 
     async function poll() {

@@ -1,10 +1,15 @@
 /**
- * Meleven Driver v1.0 — Real-Photo 360° Interactive Monster Abra A5 V20.4 Viewer
- * Uses the 5 authentic studio photographs of the Monster Abra A5 V20.4 (transparent PNG cutouts):
- * - 360° drag-to-rotate turntable + smooth 3D perspective tilt + scroll zoom + side chevrons
- * - Pixel-accurate interactive hotspots pinned directly onto real hardware features
- * - Click any hotspot OR directly on any part of the real laptop photo to open its driver controls
- * - Zero Three.js / WebGL overhead — crisp, instant, photorealistic on both PC & Mobile
+ * Meleven Driver v1.0 — Photorealistic True-360° 3D Monster Abra A5 V20.4 (Tongfang GM5P)
+ * 100% textured with projective-rectified surfaces from the real official Monster Abra A5 V20.4 HD photos:
+ * - abra_tex_screen.png (Real thin bezels, webcam bar, shattered-obsidian Monster eye wallpaper & MONSTER chin)
+ * - abra_tex_deck.png   (Real Turkish Q RGB keyboard with live RGB re-tinting, Mode/Power buttons, 4 LEDs & flush touchpad)
+ * - abra_tex_lid.png    (Real matte-black anodized lid & metallic silver Monster emblem)
+ * - abra_tex_bottom.png (Real underside cover with micro-slotted intake meshes & live spinning fans visible inside!)
+ * - abra_tex_rear.png   (Real rear exhaust vents, Mini-DP, USB-C, HDMI, RJ-45 LAN & DC-IN)
+ * - abra_tex_left.png   (Real Kensington, 5-bay left exhaust vent, USB-A & 2x 3.5mm audio/mic jacks)
+ * - abra_tex_right.png  (Real SD card slot, 2x blue USB 3.2 & right exhaust vent)
+ *
+ * Smooth CAD-beveled tapered wedge geometry + studio softbox PMREM environment map + free 360°x360° orbit + inertia!
  */
 (function () {
   "use strict";
@@ -67,86 +72,171 @@
   };
 
   const ASSET_PREFIX = (typeof location !== "undefined" && location.origin && location.origin.startsWith("http")) ? "/" : "";
+  const TEX_V = "?v=1603";
 
-  // Natural 360° turntable order matching the 5 real official Monster Abra A5 V20.4 photos
-  const VIEWS = [
-    {
-      id: "front",
-      camKey: "front",
-      label: "Ön Görünüm",
-      src: `${ASSET_PREFIX}abra_view_front.png`,
-      hotspots: [
-        { part: "webcam",   x: 50,   y: 5,  short: "Kamera" },
-        { part: "display",  x: 50,   y: 26, short: "144Hz Ekran" },
-        { part: "fans",     x: 73,   y: 49, short: "Fan Modu" },
-        { part: "power",    x: 78,   y: 49, short: "Güç" },
-        { part: "keyboard", x: 49,   y: 65, short: "RGB Klavye" },
-        { part: "touchpad", x: 43.5, y: 86, short: "Touchpad" },
-      ],
-    },
-    {
-      id: "right",
-      camKey: "right",
-      label: "Sağ 3/4 Açı",
-      src: `${ASSET_PREFIX}abra_view_right.png`,
-      hotspots: [
-        { part: "webcam",   x: 65,   y: 7,  short: "Kamera" },
-        { part: "display",  x: 65,   y: 31, short: "144Hz Ekran" },
-        { part: "power",    x: 81,   y: 63, short: "Güç & Mod" },
-        { part: "keyboard", x: 53,   y: 68, short: "RGB Klavye" },
-        { part: "touchpad", x: 31.5, y: 78, short: "Touchpad" },
-        { part: "ports",    x: 77.5, y: 80, short: "USB 3.2 & SD" },
-        { part: "fans",     x: 88.5, y: 70, short: "Sağ Egzoz" },
-      ],
-    },
-    {
-      id: "bottom",
-      camKey: "fans",
-      label: "Alt Fanlar & Arka Portlar",
-      src: `${ASSET_PREFIX}abra_view_bottom.png`,
-      hotspots: [
-        { part: "chassis",  x: 31,   y: 26, short: "Monster Kapak" },
-        { part: "ports",    x: 36,   y: 68, short: "HDMI · USB-C · LAN" },
-        { part: "power",    x: 45,   y: 69, short: "DC-IN Güç" },
-        { part: "fans",     x: 52,   y: 79, short: "Alt Fan Izgaraları" },
-        { part: "fans",     x: 76,   y: 79, short: "Yan Egzoz" },
-        { part: "speakers", x: 89,   y: 89, short: "Ses Jakı" },
-      ],
-    },
-    {
-      id: "lid",
-      camKey: "lid",
-      label: "Monster Kapağı",
-      src: `${ASSET_PREFIX}abra_view_lid.png`,
-      hotspots: [
-        { part: "chassis",  x: 61,   y: 24, short: "Monster Logo" },
-        { part: "keyboard", x: 24,   y: 54, short: "RGB Klavye" },
-        { part: "touchpad", x: 58,   y: 61, short: "Touchpad" },
-        { part: "fans",     x: 14,   y: 57, short: "Sol Egzoz" },
-        { part: "speakers", x: 27,   y: 74, short: "Ses & USB" },
-      ],
-    },
-    {
-      id: "left",
-      camKey: "left",
-      label: "Sol 3/4 Açı",
-      src: `${ASSET_PREFIX}abra_view_left.png`,
-      hotspots: [
-        { part: "webcam",   x: 34.5, y: 7,  short: "Kamera" },
-        { part: "display",  x: 34.5, y: 31, short: "144Hz Ekran" },
-        { part: "keyboard", x: 47,   y: 67, short: "RGB Klavye" },
-        { part: "touchpad", x: 61.5, y: 81, short: "Touchpad" },
-        { part: "fans",     x: 13,   y: 72, short: "Sol Egzoz" },
-        { part: "speakers", x: 30,   y: 84, short: "Ses & Mik Jakı" },
-      ],
-    },
-  ];
+  function hexToRgb(hex) {
+    const h = (hex || "#00e664").replace("#", "");
+    const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
 
-  // Preload all 5 real cutouts for 0ms instant turntable switching
-  VIEWS.forEach((v) => {
-    const im = new Image();
-    im.src = v.src;
-  });
+  function makeRoundedRectShape(w, h, r) {
+    const s = new THREE.Shape();
+    const x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r);
+    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h);
+    s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r);
+    s.quadraticCurveTo(x, y, x + r, y);
+    return s;
+  }
+
+  // Builds a smooth studio softbox equirectangular reflection texture for authentic anodized black metallic sheen
+  function createStudioEnvMap(renderer) {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext("2d");
+
+    const bg = g.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0.0, "#242c30");
+    bg.addColorStop(0.35, "#151a1d");
+    bg.addColorStop(0.55, "#0d1114");
+    bg.addColorStop(1.0, "#121a17");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 512, 256);
+
+    // Overhead main softbox
+    const soft1 = g.createRadialGradient(256, 42, 8, 256, 42, 130);
+    soft1.addColorStop(0, "rgba(255,255,255,0.92)");
+    soft1.addColorStop(0.45, "rgba(230,242,248,0.42)");
+    soft1.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = soft1;
+    g.fillRect(0, 0, 512, 256);
+
+    // Left rim light strip
+    const rimL = g.createRadialGradient(78, 105, 4, 78, 105, 85);
+    rimL.addColorStop(0, "rgba(210,235,255,0.58)");
+    rimL.addColorStop(1, "rgba(210,235,255,0)");
+    g.fillStyle = rimL;
+    g.fillRect(0, 0, 512, 256);
+
+    // Right rim light strip
+    const rimR = g.createRadialGradient(435, 100, 4, 435, 100, 85);
+    rimR.addColorStop(0, "rgba(215,255,235,0.52)");
+    rimR.addColorStop(1, "rgba(215,255,235,0)");
+    g.fillStyle = rimR;
+    g.fillRect(0, 0, 512, 256);
+
+    // Subtle bottom floor bounce (keeps underside vents readable!)
+    const bounce = g.createRadialGradient(256, 226, 8, 256, 226, 125);
+    bounce.addColorStop(0, "rgba(180,210,198,0.34)");
+    bounce.addColorStop(1, "rgba(180,210,198,0)");
+    g.fillStyle = bounce;
+    g.fillRect(0, 0, 512, 256);
+
+    const equirect = new THREE.CanvasTexture(c);
+    equirect.mapping = THREE.EquirectangularReflectionMapping;
+    if (THREE.sRGBEncoding) equirect.encoding = THREE.sRGBEncoding;
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const rt = pmrem.fromEquirectangular(equirect);
+      equirect.dispose();
+      pmrem.dispose();
+      return rt.texture;
+    } catch {
+      return equirect;
+    }
+  }
+
+  // Builds a sleek custom-lofted Tongfang GM5P tapered stealth chassis body (smooth chamfered bottom taper, ZERO stacked boxes!)
+  function buildTaperedBaseGeometry(W, D, Htop, Hbot, insetX, insetFront, insetRear) {
+    // 2D rounded perimeter sampler returning N points clockwise in XZ plane
+    const sampleRoundedLoop = (w, d, r, segsPerCorner) => {
+      const pts = [];
+      const hx = w / 2 - r;
+      const hz = d / 2 - r;
+      const corners = [
+        [ hx,  hz, 0,            Math.PI * 0.5],
+        [-hx,  hz, Math.PI * 0.5, Math.PI],
+        [-hx, -hz, Math.PI,      Math.PI * 1.5],
+        [ hx, -hz, Math.PI * 1.5, Math.PI * 2.0],
+      ];
+      for (const [cx, cz, a0, a1] of corners) {
+        for (let i = 0; i <= segsPerCorner; i++) {
+          const a = a0 + (a1 - a0) * (i / segsPerCorner);
+          pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+        }
+      }
+      return pts;
+    };
+
+    const segs = 4;
+    const rings = [
+      // Top bevel micro-edge
+      { y: Htop,            pts: sampleRoundedLoop(W - 0.016, D - 0.016, 0.036, segs), zOff: 0 },
+      // Upper crisp deck belt
+      { y: Htop - 0.012,    pts: sampleRoundedLoop(W,         D,         0.042, segs), zOff: 0 },
+      // Mid belt (port wall height)
+      { y: Hbot + 0.056,    pts: sampleRoundedLoop(W - 0.018, D - 0.018, 0.040, segs), zOff: -0.004 },
+      // Lower sleek chamfer taper inward toward bottom plate
+      { y: Hbot + 0.012,    pts: sampleRoundedLoop(W - insetX * 1.65, D - insetFront - insetRear, 0.048, segs), zOff: (insetRear - insetFront) * 0.5 },
+      // Bottom flat cover perimeter
+      { y: Hbot,            pts: sampleRoundedLoop(W - insetX * 1.85, D - insetFront * 1.15 - insetRear * 1.15, 0.044, segs), zOff: (insetRear - insetFront) * 0.5 },
+    ];
+
+    const ringLen = rings[0].pts.length;
+    const positions = [];
+    const indices = [];
+
+    for (let r = 0; r < rings.length; r++) {
+      const ring = rings[r];
+      for (let i = 0; i < ringLen; i++) {
+        positions.push(ring.pts[i][0], ring.y, ring.pts[i][1] + ring.zOff);
+      }
+    }
+
+    // Side loft quads between consecutive rings
+    for (let r = 0; r < rings.length - 1; r++) {
+      const a0 = r * ringLen;
+      const b0 = (r + 1) * ringLen;
+      for (let i = 0; i < ringLen; i++) {
+        const next = (i + 1) % ringLen;
+        indices.push(a0 + i, b0 + i, b0 + next);
+        indices.push(a0 + i, b0 + next, a0 + next);
+      }
+    }
+
+    // Top cap fan
+    const topCenterIdx = positions.length / 3;
+    positions.push(0, Htop, 0);
+    for (let i = 0; i < ringLen; i++) {
+      const next = (i + 1) % ringLen;
+      indices.push(topCenterIdx, next, i);
+    }
+
+    // Bottom cap fan
+    const botCenterIdx = positions.length / 3;
+    const lastR = rings.length - 1;
+    positions.push(0, Hbot, rings[lastR].zOff);
+    const botStart = lastR * ringLen;
+    for (let i = 0; i < ringLen; i++) {
+      const next = (i + 1) % ringLen;
+      indices.push(botCenterIdx, botStart + i, botStart + next);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
 
   class AbraA5V204Viewer {
     constructor(containerEl, tooltipEl, onSelectPart) {
@@ -154,363 +244,815 @@
       this.tooltip = tooltipEl;
       this.onSelectPart = onSelectPart;
 
-      this.viewIdx = 0;
-      this.activePart = "fans";
-      this.zoom = 1.0;
-      this.targetZoom = 1.0;
-      this.panY = 0;
-      this.targetPanY = 0;
+      // Smooth true-360° free orbit angles (unclamped X & Y!) + inertia velocity
+      this.rotY = -0.46;
+      this.rotX = 0.30;
+      this.targetRotY = -0.46;
+      this.targetRotX = 0.30;
+      this.velY = 0;
+      this.velX = 0;
 
-      this.tiltX = 0;
-      this.tiltY = 0;
-      this.targetTiltX = 0;
-      this.targetTiltY = 0;
-
+      this.zoom = 5.15;
+      this.targetZoom = 5.15;
       this.autoSpin = false;
-      this.spinTimer = null;
+
+      this.fanSpeed = 0.28;
       this.fanMode = "gaming";
-      this.glowColor = "#00e664";
+      this.rgbColor = "#00e664";
+      this.activePart = "fans";
       this.screenState = { cpu: 18, ram: 32, battery: 100, brightness: 92, hz: 144, fanMode: "Oyun" };
 
-      this._buildDOM();
-      this._renderView(0, false);
+      this.interactives = [];
+      this.fans = [];
+      this.pins = [];
+      this.origDeckImg = null;
+      this.origScreenImg = null;
+      this.origBottomImg = null;
+
+      this._initThree();
+      this._buildPhotorealAbraA5();
+      this._loadRealPhotoTextures();
+      this._build3DPins();
       this._bindEvents();
       this._animate();
     }
 
-    _buildDOM() {
+    _initThree() {
+      const w = Math.max(280, this.container.clientWidth || 720);
+      const h = Math.max(260, this.container.clientHeight || 520);
+
       this.container.innerHTML = "";
-      this.stage = document.createElement("div");
-      this.stage.className = "abra-photo-stage";
+      this.wrapper = document.createElement("div");
+      this.wrapper.className = "abra-3d-wrap";
+      this.wrapper.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden;";
+      this.container.appendChild(this.wrapper);
 
-      this.glowEl = document.createElement("div");
-      this.glowEl.className = "abra-studio-glow";
-      this.stage.appendChild(this.glowEl);
+      // Subtle ambient studio under-glow synced with Fan Mode / RGB
+      this.glowBg = document.createElement("div");
+      this.glowBg.className = "abra-studio-glow";
+      this.wrapper.appendChild(this.glowBg);
 
-      this.shadowEl = document.createElement("div");
-      this.shadowEl.className = "abra-ground-shadow";
-      this.stage.appendChild(this.shadowEl);
+      this.scene = new THREE.Scene();
+      this.camera = new THREE.PerspectiveCamera(31, w / h, 0.1, 100);
+      this.camera.position.set(0, 0.15, this.zoom);
 
-      this.tiltLayer = document.createElement("div");
-      this.tiltLayer.className = "abra-tilt-layer";
-      this.stage.appendChild(this.tiltLayer);
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      this.renderer.setSize(w, h);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.26;
+      this.renderer.domElement.style.cssText = "position:relative;z-index:2;display:block;width:100%;height:100%;touch-action:none;";
+      this.wrapper.appendChild(this.renderer.domElement);
 
-      this.photoWrap = document.createElement("div");
-      this.photoWrap.className = "abra-photo-wrap";
-      this.tiltLayer.appendChild(this.photoWrap);
+      // Pin overlay layer (follows 3D model vertices & auto-hides back-facing pins!)
+      this.pinLayer = document.createElement("div");
+      this.pinLayer.className = "abra-3d-pins";
+      this.pinLayer.style.cssText = "position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;";
+      this.wrapper.appendChild(this.pinLayer);
 
-      this.imgEl = document.createElement("img");
-      this.imgEl.className = "abra-photo-img";
-      this.imgEl.alt = "Monster Abra A5 V20.4";
-      this.imgEl.draggable = false;
-      this.photoWrap.appendChild(this.imgEl);
+      // Studio Softbox PBR Environment Reflection Map
+      this.scene.environment = createStudioEnvMap(this.renderer);
 
-      this.hotspotLayer = document.createElement("div");
-      this.hotspotLayer.className = "abra-hotspot-layer";
-      this.photoWrap.appendChild(this.hotspotLayer);
+      // Balanced photographic 4-point studio lighting (zero harsh plastic washout, crystal-clear underside!)
+      this.scene.add(new THREE.AmbientLight(0xf6faf8, 0.78));
 
-      this.btnPrev = document.createElement("button");
-      this.btnPrev.type = "button";
-      this.btnPrev.className = "abra-nav-arrow left";
-      this.btnPrev.title = "Önceki Açı (Sola Döndür)";
-      this.btnPrev.innerHTML = "&#8249;";
-      this.btnPrev.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this._stopSpin();
-        this.stepView(-1);
-      });
-      this.stage.appendChild(this.btnPrev);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(4.5, 7.5, 6.5);
+      this.scene.add(keyLight);
 
-      this.btnNext = document.createElement("button");
-      this.btnNext.type = "button";
-      this.btnNext.className = "abra-nav-arrow right";
-      this.btnNext.title = "Sonraki Açı (Sağa Döndür)";
-      this.btnNext.innerHTML = "&#8250;";
-      this.btnNext.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this._stopSpin();
-        this.stepView(1);
-      });
-      this.stage.appendChild(this.btnNext);
+      const fillLight = new THREE.DirectionalLight(0xdcebf7, 0.65);
+      fillLight.position.set(-6.0, 4.0, 4.5);
+      this.scene.add(fillLight);
 
-      this.anglePill = document.createElement("div");
-      this.anglePill.className = "abra-angle-pill";
-      this.stage.appendChild(this.anglePill);
+      const rimLight = new THREE.DirectionalLight(0xeef7ff, 0.92);
+      rimLight.position.set(0.5, 5.5, -7.5);
+      this.scene.add(rimLight);
 
-      this.container.appendChild(this.stage);
+      const underLight = new THREE.DirectionalLight(0xe2f0ea, 0.98);
+      underLight.position.set(0, -7.5, 2.5);
+      this.scene.add(underLight);
+
+      this.pivot = new THREE.Group();
+      this.scene.add(this.pivot);
+
+      this.raycaster = new THREE.Raycaster();
+      this.pointer = new THREE.Vector2(-99, -99);
     }
 
-    _renderView(idx, animate) {
-      const n = VIEWS.length;
-      this.viewIdx = ((idx % n) + n) % n;
-      const view = VIEWS[this.viewIdx];
+    _tag(mesh, partKey) {
+      mesh.userData.partKey = partKey;
+      this.interactives.push(mesh);
+      return mesh;
+    }
 
-      if (animate) {
-        this.photoWrap.classList.add("switching");
-        setTimeout(() => {
-          this.imgEl.src = view.src;
-          this._renderHotspots(view);
-          this.photoWrap.classList.remove("switching");
-        }, 90);
-      } else {
-        this.imgEl.src = view.src;
-        this._renderHotspots(view);
+    _buildPhotorealAbraA5() {
+      // Exact Monster Abra A5 V20.4 real-world proportions (1 unit = 100mm)
+      const W = 3.602;
+      const D = 2.435;
+      const Htop = 0.082;
+      const Hbot = -0.078;
+      const lidH = 2.265;
+      const lidT = 0.054;
+
+      const matChassis = new THREE.MeshStandardMaterial({
+        color: 0x16191b,
+        roughness: 0.44,
+        metalness: 0.34,
+        envMapIntensity: 1.15,
+      });
+      const matHinge = new THREE.MeshStandardMaterial({
+        color: 0x0e1012,
+        roughness: 0.38,
+        metalness: 0.45,
+        envMapIntensity: 1.0,
+      });
+      const matRubber = new THREE.MeshStandardMaterial({
+        color: 0x08090a,
+        roughness: 0.92,
+        metalness: 0.04,
+      });
+
+      // ===== 1) SMOOTH LOFTED TAPERED WEDGE LOWER CHASSIS =====
+      const baseGeo = buildTaperedBaseGeometry(W, D, Htop, Hbot, 0.055, 0.068, 0.042);
+      const baseShell = this._tag(new THREE.Mesh(baseGeo, matChassis), "chassis");
+      this.pivot.add(baseShell);
+
+      // ===== 2) FULL-DECK REAL PHOTO SURFACE (Turkish Q RGB Keyboard + Mode/Power Buttons + Touchpad!) =====
+      this.deckCanvas = document.createElement("canvas");
+      this.deckCanvas.width = 1024;
+      this.deckCanvas.height = 694;
+      const dCtx = this.deckCanvas.getContext("2d");
+      dCtx.fillStyle = "#141719";
+      dCtx.fillRect(0, 0, 1024, 694);
+      this.deckTex = new THREE.CanvasTexture(this.deckCanvas);
+      this.deckTex.anisotropy = 8;
+      if (THREE.sRGBEncoding) this.deckTex.encoding = THREE.sRGBEncoding;
+
+      // Emissive mask canvas ONLY for glowing keyboard keys & LEDs!
+      this.deckEmissiveCanvas = document.createElement("canvas");
+      this.deckEmissiveCanvas.width = 1024;
+      this.deckEmissiveCanvas.height = 694;
+      this.deckEmissiveTex = new THREE.CanvasTexture(this.deckEmissiveCanvas);
+      this.deckEmissiveTex.anisotropy = 4;
+      if (THREE.sRGBEncoding) this.deckEmissiveTex.encoding = THREE.sRGBEncoding;
+
+      this.deckMat = new THREE.MeshStandardMaterial({
+        map: this.deckTex,
+        emissiveMap: this.deckEmissiveTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.72,
+        roughness: 0.50,
+        metalness: 0.22,
+        envMapIntensity: 0.85,
+      });
+
+      const deckPlane = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.036, D - 0.036), this.deckMat);
+      deckPlane.rotation.x = -Math.PI / 2;
+      deckPlane.position.y = Htop + 0.0018;
+      this.pivot.add(deckPlane);
+
+      // Precision invisible click hitboxes mapped cleanly over exact photo zones on the top deck
+      const addDeckHit = (x, z, w, d, partKey) => {
+        const hit = this._tag(
+          new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+          partKey
+        );
+        hit.rotation.x = -Math.PI / 2;
+        hit.position.set(x, Htop + 0.005, z);
+        this.pivot.add(hit);
+      };
+      addDeckHit( 0.00, -0.08, 3.36, 1.24, "keyboard"); // Full Turkish Q RGB keyboard + Numpad
+      addDeckHit(-0.27,  0.84, 1.18, 0.74, "touchpad"); // Flush glass touchpad
+      addDeckHit( 1.00, -0.94, 0.30, 0.18, "fans");     // Top-right Fan/Mode button
+      addDeckHit( 1.32, -0.94, 0.34, 0.18, "power");    // Top-right Power button + LEDs
+
+      // ===== 3) FULL UNDERSIDE REAL PHOTO + LIVE SPINNING FANS BEHIND REAL INTAKE GRILLES =====
+      this.botCanvas = document.createElement("canvas");
+      this.botCanvas.width = 1024;
+      this.botCanvas.height = 694;
+      const bCtx = this.botCanvas.getContext("2d");
+      bCtx.fillStyle = "#141719";
+      bCtx.fillRect(0, 0, 1024, 694);
+      this.botTex = new THREE.CanvasTexture(this.botCanvas);
+      this.botTex.anisotropy = 8;
+      if (THREE.sRGBEncoding) this.botTex.encoding = THREE.sRGBEncoding;
+
+      const botMat = new THREE.MeshStandardMaterial({
+        map: this.botTex,
+        transparent: true,
+        roughness: 0.54,
+        metalness: 0.24,
+        envMapIntensity: 0.9,
+      });
+
+      // Exact orientation verified mathematically: rotateX(+90°) then rotateY(180°) matches abra_tex_bottom.png!
+      const botW = W - 0.21;
+      const botD = D - 0.22;
+      const botPlane = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(botW, botD), botMat), "fans");
+      botPlane.rotation.order = "YXZ";
+      botPlane.rotation.x = Math.PI / 2;
+      botPlane.rotation.y = Math.PI;
+      botPlane.position.set(0, Hbot - 0.0018, -0.012);
+      this.pivot.add(botPlane);
+
+      // 2 Real Spinning Multi-Blade Turbine Fans tucked cleanly inside the left & right underside intake bays!
+      const fanBladeMat = new THREE.MeshStandardMaterial({ color: 0x3b444a, roughness: 0.38, metalness: 0.58 });
+      const fanHubMat = new THREE.MeshStandardMaterial({ color: 0x22272a, roughness: 0.4, metalness: 0.65 });
+      [-1.12, 1.12].forEach((fx) => {
+        const backPlate = new THREE.Mesh(
+          new THREE.CircleGeometry(0.42, 28),
+          new THREE.MeshBasicMaterial({ color: 0x050708, side: THREE.DoubleSide })
+        );
+        backPlate.rotation.x = Math.PI / 2;
+        backPlate.position.set(fx, Hbot + 0.022, -0.52);
+        this.pivot.add(backPlate);
+
+        const turbine = new THREE.Group();
+        turbine.position.set(fx, Hbot + 0.010, -0.52);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.014, 18), fanHubMat);
+        turbine.add(hub);
+        for (let b = 0; b < 15; b++) {
+          const ang = (b / 15) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.008, 0.044), fanBladeMat);
+          blade.position.set(Math.cos(ang) * 0.23, 0, Math.sin(ang) * 0.23);
+          blade.rotation.y = -ang + 0.38;
+          turbine.add(blade);
+        }
+        this.pivot.add(turbine);
+        this.fans.push(turbine);
+      });
+
+      // Subtle low-profile 3D rubber feet matching exact photo positions
+      [[-1.12, -0.96, 0.54], [1.12, -0.96, 0.54], [-1.18, 0.94, 0.44], [1.18, 0.94, 0.44]].forEach(([fx, fz, fw]) => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.018, 0.064), matRubber);
+        foot.position.set(fx, Hbot - 0.009, fz);
+        this.pivot.add(foot);
+      });
+
+      // Front underside battery hitbox
+      const batHit = this._tag(
+        new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.72), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+        "power"
+      );
+      batHit.rotation.x = Math.PI / 2;
+      batHit.position.set(0, Hbot - 0.006, 0.72);
+      this.pivot.add(batHit);
+
+      // ===== 4) REAL PHOTO-MAPPED REAR I/O SPINE & LEFT / RIGHT PORT WALLS =====
+      const sideMatOpts = { roughness: 0.46, metalness: 0.30, envMapIntensity: 0.95 };
+      this.rearMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
+      this.leftMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
+      this.rightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, ...sideMatOpts });
+
+      const wallH = 0.088;
+      const wallY = 0.024;
+
+      // Rear I/O strip (facing -Z)
+      const rearStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, wallH), this.rearMat), "ports");
+      rearStrip.rotation.y = Math.PI;
+      rearStrip.position.set(0, wallY, -D / 2 - 0.0015);
+      this.pivot.add(rearStrip);
+
+      // Specific rear hitboxes for Rear Exhaust Vents & DC-IN Power
+      const addRearHit = (x, w, partKey) => {
+        const m = this._tag(
+          new THREE.Mesh(new THREE.PlaneGeometry(w, wallH + 0.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+          partKey
+        );
+        m.rotation.y = Math.PI;
+        m.position.set(x, wallY, -D / 2 - 0.005);
+        this.pivot.add(m);
+      };
+      addRearHit(-1.28, 0.84, "fans");
+      addRearHit( 1.28, 0.84, "fans");
+      addRearHit( 0.54, 0.24, "power");
+
+      // Left side wall (facing -X: Kensington, 5-bay exhaust vent, USB-A, 2x 3.5mm Audio/Mic jacks)
+      const leftStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(D - 0.14, wallH), this.leftMat), "speakers");
+      leftStrip.rotation.y = -Math.PI / 2;
+      leftStrip.position.set(-W / 2 - 0.0015, wallY, 0.02);
+      this.pivot.add(leftStrip);
+
+      const leftVentHit = this._tag(
+        new THREE.Mesh(new THREE.PlaneGeometry(0.86, wallH + 0.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+        "fans"
+      );
+      leftVentHit.rotation.y = -Math.PI / 2;
+      leftVentHit.position.set(-W / 2 - 0.005, wallY, -0.56);
+      this.pivot.add(leftVentHit);
+
+      // Right side wall (facing +X: SD Card, 2x Blue USB 3.2, Right exhaust vent)
+      const rightStrip = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(D - 0.14, wallH), this.rightMat), "ports");
+      rightStrip.rotation.y = Math.PI / 2;
+      rightStrip.position.set(W / 2 + 0.0015, wallY, 0.02);
+      this.pivot.add(rightStrip);
+
+      const rightVentHit = this._tag(
+        new THREE.Mesh(new THREE.PlaneGeometry(0.86, wallH + 0.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+        "fans"
+      );
+      rightVentHit.rotation.y = Math.PI / 2;
+      rightVentHit.position.set(W / 2 + 0.005, wallY, -0.56);
+      this.pivot.add(rightVentHit);
+
+      // ===== 5) SLEEK RECESSED HINGE + ULTRA-THIN BEVELED 15.6" LID =====
+      this.lidPivot = new THREE.Group();
+      this.lidPivot.position.set(0, Htop - 0.006, -D / 2 + 0.068);
+      this.lidPivot.rotation.x = -0.32; // Natural ergonomic ~108° open angle
+      this.pivot.add(this.lidPivot);
+
+      // Authentic sleek recessed wide central barrel hinge
+      const hingeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 2.74, 24), matHinge);
+      hingeBar.rotation.z = Math.PI / 2;
+      hingeBar.position.set(0, 0.022, 0.004);
+      this.lidPivot.add(hingeBar);
+
+      // Smooth rounded beveled lid shell (ExtrudeGeometry — ZERO sharp Lego corners!)
+      const lidShape = makeRoundedRectShape(W - 0.024, lidH - 0.024, 0.032);
+      const lidGeo = new THREE.ExtrudeGeometry(lidShape, {
+        depth: lidT - 0.020,
+        bevelEnabled: true,
+        bevelThickness: 0.010,
+        bevelSize: 0.012,
+        bevelSegments: 4,
+        curveSegments: 8,
+      });
+      lidGeo.translate(0, lidH / 2 + 0.028, -(lidT - 0.020) / 2);
+      const lidShell = this._tag(new THREE.Mesh(lidGeo, matChassis), "chassis");
+      this.lidPivot.add(lidShell);
+
+      // Front of Lid: FULL-FACE REAL PHOTO SCREEN + THIN BEZELS + WEBCAM BAR + SILVER MONSTER CHIN!
+      this.screenCanvas = document.createElement("canvas");
+      this.screenCanvas.width = 1024;
+      this.screenCanvas.height = 644;
+      const sCtx = this.screenCanvas.getContext("2d");
+      sCtx.fillStyle = "#080b0a";
+      sCtx.fillRect(0, 0, 1024, 644);
+      this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
+      this.screenTex.anisotropy = 8;
+      if (THREE.sRGBEncoding) this.screenTex.encoding = THREE.sRGBEncoding;
+
+      const screenFaceMat = new THREE.MeshStandardMaterial({
+        map: this.screenTex,
+        emissiveMap: this.screenTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.52,
+        roughness: 0.34,
+        metalness: 0.08,
+        envMapIntensity: 0.55,
+      });
+      const screenFace = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.024, lidH - 0.024), screenFaceMat), "display");
+      screenFace.position.set(0, lidH / 2 + 0.028, lidT / 2 + 0.0018);
+      this.lidPivot.add(screenFace);
+
+      // Precision top-bezel Webcam hitbox
+      const camHit = this._tag(
+        new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.14), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false })),
+        "webcam"
+      );
+      camHit.position.set(0, lidH - 0.02, lidT / 2 + 0.006);
+      this.lidPivot.add(camHit);
+
+      // Back of Lid: FULL-FACE REAL PHOTO MATTE LID + METALLIC SILVER MONSTER EMBLEM!
+      this.outerLidMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.42,
+        metalness: 0.28,
+        envMapIntensity: 1.05,
+      });
+      const outerLidFace = this._tag(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.024, lidH - 0.024), this.outerLidMat), "chassis");
+      outerLidFace.rotation.y = Math.PI;
+      outerLidFace.position.set(0, lidH / 2 + 0.028, -lidT / 2 - 0.0018);
+      this.lidPivot.add(outerLidFace);
+
+      // Center pivot nicely vertically
+      this.pivot.position.set(0, -0.56, 0.06);
+    }
+
+    _loadRealPhotoTextures() {
+      const loader = new THREE.TextureLoader();
+      const applyTex = (url, mat) => {
+        loader.load(`${ASSET_PREFIX}${url}${TEX_V}`, (tex) => {
+          tex.anisotropy = 8;
+          if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+          mat.map = tex;
+          mat.needsUpdate = true;
+        });
+      };
+
+      // Static photo-mapped faces
+      applyTex("abra_tex_lid.png",   this.outerLidMat);
+      applyTex("abra_tex_rear.png",  this.rearMat);
+      applyTex("abra_tex_left.png",  this.leftMat);
+      applyTex("abra_tex_right.png", this.rightMat);
+
+      // Dynamic Top Deck (supports real-time RGB key color re-tinting + emissive key glow!)
+      const deckImg = new Image();
+      deckImg.onload = () => {
+        this.origDeckImg = deckImg;
+        this._renderDeckWithRgb(this.rgbColor);
+      };
+      deckImg.src = `${ASSET_PREFIX}abra_tex_deck.png${TEX_V}`;
+
+      // Dynamic Screen Face (supports real-time Windows brightness dimming on screen panel only!)
+      const scrImg = new Image();
+      scrImg.onload = () => {
+        this.origScreenImg = scrImg;
+        this._refreshScreen();
+      };
+      scrImg.src = `${ASSET_PREFIX}abra_tex_screen.png${TEX_V}`;
+
+      // Underside Real Photo (punches subtle alpha through the real dark louver slots so real 3D fans spin visibly behind!)
+      const botImg = new Image();
+      botImg.onload = () => {
+        this.origBottomImg = botImg;
+        this._renderBottomWithFanSlots();
+      };
+      botImg.src = `${ASSET_PREFIX}abra_tex_bottom.png${TEX_V}`;
+    }
+
+    _renderDeckWithRgb(hex) {
+      if (!this.origDeckImg || !this.deckCanvas) return;
+      const w = this.deckCanvas.width, h = this.deckCanvas.height;
+      const ctx = this.deckCanvas.getContext("2d");
+      const eCtx = this.deckEmissiveCanvas.getContext("2d");
+
+      ctx.drawImage(this.origDeckImg, 0, 0, w, h);
+      const srcData = ctx.getImageData(0, 0, w, h);
+      const d = srcData.data;
+      const emData = eCtx.createImageData(w, h);
+      const e = emData.data;
+
+      const recolor = hex && hex.toLowerCase() !== "#00e664";
+      const target = hexToRgb(hex);
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const greenExcess = g - Math.max(r, b);
+        if (greenExcess > 14) {
+          const strength = Math.min(1, greenExcess / 95);
+          const lum = Math.min(1, (g / 255) * 1.25);
+          let nr = r, ng = g, nb = b;
+          if (recolor) {
+            nr = Math.round(r * (1 - strength) + target.r * lum * strength);
+            ng = Math.round(g * (1 - strength) + target.g * lum * strength);
+            nb = Math.round(b * (1 - strength) + target.b * lum * strength);
+            d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+          }
+          e[i]     = Math.round(nr * strength);
+          e[i + 1] = Math.round(ng * strength);
+          e[i + 2] = Math.round(nb * strength);
+          e[i + 3] = 255;
+        } else {
+          e[i] = 0; e[i + 1] = 0; e[i + 2] = 0; e[i + 3] = 255;
+        }
       }
 
-      this.anglePill.textContent = `${view.label} · ${this.viewIdx + 1}/${n}`;
-
-      try {
-        this.container.dispatchEvent(new CustomEvent("abra-view-change", {
-          detail: { viewId: view.id, camKey: view.camKey, label: view.label },
-        }));
-      } catch {}
+      ctx.putImageData(srcData, 0, 0);
+      eCtx.putImageData(emData, 0, 0);
+      this.deckTex.needsUpdate = true;
+      this.deckEmissiveTex.needsUpdate = true;
     }
 
-    _renderHotspots(view) {
-      this.hotspotLayer.innerHTML = "";
-      view.hotspots.forEach((hs) => {
-        const meta = PART_META[hs.part] || PART_META.chassis;
+    _refreshScreen() {
+      if (!this.screenCanvas || !this.screenTex) return;
+      const ctx = this.screenCanvas.getContext("2d");
+      const w = this.screenCanvas.width, h = this.screenCanvas.height;
+      if (this.origScreenImg) {
+        ctx.drawImage(this.origScreenImg, 0, 0, w, h);
+      } else {
+        ctx.fillStyle = "#080b0a";
+        ctx.fillRect(0, 0, w, h);
+      }
+      // Dim ONLY the active 15.6" IPS panel area (keeps top webcam bar & bottom MONSTER chin crisp!)
+      const bright = Math.max(0.22, Math.min(1.0, (this.screenState.brightness ?? 92) / 100));
+      if (bright < 0.94) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${((1 - bright) * 0.68).toFixed(3)})`;
+        ctx.fillRect(w * 0.015, h * 0.045, w * 0.97, h * 0.865);
+      }
+      this.screenTex.needsUpdate = true;
+    }
+
+    _renderBottomWithFanSlots() {
+      if (!this.origBottomImg || !this.botCanvas) return;
+      const w = this.botCanvas.width, h = this.botCanvas.height;
+      const ctx = this.botCanvas.getContext("2d");
+      ctx.drawImage(this.origBottomImg, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      // In the left & right fan intake mesh rectangles, make the deepest dark gaps semi-transparent so the real 3D fans spin visibly inside!
+      const isFanMeshPixel = (x, y) => {
+        if (y < h * 0.07 || y > h * 0.41) return false;
+        const inLeftBay  = x >= w * 0.06 && x <= w * 0.27;
+        const inRightBay = x >= w * 0.72 && x <= w * 0.94;
+        return inLeftBay || inRightBay;
+      };
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!isFanMeshPixel(x, y)) continue;
+          const idx = (y * w + x) * 4;
+          const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
+          if (lum < 28) {
+            d[idx + 3] = 105; // Peek-through slot showing live spinning blades behind!
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      this.botTex.needsUpdate = true;
+    }
+
+    // Floating 3D-tracked interactive hardware hotspots (smart back-face culling so pins never bleed through!)
+    _build3DPins() {
+      const specs = [
+        { part: "webcam",   short: "Kamera",       parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 2.24,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
+        { part: "display",  short: "144Hz Ekran",  parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 1.18,  0.04), normal: new THREE.Vector3( 0,  0,  1) },
+        { part: "chassis",  short: "Monster Kapak",parent: this.lidPivot, pos: new THREE.Vector3( 0.00, 1.48, -0.04), normal: new THREE.Vector3( 0,  0, -1) },
+        { part: "keyboard", short: "RGB Klavye",   parent: this.pivot,    pos: new THREE.Vector3( 0.00, 0.10, -0.08), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "touchpad", short: "Touchpad",     parent: this.pivot,    pos: new THREE.Vector3(-0.27, 0.10,  0.84), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "power",    short: "Güç",          parent: this.pivot,    pos: new THREE.Vector3( 1.28, 0.10, -0.94), normal: new THREE.Vector3( 0,  1,  0) },
+        { part: "fans",     short: "Alt Fanlar",   parent: this.pivot,    pos: new THREE.Vector3( 0.00,-0.10, -0.45), normal: new THREE.Vector3( 0, -1,  0) },
+        { part: "ports",    short: "Arka Portlar", parent: this.pivot,    pos: new THREE.Vector3( 0.00, 0.01, -1.24), normal: new THREE.Vector3( 0,  0, -1) },
+        { part: "speakers", short: "Ses & Jak",    parent: this.pivot,    pos: new THREE.Vector3(-1.82, 0.01,  0.48), normal: new THREE.Vector3(-1,  0,  0) },
+        { part: "ports",    short: "USB 3.2 & SD", parent: this.pivot,    pos: new THREE.Vector3( 1.82, 0.01,  0.22), normal: new THREE.Vector3( 1,  0,  0) },
+      ];
+
+      this.pins = specs.map((sp) => {
+        const meta = PART_META[sp.part] || PART_META.chassis;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "abra-hotspot" + (hs.part === this.activePart ? " active" : "");
-        btn.dataset.part = hs.part;
-        btn.style.left = `${hs.x}%`;
-        btn.style.top = `${hs.y}%`;
+        btn.className = "abra-hotspot" + (sp.part === this.activePart ? " active" : "");
+        btn.dataset.part = sp.part;
         btn.title = `${meta.icon} ${meta.title}`;
-
-        const flipDown = hs.y < 16 ? " below" : "";
         btn.innerHTML = `
           <span class="abra-hs-pulse"></span>
           <span class="abra-hs-dot"></span>
-          <span class="abra-hs-tag${flipDown}">${meta.icon} ${hs.short}</span>
+          <span class="abra-hs-tag">${meta.icon} ${sp.short}</span>
         `;
-
         btn.addEventListener("pointerdown", (e) => e.stopPropagation());
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          this._selectPart(hs.part);
+          this._selectPart(sp.part);
         });
         btn.addEventListener("pointerenter", () => {
           if (this.tooltip) this.tooltip.classList.add("hidden");
         });
-
-        this.hotspotLayer.appendChild(btn);
+        this.pinLayer.appendChild(btn);
+        return { ...sp, el: btn };
       });
     }
 
     _selectPart(partKey) {
       this.activePart = partKey;
-      this.hotspotLayer.querySelectorAll(".abra-hotspot").forEach((el) => {
-        el.classList.toggle("active", el.dataset.part === partKey);
-      });
+      this.pins.forEach((p) => p.el.classList.toggle("active", p.part === partKey));
       if (this.onSelectPart) {
         this.onSelectPart(partKey, PART_META[partKey] || PART_META.chassis);
       }
     }
 
-    _findNearestPart(clientX, clientY) {
-      const rect = this.photoWrap.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      const px = ((clientX - rect.left) / rect.width) * 100;
-      const py = ((clientY - rect.top) / rect.height) * 100;
-      if (px < -4 || px > 104 || py < -4 || py > 104) return null;
+    _updatePinsProjection() {
+      if (!this.pins.length) return;
+      const w = this.wrapper.clientWidth || 1;
+      const h = this.wrapper.clientHeight || 1;
+      const vPos = new THREE.Vector3();
+      const vNorm = new THREE.Vector3();
+      const camDir = new THREE.Vector3();
+      const normMat = new THREE.Matrix3();
 
-      const view = VIEWS[this.viewIdx];
-      let best = null;
-      let bestDist = Infinity;
-      for (const hs of view.hotspots) {
-        const d = Math.hypot(px - hs.x, py - hs.y);
-        if (d < bestDist) {
-          bestDist = d;
-          best = hs.part;
+      this.pivot.updateMatrixWorld(true);
+
+      for (const p of this.pins) {
+        vPos.copy(p.pos).applyMatrix4(p.parent.matrixWorld);
+        normMat.getNormalMatrix(p.parent.matrixWorld);
+        vNorm.copy(p.normal).applyMatrix3(normMat).normalize();
+
+        camDir.subVectors(this.camera.position, vPos).normalize();
+        const facing = vNorm.dot(camDir);
+
+        if (facing <= 0.14) {
+          p.el.style.opacity = "0";
+          p.el.style.pointerEvents = "none";
+          continue;
         }
-      }
-      return bestDist <= 28 ? best : "chassis";
-    }
 
-    stepView(delta) {
-      this.targetPanY = 0;
-      if (this.targetZoom > 1.15) this.targetZoom = 1.0;
-      this._renderView(this.viewIdx + delta, true);
-    }
+        vPos.project(this.camera);
+        if (vPos.z > 1) {
+          p.el.style.opacity = "0";
+          p.el.style.pointerEvents = "none";
+          continue;
+        }
 
-    _stopSpin() {
-      this.autoSpin = false;
-      if (this.spinTimer) {
-        clearInterval(this.spinTimer);
-        this.spinTimer = null;
+        const sx = (vPos.x * 0.5 + 0.5) * w;
+        const sy = (-vPos.y * 0.5 + 0.5) * h;
+        const fade = Math.min(1, (facing - 0.14) / 0.28);
+        p.el.style.left = `${sx.toFixed(1)}px`;
+        p.el.style.top = `${sy.toFixed(1)}px`;
+        p.el.style.opacity = fade.toFixed(2);
+        p.el.style.pointerEvents = fade > 0.35 ? "auto" : "none";
       }
     }
 
     _bindEvents() {
+      const dom = this.renderer.domElement;
       let dragging = false;
-      let startX = 0;
-      let lastStepX = 0;
-      let totalMove = 0;
+      let startX = 0, startY = 0, moved = 0;
+      const activePointers = new Map();
+      let lastPinchDist = 0;
 
-      this.stage.addEventListener("pointerdown", (e) => {
-        if (e.target.closest(".abra-hotspot") || e.target.closest(".abra-nav-arrow")) return;
+      dom.addEventListener("pointerdown", (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          dragging = false;
+          return;
+        }
         dragging = true;
-        this._stopSpin();
+        this.autoSpin = false;
+        this.velX = 0;
+        this.velY = 0;
         startX = e.clientX;
-        lastStepX = e.clientX;
-        totalMove = 0;
-        this.stage.classList.add("dragging");
-        try { this.stage.setPointerCapture(e.pointerId); } catch {}
+        startY = e.clientY;
+        moved = 0;
+        dom.style.cursor = "grabbing";
+        try { dom.setPointerCapture(e.pointerId); } catch {}
       });
 
-      this.stage.addEventListener("pointermove", (e) => {
-        const rect = this.stage.getBoundingClientRect();
-        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+      dom.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Two-finger pinch zoom on mobile!
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist > 0) {
+            const delta = lastPinchDist - dist;
+            this.targetZoom = Math.max(2.6, Math.min(7.8, this.targetZoom + delta * 0.012));
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
+        const rect = dom.getBoundingClientRect();
+        this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
         if (dragging) {
-          const dx = e.clientX - lastStepX;
-          totalMove += Math.abs(e.clientX - startX);
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          moved += Math.hypot(dx, dy);
           startX = e.clientX;
-
-          this.targetTiltY = Math.max(-14, Math.min(14, dx * 0.22));
-          this.targetTiltX = Math.max(-8, Math.min(8, -ny * 5));
-
-          if (Math.abs(dx) >= 78) {
-            const dir = dx < 0 ? 1 : -1;
-            lastStepX = e.clientX;
-            this.stepView(dir);
-          }
+          startY = e.clientY;
+          // Free 360° x 360° rotation with smooth momentum!
+          this.targetRotY += dx * 0.0095;
+          this.targetRotX += dy * 0.0095;
+          this.velY = dx * 0.0045;
+          this.velX = dy * 0.0045;
           if (this.tooltip) this.tooltip.classList.add("hidden");
         } else {
-          this.targetTiltY = nx * 6.5;
-          this.targetTiltX = -ny * 4.5;
-
-          if (this.tooltip && !e.target.closest(".abra-hotspot") && !e.target.closest(".abra-nav-arrow")) {
-            const part = this._findNearestPart(e.clientX, e.clientY);
-            if (part && PART_META[part]) {
-              const m = PART_META[part];
-              const lx = e.clientX - rect.left;
-              const ly = e.clientY - rect.top;
-              this.tooltip.innerHTML = `<strong>${m.icon} ${m.title}</strong><span>Tıkla ve kontrol et</span>`;
-              this.tooltip.style.left = `${Math.min(this.container.clientWidth - 235, Math.max(12, lx + 16))}px`;
-              this.tooltip.style.top = `${Math.max(12, ly - 16)}px`;
-              this.tooltip.classList.remove("hidden");
-            } else {
-              this.tooltip.classList.add("hidden");
-            }
-          }
+          this._updateHover(e.clientX - rect.left, e.clientY - rect.top);
         }
       });
 
-      const finishDrag = (e) => {
+      const endPointer = (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = 0;
         if (!dragging) return;
         dragging = false;
-        this.stage.classList.remove("dragging");
-        try { this.stage.releasePointerCapture(e.pointerId); } catch {}
-        this.targetTiltY = 0;
-        this.targetTiltX = 0;
-
-        if (totalMove < 10) {
-          const hit = this._findNearestPart(e.clientX, e.clientY);
+        dom.style.cursor = "grab";
+        try { dom.releasePointerCapture(e.pointerId); } catch {}
+        if (moved < 7) {
+          this.velX = 0;
+          this.velY = 0;
+          const rect = dom.getBoundingClientRect();
+          this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          const hit = this._pickPart();
           if (hit) this._selectPart(hit);
         }
       };
 
-      this.stage.addEventListener("pointerup", finishDrag);
-      this.stage.addEventListener("pointercancel", finishDrag);
+      dom.addEventListener("pointerup", endPointer);
+      dom.addEventListener("pointercancel", endPointer);
 
-      this.stage.addEventListener("pointerleave", () => {
-        if (!dragging) {
-          this.targetTiltX = 0;
-          this.targetTiltY = 0;
-        }
+      dom.addEventListener("pointerleave", () => {
         if (this.tooltip) this.tooltip.classList.add("hidden");
       });
 
-      this.stage.addEventListener("dblclick", (e) => {
-        if (e.target.closest(".abra-hotspot") || e.target.closest(".abra-nav-arrow")) return;
-        this.targetZoom = 1.0;
-        this.targetPanY = 0;
+      dom.addEventListener("dblclick", () => {
+        this.setCameraPreset("front");
       });
 
-      this.stage.addEventListener("wheel", (e) => {
+      dom.addEventListener("wheel", (e) => {
         e.preventDefault();
-        const next = this.targetZoom - e.deltaY * 0.0012;
-        this.targetZoom = Math.max(0.84, Math.min(1.62, next));
-        if (this.targetZoom <= 1.02) this.targetPanY = 0;
+        this.targetZoom = Math.max(2.6, Math.min(7.8, this.targetZoom + e.deltaY * 0.0038));
       }, { passive: false });
+
+      window.addEventListener("resize", () => this.resize());
     }
 
-    resize() {}
+    resize() {
+      if (!this.container || !this.renderer) return;
+      const w = Math.max(240, this.container.clientWidth || 720);
+      const h = Math.max(220, this.container.clientHeight || 520);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+    }
+
+    _pickPart() {
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hits = this.raycaster.intersectObjects(this.interactives, false);
+      return hits.length > 0 ? (hits[0].object.userData.partKey || null) : null;
+    }
+
+    _updateHover(lx, ly) {
+      const part = this._pickPart();
+      this.renderer.domElement.style.cursor = part ? "pointer" : "grab";
+      if (this.tooltip) {
+        if (part && PART_META[part]) {
+          const m = PART_META[part];
+          this.tooltip.innerHTML = `<strong>${m.icon} ${m.title}</strong><span>Tıkla ve kontrol et</span>`;
+          this.tooltip.style.left = `${Math.min(this.container.clientWidth - 235, Math.max(12, lx + 16))}px`;
+          this.tooltip.style.top = `${Math.max(12, ly - 16)}px`;
+          this.tooltip.classList.remove("hidden");
+        } else {
+          this.tooltip.classList.add("hidden");
+        }
+      }
+    }
 
     setCameraPreset(preset) {
-      this._stopSpin();
-      this.targetPanY = 0;
-      this.targetZoom = 1.0;
-
-      if (preset === "spin") {
-        this.autoSpin = true;
-        this.stepView(1);
-        this.spinTimer = setInterval(() => {
-          if (this.autoSpin) this.stepView(1);
-        }, 2100);
-        return;
+      this.autoSpin = false;
+      this.velX = 0;
+      this.velY = 0;
+      if (preset === "front") { this.targetRotY = -0.36;          this.targetRotX =  0.28; this.targetZoom = 5.10; }
+      if (preset === "left")  { this.targetRotY =  0.72;          this.targetRotX =  0.26; this.targetZoom = 4.95; }
+      if (preset === "right") { this.targetRotY = -0.78;          this.targetRotX =  0.26; this.targetZoom = 4.95; }
+      if (preset === "fans" || preset === "bottom") {
+        this.targetRotY = 0.0; this.targetRotX = -1.48; this.targetZoom = 4.45;
       }
-
-      if (preset === "kb") {
-        this.targetZoom = 1.24;
-        this.targetPanY = -12;
-        this._renderView(0, true);
-        return;
-      }
-
-      if (preset === "fans" || preset === "rear" || preset === "bottom") {
-        this.targetZoom = 1.04;
-        this._renderView(2, true);
-        return;
-      }
-
-      const map = { front: 0, right: 1, bottom: 2, lid: 3, left: 4 };
-      const idx = map[preset];
-      if (typeof idx === "number") {
-        this._renderView(idx, true);
-      }
+      if (preset === "kb")    { this.targetRotY =  0.0;           this.targetRotX =  0.94; this.targetZoom = 3.95; }
+      if (preset === "rear")  { this.targetRotY =  Math.PI;       this.targetRotX =  0.12; this.targetZoom = 4.65; }
+      if (preset === "lid")   { this.targetRotY =  Math.PI - 0.36;this.targetRotX =  0.22; this.targetZoom = 4.95; }
+      if (preset === "spin")  { this.autoSpin = true; this.targetRotX = 0.24; this.targetZoom = 5.15; }
     }
 
     setFanModeVisual(mode) {
       const m = String(mode || "gaming").toLowerCase();
       this.fanMode = m;
       let col = "#00e664";
-      if (m === "office") col = "#38bdf8";
-      else if (m === "turbo") col = "#ff4d6d";
-      this.glowColor = col;
-      this.stage.style.setProperty("--abra-glow", col);
-      this.stage.dataset.fanMode = m;
+      if (m === "office") { this.fanSpeed = 0.11; col = "#38bdf8"; }
+      else if (m === "turbo") { this.fanSpeed = 0.68; col = "#ff4d6d"; }
+      else { this.fanSpeed = 0.28; col = "#00e664"; }
+      if (this.wrapper) {
+        this.wrapper.style.setProperty("--abra-glow", col);
+        this.wrapper.dataset.fanMode = m;
+      }
     }
 
     setKeyboardRgbVisual(hex) {
       if (!hex) return;
-      this.glowColor = hex;
-      this.stage.style.setProperty("--abra-glow", hex);
+      this.rgbColor = hex;
+      this._renderDeckWithRgb(hex);
+      if (this.wrapper) this.wrapper.style.setProperty("--abra-glow", hex);
     }
 
     updateLiveState(st) {
       Object.assign(this.screenState, st || {});
-      const br = typeof this.screenState.brightness === "number" ? this.screenState.brightness : 92;
-      const factor = br < 55 ? Math.max(0.72, 0.72 + (br / 55) * 0.28) : 1.0;
-      if (this.imgEl) {
-        this.imgEl.style.filter = `drop-shadow(0 26px 36px rgba(0, 0, 0, 0.82)) brightness(${factor.toFixed(2)})`;
-      }
+      this._refreshScreen();
     }
 
     _animate() {
       requestAnimationFrame(() => this._animate());
-      this.tiltX += (this.targetTiltX - this.tiltX) * 0.12;
-      this.tiltY += (this.targetTiltY - this.tiltY) * 0.12;
-      this.zoom += (this.targetZoom - this.zoom) * 0.13;
-      this.panY += (this.targetPanY - this.panY) * 0.13;
 
-      if (this.tiltLayer) {
-        this.tiltLayer.style.transform =
-          `perspective(1100px) translateY(${this.panY.toFixed(2)}%) scale(${this.zoom.toFixed(4)}) rotateX(${this.tiltX.toFixed(2)}deg) rotateY(${this.tiltY.toFixed(2)}deg)`;
+      if (this.autoSpin) {
+        this.targetRotY += 0.009;
+      } else if (Math.abs(this.velY) > 0.0002 || Math.abs(this.velX) > 0.0002) {
+        this.targetRotY += this.velY;
+        this.targetRotX += this.velX;
+        this.velY *= 0.91;
+        this.velX *= 0.91;
       }
+
+      this.rotY += (this.targetRotY - this.rotY) * 0.12;
+      this.rotX += (this.targetRotX - this.rotX) * 0.12;
+      this.zoom += (this.targetZoom - this.zoom) * 0.12;
+
+      this.pivot.rotation.y = this.rotY;
+      this.pivot.rotation.x = this.rotX;
+      this.camera.position.z = this.zoom;
+
+      this.fans.forEach((f, idx) => {
+        f.rotation.y += idx === 0 ? this.fanSpeed : -this.fanSpeed;
+      });
+
+      this.renderer.render(this.scene, this.camera);
+      this._updatePinsProjection();
     }
   }
 

@@ -171,7 +171,8 @@ body {
   position: relative;
 }
 
-/* ===== REAL-PHOTO 360° TURNTABLE & INTERACTIVE HOTSPOTS ===== */
+/* ===== REAL-PHOTO 360° 3D STAGE & INTERACTIVE HOTSPOTS ===== */
+.abra-3d-wrap,
 .abra-photo-stage {
   --abra-glow: var(--green);
   --abra-pad-x: 108px;
@@ -186,6 +187,8 @@ body {
   align-items: center;
   justify-content: center;
 }
+.abra-3d-wrap[data-fan-mode="turbo"] .abra-studio-glow { opacity: 0.25; }
+.abra-3d-wrap[data-fan-mode="turbo"] .abra-hs-pulse { animation-duration: 1.25s; }
 .abra-photo-stage.dragging { cursor: grabbing; }
 
 .abra-studio-glow {
