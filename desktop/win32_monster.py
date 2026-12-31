@@ -803,43 +803,56 @@ def set_laptop_keyboard_rgb(patch: dict[str, Any]) -> dict[str, Any]:
 
 def setup_silent_admin_task(on_elevated_spawned: Any = None) -> dict[str, Any]:
     """Official Windows Task Scheduler (RunLevel Highest) ONE-TIME PERMANENT setup:
-    - Uses Register-ScheduledTask with AllowStartIfOnBatteries + DontStopIfGoingOnBatteries + no time limit!
-    - Updates Desktop shortcut so opening Meleven Driver NEVER prompts UAC ever again.
+    - Uses exact DOMAIN\\User identity + Parallel instances (so re-opening shortcut ALWAYS opens UI!)
+    - Battery-safe (AllowStartIfOnBatteries + DontStopIfGoingOnBatteries + no time limit)
+    - Always keeps Desktop shortcut pointing to MelevenDriver.vbs (automatic fallback so app NEVER fails to open!)
     - Immediately starts the elevated server on port 47110 so the open UI switches to 'EC Aktif' in ~1.5s!
     """
     import tempfile as _tf
     root_dir = Path(__file__).parent.parent.resolve()
     main_py = (root_dir / "desktop" / "main.py").resolve()
+    vbs_path = (root_dir / "MelevenDriver.vbs").resolve()
     pyw = Path(sys.executable).with_name("pythonw.exe")
     exe = str(pyw) if pyw.exists() else sys.executable
     ico = root_dir / "meleven.ico"
-    cur_user = os.environ.get("USERNAME") or ""
+    log_file = Path(_tf.gettempdir()) / "meleven_setup_admin.log"
 
     ps_lines = [
-        "$ErrorActionPreference = 'SilentlyContinue'",
+        "$ErrorActionPreference = 'Continue'",
+        f"$logFile = '{log_file}'",
         f"$exe = '{exe}'",
         f"$mainPy = '{main_py}'",
+        f"$vbsPath = '{vbs_path}'",
         f"$rootDir = '{root_dir}'",
         "$taskName = 'MelevenDriverM11-Admin'",
+        "$curUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name",
         '$argsFull = "`"$mainPy`" --port 47110 --wait-port"',
         '$argsBg   = "`"$mainPy`" --port 47110 --no-browser --wait-port"',
-        "$act = New-ScheduledTaskAction -Execute $exe -Argument $argsFull -WorkingDirectory $rootDir",
-        "$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew",
-        f"$prin = New-ScheduledTaskPrincipal -UserId '{cur_user}' -LogonType Interactive -RunLevel Highest",
-        "Register-ScheduledTask -TaskName $taskName -Action $act -Settings $set -Principal $prin -Force | Out-Null",
+        "try {",
+        "  $act = New-ScheduledTaskAction -Execute $exe -Argument $argsFull -WorkingDirectory $rootDir",
+        "  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances Parallel",
+        "  $prin = New-ScheduledTaskPrincipal -UserId $curUser -LogonType Interactive -RunLevel Highest",
+        "  Register-ScheduledTask -TaskName $taskName -Action $act -Settings $set -Principal $prin -Force -ErrorAction Stop | Out-Null",
+        "  Set-Content -Path $logFile -Value \"OK_PS user=$curUser\" -Encoding UTF8",
+        "} catch {",
+        "  $err1 = $_.Exception.Message",
+        "  & schtasks.exe /Create /F /RL HIGHEST /SC ONLOGON /TN $taskName /TR \"`\"$exe`\" `\"$mainPy`\" --port 47110 --wait-port\" | Out-Null",
+        "  Set-Content -Path $logFile -Value \"FALLBACK_SCHTASKS rc=$LASTEXITCODE err=$err1 user=$curUser\" -Encoding UTF8",
+        "}",
         "$desk = [Environment]::GetFolderPath('Desktop')",
-        "$lnk = Join-Path $desk 'Meleven driver (M11).lnk'",
-        "$ws = New-Object -ComObject WScript.Shell",
-        "$s = $ws.CreateShortcut($lnk)",
-        "$s.TargetPath = 'schtasks.exe'",
-        '$s.Arguments = \'/run /tn "MelevenDriverM11-Admin"\'',
-        "$s.WorkingDirectory = $rootDir",
-        "$s.WindowStyle = 7",
+        "if ($desk) {",
+        "  $lnk = Join-Path $desk 'Meleven driver (M11).lnk'",
+        "  $ws = New-Object -ComObject WScript.Shell",
+        "  $s = $ws.CreateShortcut($lnk)",
+        "  $s.TargetPath = 'wscript.exe'",
+        '  $s.Arguments = "`"$vbsPath`""',
+        "  $s.WorkingDirectory = $rootDir",
     ]
     if ico.exists():
-        ps_lines.append(f"$s.IconLocation = '{ico}'")
+        ps_lines.append(f"  $s.IconLocation = '{ico}'")
     ps_lines.extend([
-        "$s.Save()",
+        "  $s.Save()",
+        "}",
         "Start-Process -FilePath $exe -ArgumentList $argsBg -WorkingDirectory $rootDir -WindowStyle Hidden",
     ])
 
