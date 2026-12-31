@@ -6,7 +6,7 @@
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
   <meta name="color-scheme" content="dark" />
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css?v=1740" />
+  <link rel="stylesheet" href="/style.css?v=1750" />
 </head>
 <body>
   <div class="shell">
@@ -35,6 +35,8 @@
       <div class="top-right">
         <div class="telemetry-pill" title="Canlı Sistem Durumu">
           <span>CPU <strong id="topCpu" class="t-green">--%</strong></span>
+          <span class="t-sep"></span>
+          <span>🌡️ <strong id="topTemp" class="t-green">--°C</strong></span>
           <span class="t-sep"></span>
           <span>RAM <strong id="topRam">--%</strong></span>
           <span class="t-sep"></span>
@@ -109,6 +111,42 @@
               <button class="part-chip" data-part="power" data-cam="rear" type="button">🔋 Pil &amp; Güç</button>
               <button class="part-chip" data-part="ports" data-cam="rear" type="button">📡 Portlar &amp; Ağ</button>
               <button class="part-chip" data-part="chassis" data-cam="lid" type="button">⚡ Sistem Özeti</button>
+            </div>
+          </div>
+
+          <!-- LIVE HARDWARE TEMPERATURES & GRAPH -->
+          <div class="card" id="tempMonitorCard">
+            <div class="row" style="margin-bottom:8px;">
+              <div class="kicker" style="margin:0;">🌡️ CANLI SICAKLIK MONİTÖRÜ</div>
+              <span id="tempOverallPill" class="ver-pill">Ölçülüyor...</span>
+            </div>
+            <div class="temp-grid">
+              <div class="temp-box">
+                <div class="temp-k">İŞLEMCİ (CPU)</div>
+                <div id="tmpCpuVal" class="temp-v">--°C</div>
+                <div class="temp-bar"><i id="tmpCpuBar" style="width:0%;"></i></div>
+                <div id="tmpCpuSub" class="temp-s">Sensör bekleniyor</div>
+              </div>
+              <div class="temp-box">
+                <div class="temp-k">EKRAN KARTI (GPU)</div>
+                <div id="tmpGpuVal" class="temp-v">--°C</div>
+                <div class="temp-bar"><i id="tmpGpuBar" style="width:0%;"></i></div>
+                <div id="tmpGpuSub" class="temp-s">RTX GPU</div>
+              </div>
+              <div class="temp-box">
+                <div id="tmpThirdLbl" class="temp-k">ANAKART / SSD</div>
+                <div id="tmpThirdVal" class="temp-v">--°C</div>
+                <div class="temp-bar"><i id="tmpThirdBar" style="width:0%;"></i></div>
+                <div id="tmpThirdSub" class="temp-s">Termal Bölge</div>
+              </div>
+            </div>
+            <div class="temp-chart-wrap">
+              <svg id="tempSparkSvg" viewBox="0 0 280 46" preserveAspectRatio="none"></svg>
+              <div class="temp-chart-leg">
+                <span><i style="background:#00e664;"></i>CPU</span>
+                <span><i style="background:#38bdf8;"></i>GPU</span>
+                <span id="tmpFanRpmMini" style="margin-left:auto;color:var(--sec);"></span>
+              </div>
             </div>
           </div>
 
@@ -291,7 +329,7 @@
   </div>
 
   <script src="/three.min.js"></script>
-  <script src="/abra3d.js?v=1740"></script>
-  <script src="/app.js?v=1740"></script>
+  <script src="/abra3d.js?v=1750"></script>
+  <script src="/app.js?v=1750"></script>
 </body>
 </html>

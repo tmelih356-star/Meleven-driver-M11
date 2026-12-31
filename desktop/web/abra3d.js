@@ -922,6 +922,13 @@
         const pills = [];
         pills.push(`<span class="lh-pill" style="border-color:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : 'rgba(255,255,255,0.14)'};"><i style="background:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : '#444'};"></i>Klavye ${this.rgbPower && this.rgbBrightness > 0 ? `${Math.round(this.rgbBrightness * 25)}%` : "Kapalı"}</span>`);
         if (m.refreshHz) pills.push(`<span class="lh-pill">${m.refreshHz}Hz · %${m.brightness ?? 85}</span>`);
+        if (m.cpuTempC != null || m.gpuTempC != null) {
+          const cT = m.cpuTempC != null ? `CPU ${Math.round(m.cpuTempC)}°C` : "";
+          const gT = m.gpuTempC != null ? `GPU ${Math.round(m.gpuTempC)}°C` : "";
+          const mxT = Math.max(Number(m.cpuTempC || 0), Number(m.gpuTempC || 0));
+          const tCls = mxT >= 85 ? "warn" : (mxT >= 72 ? "warn" : "hot");
+          pills.push(`<span class="lh-pill ${tCls} clickable" data-hud-part="fans">🌡️ ${[cT, gT].filter(Boolean).join(" · ")}</span>`);
+        }
         if (typeof m.volume === "number") pills.push(`<span class="lh-pill">${m.muted ? "🔇 Sessiz" : `🔊 %${m.volume}`}</span>`);
         if (typeof m.portsOccupied === "number") {
           pills.push(`<span class="lh-pill hot clickable" data-hud-part="ports">🔌 ${m.portsOccupied} Port Takılı</span>`);

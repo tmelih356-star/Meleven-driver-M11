@@ -369,6 +369,11 @@ try {
   foreach ($o in $s2.Get()) { $brMethod = $o; break }
 } catch {}
 
+$ssdTick = 0
+$tzTick = 0
+$lastTzOut = ''
+$lastSsdOut = ''
+
 function Read-EcByte([int]$addr) {
   if (-not $ec) { return -1 }
   try {
@@ -411,7 +416,43 @@ while ($line = [Console]::In.ReadLine()) {
       $vals = foreach ($a in $addrs) { Read-EcByte $a }
       $ecOut = ($vals -join ',')
     }
-    [Console]::Out.WriteLine("$b|$ecOut")
+    if (($tzTick % 2) -eq 0) {
+      try {
+        $tzVals = @()
+        $rows = Get-CimInstance -Namespace root\CIMV2 -ClassName Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue
+        foreach ($tz in $rows) {
+          $hp = [double]$tz.HighPrecisionTemperature
+          $tp = [double]$tz.Temperature
+          $c = -1
+          if ($hp -gt 2731 -and $hp -lt 4000) { $c = [math]::Round(($hp / 10.0) - 273.15, 1) }
+          elseif ($tp -gt 273 -and $tp -lt 400) { $c = [math]::Round($tp - 273.15, 1) }
+          if ($c -ge 15 -and $c -le 115) { $tzVals += $c.ToString([System.Globalization.CultureInfo]::InvariantCulture) }
+        }
+        if ($tzVals.Count -eq 0) {
+          $arows = Get-CimInstance -Namespace root\WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue
+          foreach ($tz in $arows) {
+            $ct = [double]$tz.CurrentTemperature
+            if ($ct -gt 2731 -and $ct -lt 4000) {
+              $c = [math]::Round(($ct / 10.0) - 273.15, 1)
+              if ($c -ge 15 -and $c -le 115) { $tzVals += $c.ToString([System.Globalization.CultureInfo]::InvariantCulture) }
+            }
+          }
+        }
+        if ($tzVals.Count -gt 0) { $lastTzOut = ($tzVals -join ',') }
+      } catch {}
+    }
+    $tzTick++
+    if (($ssdTick % 12) -eq 0) {
+      try {
+        $srows = Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue }
+        foreach ($o in $srows) {
+          $st = [int]$o.Temperature
+          if ($st -ge 10 -and $st -le 95) { $lastSsdOut = "$st"; break }
+        }
+      } catch {}
+    }
+    $ssdTick++
+    [Console]::Out.WriteLine("$b|$ecOut|$lastTzOut|$lastSsdOut")
   }
   elseif ($line.StartsWith('BR ')) {
     $v = [int]$line.Substring(3).Trim()
@@ -1030,6 +1071,7 @@ _mirror_lock = _threading.Lock()
 _mirror_bg_started = False
 _mirror_bg_brightness: int | None = None
 _mirror_bg_ec: dict[str, Any] = {}
+_mirror_bg_temps: dict[str, Any] = {}
 _last_reg_kbd_sig: str = ""
 _last_reg_fan_sig: str = ""
 
@@ -1248,11 +1290,42 @@ def _mirror_bg_loop() -> None:
 
             out = _wmi_exec("POLL")
             if "|" in out:
-                b_str, ec_str = out.split("|", 1)
+                segs = out.split("|")
+                b_str = segs[0] if len(segs) > 0 else ""
+                ec_str = segs[1] if len(segs) > 1 else ""
+                tz_str = segs[2] if len(segs) > 2 else ""
+                ssd_str = segs[3] if len(segs) > 3 else ""
+
                 if b_str.strip().isdigit():
                     b_val = int(b_str.strip())
                     if 0 <= b_val <= 100:
                         _mirror_bg_brightness = b_val
+
+                # Parse live ACPI Thermal Zones (works EVEN WITHOUT Admin!) + NVMe SSD temp
+                tz_floats: list[float] = []
+                for tok in tz_str.split(","):
+                    t = tok.strip()
+                    if t:
+                        try:
+                            fv = float(t)
+                            if 15.0 <= fv <= 115.0:
+                                tz_floats.append(fv)
+                        except ValueError:
+                            pass
+                ssd_c_val: float | None = None
+                if ssd_str.strip().isdigit():
+                    sv = float(ssd_str.strip())
+                    if 10.0 <= sv <= 95.0:
+                        ssd_c_val = sv
+                if tz_floats or ssd_c_val is not None:
+                    with _mirror_lock:
+                        _mirror_bg_temps = {
+                            "acpiCpuC": tz_floats[0] if len(tz_floats) >= 1 else None,
+                            "acpiBoardC": tz_floats[1] if len(tz_floats) >= 2 else (tz_floats[0] if tz_floats else None),
+                            "ssdC": ssd_c_val,
+                            "ts": time.monotonic(),
+                        }
+
                 nums = [int(x) for x in ec_str.split(",") if x.strip().lstrip("-").isdigit()]
                 if len(nums) >= 11 and nums[0] >= 0:
                     v751, v78c, r50, g50, b50, v768, f1h, f1l, f2h, f2l, ctemp = nums[:11]
@@ -1423,11 +1496,40 @@ def _diff_and_record_changes(cur: dict[str, Any]) -> None:
         for name in sorted(p_bt - c_bt):
             _record_pc_change("🔵", "Bluetooth Koptu", name, "ports")
 
+        # High-temperature warning with hysteresis (fires once on crossing >=88°C, resets below 82°C)
+        p_hot = bool(prev.get("highTempAlert", False))
+        c_hot = bool(cur.get("highTempAlert", False))
+        if c_hot and not p_hot:
+            _record_pc_change("🔥", "Yüksek Sıcaklık Uyarısı", str(cur.get("highTempText") or "Turbo Fan önerilir"), "fans")
+
+
+def get_temperatures_snapshot(force_gpu: bool = False) -> dict[str, Any]:
+    """Return full real-time CPU, GPU, Board/ACPI & SSD temperatures + session peaks & chart history."""
+    from win32_temps import build_thermal_snapshot
+
+    _ensure_mirror_bg()
+    now_m = time.monotonic()
+    with _mirror_lock:
+        ec_snap = dict(_mirror_bg_ec)
+        bg_t = dict(_mirror_bg_temps)
+    ec_fresh = bool(ec_snap) and (now_m - float(ec_snap.get("ts", 0))) < 8.0
+    tz_fresh = bool(bg_t) and (now_m - float(bg_t.get("ts", 0))) < 12.0
+    return build_thermal_snapshot(
+        ec_cpu_c=ec_snap.get("cpuTempC") if ec_fresh else None,
+        acpi_cpu_c=bg_t.get("acpiCpuC") if tz_fresh else None,
+        acpi_board_c=bg_t.get("acpiBoardC") if tz_fresh else None,
+        ssd_c=bg_t.get("ssdC") if tz_fresh else None,
+        fan_cpu_rpm=ec_snap.get("cpuFanRpm") if ec_fresh else None,
+        fan_gpu_rpm=ec_snap.get("gpuFanRpm") if ec_fresh else None,
+        force_gpu=force_gpu,
+    )
+
 
 def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
-    """Ultra-fast (<5ms, 0 subprocess spawns) two-way physical hardware state mirror + live port & change tracker."""
+    """Ultra-fast (<5ms, 0 subprocess spawns) two-way physical hardware state mirror + live port, temp & change tracker."""
     global _last_reg_kbd_sig, _last_reg_fan_sig, _current_fan_mode, _last_mirror_poll_ts
     from win32_ports import get_cached_pc_ports
+    from win32_temps import build_thermal_snapshot
 
     now_m = time.monotonic()
     _last_mirror_poll_ts = now_m
@@ -1445,8 +1547,18 @@ def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
     with _mirror_lock:
         ec_snap = dict(_mirror_bg_ec)
         bg_br = _mirror_bg_brightness
+        bg_t = dict(_mirror_bg_temps)
 
     ec_fresh = bool(ec_snap) and (now_m - float(ec_snap.get("ts", 0))) < 5.0
+    tz_fresh = bool(bg_t) and (now_m - float(bg_t.get("ts", 0))) < 12.0
+    temps = build_thermal_snapshot(
+        ec_cpu_c=ec_snap.get("cpuTempC") if ec_fresh else None,
+        acpi_cpu_c=bg_t.get("acpiCpuC") if tz_fresh else None,
+        acpi_board_c=bg_t.get("acpiBoardC") if tz_fresh else None,
+        ssd_c=bg_t.get("ssdC") if tz_fresh else None,
+        fan_cpu_rpm=ec_snap.get("cpuFanRpm") if ec_fresh else None,
+        fan_gpu_rpm=ec_snap.get("gpuFanRpm") if ec_fresh else None,
+    )
 
     # 1. Two-way Physical Keyboard RGB & Brightness Sync (EC primary when Admin + Registry instant fallback!)
     kbd_grace = (now_m - _last_app_kbd_write_ts) < 1.8
@@ -1494,6 +1606,14 @@ def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
     usb_devs = ports.get("usbDevices") or []
     bt_devs = ports.get("bluetoothDevices") or []
 
+    # Hysteresis for high-temp alert
+    prev_hot = bool((_prev_mirror_state or {}).get("highTempAlert", False))
+    cpu_t_val = temps.get("cpuC")
+    gpu_t_val = temps.get("gpuC")
+    max_now = max([v for v in (cpu_t_val, gpu_t_val) if v is not None] or [0])
+    high_alert = (max_now >= 88) or (prev_hot and max_now >= 82)
+    hot_txt = f"CPU {round(cpu_t_val)}°C" if (cpu_t_val is not None and cpu_t_val >= 88) else (f"GPU {round(gpu_t_val)}°C" if (gpu_t_val is not None and gpu_t_val >= 88) else "")
+
     _diff_and_record_changes({
         "fanMode": fan_mode,
         "laptopKbd": dict(_current_laptop_kbd),
@@ -1515,6 +1635,8 @@ def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
         "usbMap": {u["id"]: f"{u['name']} ({u['portLabel']})" for u in usb_devs},
         "portLeds": dict(ports.get("leds") or {}),
         "btNames": [b["name"] for b in bt_devs],
+        "highTempAlert": high_alert,
+        "highTempText": f"{hot_txt} — Turbo Fan önerilir!" if hot_txt else "",
     })
 
     with _change_lock:
@@ -1546,7 +1668,11 @@ def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
         "fanMode": fan_mode,
         "cpuFanRpm": ec_snap.get("cpuFanRpm") if ec_fresh else None,
         "gpuFanRpm": ec_snap.get("gpuFanRpm") if ec_fresh else None,
-        "cpuTempC": ec_snap.get("cpuTempC") if ec_fresh else None,
+        "cpuTempC": temps.get("cpuC"),
+        "gpuTempC": temps.get("gpuC"),
+        "ssdTempC": temps.get("ssdC"),
+        "boardTempC": temps.get("boardC"),
+        "temps": temps,
         "laptopKbd": dict(_current_laptop_kbd),
         "winKeyLock": win_lock,
         "touchpadEnabled": tp_on,

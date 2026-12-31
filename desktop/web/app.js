@@ -225,10 +225,19 @@
     let bodyHtml = "";
     if (partKey === "fans") {
       const curMode = String(state.mirror.fanMode || (m.fan && m.fan.mode) || "gaming").toLowerCase();
+      const tNow = state.mirror.temps || {};
+      const tempStrip = (tNow.cpuC != null || tNow.gpuC != null)
+        ? `<div id="popTempStrip" style="display:flex;gap:8px;padding:6px 9px;border-radius:10px;background:rgba(var(--accent-rgb),0.08);border:1px solid rgba(var(--accent-rgb),0.26);font-size:11px;font-weight:800;">
+             <span>🌡️ CPU <strong style="color:${(tNow.cpuStatus && tNow.cpuStatus.color) || 'var(--green-2)'};">${tNow.cpuC != null ? `${Math.round(tNow.cpuC)}°C` : "--"}</strong></span>
+             <span style="opacity:0.35;">|</span>
+             <span>GPU <strong style="color:${(tNow.gpuStatus && tNow.gpuStatus.color) || '#38bdf8'};">${tNow.gpuC != null ? `${Math.round(tNow.gpuC)}°C` : "--"}</strong></span>
+           </div>`
+        : "";
       const rpmLine = state.mirror.isAdmin
-        ? `<div id="popRpmTxt" style="font-size:10.5px;color:var(--green-2);font-weight:800;">🛡️ EC Aktif${state.mirror.cpuFanRpm != null ? ` · CPU ${state.mirror.cpuFanRpm} / GPU ${state.mirror.gpuFanRpm ?? 0} RPM` : ""}${state.mirror.cpuTempC ? ` · ${state.mirror.cpuTempC}°C` : ""}</div>`
+        ? `<div id="popRpmTxt" style="font-size:10.5px;color:var(--green-2);font-weight:800;">🛡️ EC Aktif${state.mirror.cpuFanRpm != null ? ` · CPU ${state.mirror.cpuFanRpm} / GPU ${state.mirror.gpuFanRpm ?? 0} RPM` : ""}</div>`
         : `<button id="popBtnElev" class="btn btn-sm" style="border-color:rgba(245,158,11,0.55);color:#fbbf24;">⚠️ Fiziksel Fan/LED için Yetki Aç</button>`;
       bodyHtml = `
+        ${tempStrip}
         ${rpmLine}
         <div class="grid3">
           <button class="btn btn-sm ${curMode === "office" ? "btn-primary" : ""}" data-pfan="office">🍃 Ofis</button>
@@ -587,8 +596,15 @@
     if (partKey === "fans") {
       const curMode = String(state.mirror.fanMode || (m.fan && m.fan.mode) || "gaming").toLowerCase();
       const cpuLim = (m.fan && m.fan.cpuMaxPct) ?? 100;
+      const tNow = state.mirror.temps || {};
+      const fanTempRow = `
+        <div id="fanPanelTemps" class="tog-row" style="margin-bottom:9px;">
+          <span>🌡️ Anlık Sıcaklık</span>
+          <strong style="font-size:11.5px;">CPU <span style="color:${(tNow.cpuStatus && tNow.cpuStatus.color) || 'var(--green-2)'};">${tNow.cpuC != null ? `${Math.round(tNow.cpuC)}°C` : "--"}</span> · GPU <span style="color:${(tNow.gpuStatus && tNow.gpuStatus.color) || '#38bdf8'};">${tNow.gpuC != null ? `${Math.round(tNow.gpuC)}°C` : "--"}</span></strong>
+        </div>`;
       body.innerHTML = `
         ${adminBannerHtml()}
+        ${fanTempRow}
         <div class="grid3" style="margin-bottom:10px;">
           <button class="btn ${curMode === "office" ? "btn-primary" : ""}" data-fan="office">🍃 Ofis (Sessiz)</button>
           <button class="btn ${curMode === "gaming" || curMode === "auto" ? "btn-primary" : ""}" data-fan="gaming">🎮 Oyun</button>
@@ -1190,6 +1206,124 @@
       </div>`;
   }
 
+  // ===== LIVE HARDWARE TEMPERATURE RENDERER =====
+  function paintTemperatures(t) {
+    if (!t || !t.ok) return;
+    const cpuC = t.cpuC != null ? Math.round(t.cpuC) : null;
+    const gpuC = t.gpuC != null ? Math.round(t.gpuC) : null;
+    const cCol = (t.cpuStatus && t.cpuStatus.color) || "#00e664";
+    const gCol = (t.gpuStatus && t.gpuStatus.color) || "#38bdf8";
+
+    // Topbar live pill
+    const topEl = $("topTemp");
+    if (topEl) {
+      if (cpuC != null && gpuC != null) topEl.textContent = `${cpuC}° / ${gpuC}°C`;
+      else if (cpuC != null) topEl.textContent = `${cpuC}°C`;
+      else if (gpuC != null) topEl.textContent = `${gpuC}°C`;
+      const mx = Math.max(cpuC ?? 0, gpuC ?? 0);
+      topEl.style.color = mx >= 85 ? "#ff4d6d" : (mx >= 72 ? "#f59e0b" : (mx > 0 && mx < 50 ? "#38bdf8" : "var(--green-2)"));
+    }
+
+    // Overall thermal status pill
+    const pill = $("tempOverallPill");
+    if (pill) {
+      const mx = Math.max(cpuC ?? 0, gpuC ?? 0);
+      if (mx <= 0) { pill.textContent = "Ölçülüyor..."; }
+      else if (mx >= 85) { pill.textContent = "🔥 Yüksek Isı"; pill.style.color = "#ff4d6d"; pill.style.borderColor = "rgba(255,77,109,0.55)"; }
+      else if (mx >= 72) { pill.textContent = "🟠 Sıcak"; pill.style.color = "#f59e0b"; pill.style.borderColor = "rgba(245,158,11,0.55)"; }
+      else if (mx < 50) { pill.textContent = "❄️ Serin"; pill.style.color = "#38bdf8"; pill.style.borderColor = "rgba(56,189,248,0.55)"; }
+      else { pill.textContent = "✅ Normal"; pill.style.color = "var(--green-2)"; pill.style.borderColor = "rgba(var(--accent-rgb),0.45)"; }
+    }
+
+    // Tile 1: CPU
+    if ($("tmpCpuVal")) {
+      $("tmpCpuVal").textContent = cpuC != null ? `${cpuC}°C` : "--°C";
+      $("tmpCpuVal").style.color = cCol;
+    }
+    if ($("tmpCpuBar")) {
+      $("tmpCpuBar").style.width = cpuC != null ? `${Math.max(5, Math.min(100, cpuC))}%` : "0%";
+      $("tmpCpuBar").style.background = cCol;
+    }
+    if ($("tmpCpuSub")) {
+      $("tmpCpuSub").textContent = t.cpuMaxC != null ? `Max ${Math.round(t.cpuMaxC)}°C · ${(t.cpuStatus && t.cpuStatus.label) || ""}` : (t.cpuSource || "Sensör bekleniyor");
+    }
+
+    // Tile 2: GPU
+    if ($("tmpGpuVal")) {
+      $("tmpGpuVal").textContent = gpuC != null ? `${gpuC}°C` : "--°C";
+      $("tmpGpuVal").style.color = gCol;
+    }
+    if ($("tmpGpuBar")) {
+      $("tmpGpuBar").style.width = gpuC != null ? `${Math.max(5, Math.min(100, gpuC))}%` : "0%";
+      $("tmpGpuBar").style.background = gCol;
+    }
+    if ($("tmpGpuSub")) {
+      const uTxt = typeof t.gpuUtilPct === "number" ? `%${t.gpuUtilPct} Yük` : "";
+      $("tmpGpuSub").textContent = t.gpuMaxC != null ? `Max ${Math.round(t.gpuMaxC)}°C${uTxt ? ` · ${uTxt}` : ""}` : (t.gpuName || "GPU");
+    }
+
+    // Tile 3: NVMe SSD (if available) or ACPI / Anakart thermal zone
+    const useSsd = t.ssdC != null;
+    const thirdC = useSsd ? Math.round(t.ssdC) : (t.boardC != null ? Math.round(t.boardC) : null);
+    const thirdSt = useSsd ? t.ssdStatus : t.boardStatus;
+    const t3Col = (thirdSt && thirdSt.color) || "#00e664";
+    if ($("tmpThirdLbl")) $("tmpThirdLbl").textContent = useSsd ? "NVMe SSD" : "ANAKART / EC";
+    if ($("tmpThirdVal")) {
+      $("tmpThirdVal").textContent = thirdC != null ? `${thirdC}°C` : "--°C";
+      $("tmpThirdVal").style.color = t3Col;
+    }
+    if ($("tmpThirdBar")) {
+      $("tmpThirdBar").style.width = thirdC != null ? `${Math.max(5, Math.min(100, thirdC))}%` : "0%";
+      $("tmpThirdBar").style.background = t3Col;
+    }
+    if ($("tmpThirdSub")) {
+      $("tmpThirdSub").textContent = (thirdSt && thirdSt.label) || (useSsd ? "Depolama" : "Termal Bölge");
+    }
+
+    // Fan RPM mini readout under chart
+    if ($("tmpFanRpmMini")) {
+      if (t.fanCpuRpm != null || t.fanGpuRpm != null) {
+        $("tmpFanRpmMini").textContent = `🌀 ${t.fanCpuRpm ?? 0} / ${t.fanGpuRpm ?? 0} RPM`;
+      } else {
+        $("tmpFanRpmMini").textContent = t.cpuSource || "";
+      }
+    }
+
+    // Sync Alt Fanlar panel temp row if open
+    const fRow = $("fanPanelTemps");
+    if (fRow) {
+      fRow.innerHTML = `<span>🌡️ Anlık Sıcaklık</span><strong style="font-size:11.5px;">CPU <span style="color:${cCol};">${cpuC != null ? `${cpuC}°C` : "--"}</span> · GPU <span style="color:${gCol};">${gpuC != null ? `${gpuC}°C` : "--"}</span></strong>`;
+    }
+
+    // Dual-line live SVG sparkline chart (CPU + GPU)
+    const svg = $("tempSparkSvg");
+    const hist = Array.isArray(t.history) ? t.history : [];
+    if (svg && hist.length >= 2) {
+      const W = 280, H = 44;
+      const toY = (v) => {
+        const clamped = Math.max(25, Math.min(100, Number(v)));
+        return (H - 4) - ((clamped - 25) / 75) * (H - 8);
+      };
+      const buildLine = (key) => {
+        const pts = [];
+        hist.forEach((pt, i) => {
+          if (pt[key] == null) return;
+          const x = (i / Math.max(1, hist.length - 1)) * W;
+          pts.push(`${x.toFixed(1)},${toY(pt[key]).toFixed(1)}`);
+        });
+        return pts.join(" ");
+      };
+      const cpuPts = buildLine("cpu");
+      const gpuPts = buildLine("gpu");
+      svg.innerHTML = `
+        <line x1="0" y1="${toY(80).toFixed(1)}" x2="${W}" y2="${toY(80).toFixed(1)}" stroke="rgba(255,77,109,0.22)" stroke-dasharray="3,3" stroke-width="1"/>
+        <line x1="0" y1="${toY(50).toFixed(1)}" x2="${W}" y2="${toY(50).toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        ${gpuPts ? `<polyline fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${gpuPts}"/>` : ""}
+        ${cpuPts ? `<polyline fill="none" stroke="${cCol}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" points="${cpuPts}"/>` : ""}
+      `;
+    }
+  }
+
   // ===== LIVE TELEMETRY & ULTRA-FAST PHYSICAL HARDWARE MIRROR =====
   function paintMetrics(cpu, ram, usedGb, totalGb, bat, plugged, batText, fanMode, wifiName, wifiSig, ip, uptime) {
     const fanTr = fanMode === "office" ? "Ofis" : (fanMode === "turbo" ? "Turbo" : "Oyun");
@@ -1240,6 +1374,7 @@
       state.mirror = m;
       state.viewer?.applyLiveMirror(m);
       updateAdminBadge();
+      if (m.temps) paintTemperatures(m.temps);
 
       if (prevAdmin !== m.isAdmin && (state.selectedPart === "fans" || state.selectedPart === "keyboard")) {
         renderPartControls(state.selectedPart);

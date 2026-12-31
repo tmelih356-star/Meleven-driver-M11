@@ -75,6 +75,7 @@ from win32_monster import (
     apply_monster_power_preset,
     get_live_mirror_snapshot,
     get_monster_snapshot,
+    get_temperatures_snapshot,
     launch_monster_control_center,
     relaunch_as_admin,
     set_battery_mode,
@@ -116,7 +117,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "17.2.0"
+APP_VERSION = "17.3.1"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -438,6 +439,11 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/system/ports":
             force_p = (qs.get("force") or ["0"])[0] == "1"
             self._send_json(get_cached_pc_ports(device_version=ENGINE.device_version, force=force_p))
+            return
+
+        if path == "/api/system/temperatures":
+            force_t = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(get_temperatures_snapshot(force_gpu=force_t))
             return
 
         if path == "/api/system/hardware-profile":

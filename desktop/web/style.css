@@ -736,6 +736,29 @@ input[type="checkbox"]:checked::after {
 .cf-title { font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cf-det { font-size: 10px; color: var(--green-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* LIVE HARDWARE TEMPERATURE MONITOR */
+.temp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 9px; }
+.temp-box {
+  padding: 9px 10px; border-radius: 13px;
+  background: rgba(6, 12, 10, 0.78); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.temp-k { font-size: 9px; font-weight: 900; color: var(--muted); letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temp-v { font-size: 18px; font-weight: 900; color: var(--green-2); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.temp-bar { width: 100%; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 2px 0; }
+.temp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--green); transition: width 0.35s ease, background 0.35s ease; }
+.temp-s { font-size: 9.5px; color: var(--sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temp-chart-wrap {
+  padding: 7px 9px 6px; border-radius: 12px;
+  background: rgba(5, 10, 8, 0.72); border: 1px solid var(--border);
+}
+#tempSparkSvg { width: 100%; height: 44px; display: block; }
+.temp-chart-leg {
+  display: flex; align-items: center; gap: 10px; margin-top: 4px;
+  font-size: 10px; font-weight: 800; color: var(--muted);
+}
+.temp-chart-leg i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+
 .color-swatches { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .swatch {
   width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);
