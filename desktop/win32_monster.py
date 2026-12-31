@@ -1281,7 +1281,7 @@ def _mirror_bg_loop() -> None:
       - Exact Monster EC registers (when Admin): 0x0751 (Fan/LED Mode), 0x078C (Kbd Power+Level 0..4),
         0x0769..0x076B (Kbd RGB 0..50), 0x0768 (WinLock status), Fan RPM & CPU Temp!
     """
-    global _mirror_bg_brightness, _mirror_bg_ec
+    global _mirror_bg_brightness, _mirror_bg_ec, _mirror_bg_temps
     while True:
         try:
             if (time.monotonic() - _last_mirror_poll_ts) > 10.0:
