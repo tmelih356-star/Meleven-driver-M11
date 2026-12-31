@@ -31,6 +31,11 @@
     monster: {},
     hwProfile: null,
     mirror: {},
+    ports: null,
+    lastChangeSeq: -1,
+    lastDeviceVersion: -1,
+    lastPortsSig: "",
+    toastTimer: 0,
     devices: [],
     customDrivers: [],
     devFilter: "all",
@@ -38,6 +43,143 @@
     camStream: null,
     viewer: null,
   };
+
+  async function loadPorts(force = false) {
+    try {
+      const p = await apiGet(`/api/system/ports${force ? "?force=1" : ""}`);
+      if (p && p.ok) {
+        state.ports = p;
+        state.lastPortsSig = p.signature || "";
+        if (state.selectedPart === "ports") renderPartControls("ports");
+        if (state.tab === "devices" && state.devFilter === "ports") renderPortsInDevicesTab();
+        if (activePopoverPart === "ports" && !$("abra3dPopover")?.classList.contains("hidden")) {
+          const popBody = $("abra3dPopover")?.querySelector(".abra-pop-body");
+          if (popBody) {
+            popBody.innerHTML = `${buildPortsHtml(true)}<div class="grid2" style="margin-top:4px;"><button id="popRefreshPorts" class="btn btn-primary btn-sm">↻ Portları Tara</button><button id="popPortsGuide" class="btn btn-sm">📖 Port Haritası</button></div>`;
+            $("popRefreshPorts")?.addEventListener("click", () => loadPorts(true));
+            $("popPortsGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("ports"); });
+          }
+        }
+      }
+    } catch {}
+  }
+
+  function buildPortsHtml(compact = false) {
+    const p = state.ports;
+    if (!p) {
+      return `<div style="font-size:11.5px;color:var(--sec);padding:6px 0;">🔍 Fiziksel portlar taranıyor...</div>`;
+    }
+    const usbs = Array.isArray(p.usbDevices) ? p.usbDevices : [];
+    const phys = Array.isArray(p.physicalPorts) ? p.physicalPorts : [];
+    const wired = phys.filter((x) => x.side !== "wireless");
+    const wireless = phys.filter((x) => x.side === "wireless");
+
+    if (compact) {
+      const activeWired = wired.filter((x) => x.occupied);
+      const usbRows = usbs.slice(0, 4).map((u) => `
+        <div class="port-row occupied">
+          <div class="port-main">
+            <div class="port-name">${u.icon || "🔌"} ${esc(u.name)}</div>
+            <div class="port-sub">${esc(u.portLabel)} · ${esc(u.vidPid || u.manufacturer)}</div>
+          </div>
+          <span class="port-badge on">● TAKILI</span>
+        </div>
+      `).join("");
+      const wiredRows = activeWired.slice(0, 3).map((w) => `
+        <div class="port-row occupied">
+          <div class="port-main">
+            <div class="port-name">${w.icon} ${esc(w.label)}</div>
+            <div class="port-sub">${esc(w.device)}</div>
+          </div>
+          <span class="port-badge on">● TAKILI</span>
+        </div>
+      `).join("");
+      const freeNames = wired.filter((x) => !x.occupied).map((x) => x.label.split(" ")[0]).join(", ");
+      return `
+        <div style="font-size:11px;color:var(--green-2);font-weight:800;">🔌 ${p.occupiedPhysical ?? (usbs.length + activeWired.length)} Fiziksel Port Dolu · ${usbs.length} USB Cihaz</div>
+        ${usbRows || `<div style="font-size:11px;color:var(--muted);">Harici USB cihaz takılı değil.</div>`}
+        ${wiredRows}
+        ${freeNames ? `<div style="font-size:10px;color:var(--muted);">Boş portlar: ${esc(freeNames)}</div>` : ""}
+      `;
+    }
+
+    const usbHtml = usbs.length
+      ? usbs.map((u) => `
+          <div class="port-row occupied clickable" data-jump-usb="${esc(u.category || "all")}">
+            <div class="port-main">
+              <div class="port-name">${u.icon || "🔌"} ${esc(u.name)}</div>
+              <div class="port-sub">${esc(u.portLabel)} · ${esc(u.speedHint || "USB")} · ${esc(u.vidPid || "")}</div>
+            </div>
+            <span class="port-badge on">● TAKILI</span>
+          </div>
+        `).join("")
+      : `<div class="port-row"><div class="port-main"><div class="port-name">Harici USB Portları</div><div class="port-sub">Takılı harici USB cihazı yok</div></div><span class="port-badge off">○ Boş</span></div>`;
+
+    const wiredHtml = wired.map((w) => `
+      <div class="port-row ${w.occupied ? "occupied" : ""}">
+        <div class="port-main">
+          <div class="port-name">${w.icon} ${esc(w.label)} <span style="font-weight:600;color:var(--muted);font-size:10px;">· ${esc(w.sideLabel)}</span></div>
+          <div class="port-sub">${esc(w.device)}</div>
+        </div>
+        <span class="port-badge ${w.occupied ? "on" : "off"}">${w.occupied ? "● TAKILI" : "○ Boş"}</span>
+      </div>
+    `).join("");
+
+    const wirelessHtml = wireless.map((w) => `
+      <div class="port-row ${w.occupied ? "occupied" : ""}">
+        <div class="port-main">
+          <div class="port-name">${w.icon} ${esc(w.label)}</div>
+          <div class="port-sub">${esc(w.device)}</div>
+        </div>
+        <span class="port-badge ${w.occupied ? "on" : "off"}">${w.occupied ? "● BAĞLI" : "○ Kapalı"}</span>
+      </div>
+    `).join("");
+
+    return `
+      <div class="port-section-lbl"><span>🔌 TAKILI USB PORTLARI (${usbs.length})</span><span style="color:var(--muted);font-weight:700;">${esc(p.scannedAt || "")}</span></div>
+      ${usbHtml}
+      <div class="port-section-lbl"><span>🖥️ ARKA &amp; YAN FİZİKSEL PORTLAR</span><span>${p.occupiedPhysical ?? 0} Dolu</span></div>
+      ${wiredHtml}
+      <div class="port-section-lbl"><span>📡 KABLOSUZ AĞ &amp; BLUETOOTH</span></div>
+      ${wirelessHtml}
+    `;
+  }
+
+  function showLiveChangeToast(ev) {
+    const toast = $("liveChangeToast");
+    if (!toast || !ev) return;
+    toast.innerHTML = `<span>${ev.icon || "⚡"}</span><strong>${esc(ev.title)}</strong><span>· ${esc(ev.detail)}</span>`;
+    toast.dataset.part = ev.part || "chassis";
+    toast.classList.remove("hidden");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+  }
+
+  function renderLiveChangeFeed(changes, newestSeq) {
+    const box = $("liveChangeFeed");
+    const pill = $("liveChangeCountPill");
+    if (!box) return;
+    if (!Array.isArray(changes) || !changes.length) return;
+    if (pill) pill.textContent = `${changes.length} Algılandı`;
+    box.innerHTML = changes.slice(0, 8).map((c, idx) => `
+      <div class="change-feed-row ${idx === 0 && c.seq === newestSeq ? "fresh" : ""}" data-cf-part="${esc(c.part || "chassis")}">
+        <span style="font-size:14px;flex-shrink:0;">${c.icon || "⚡"}</span>
+        <div class="cf-body">
+          <div class="cf-title">${esc(c.title)}</div>
+          <div class="cf-det">${esc(c.detail)}</div>
+        </div>
+        <span class="cf-time">${esc(c.time || "")}</span>
+      </div>
+    `).join("");
+    box.querySelectorAll(".change-feed-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        const pk = row.dataset.cfPart || "chassis";
+        const camMap = { fans: "fans", keyboard: "kb", touchpad: "kb", ports: "rear", power: "rear", display: "front", speakers: "left", webcam: "front", chassis: "lid" };
+        if (camMap[pk]) state.viewer?.setCameraPreset(camMap[pk]);
+        select3DPart(pk);
+      });
+    });
+  }
 
   function stopCamera() {
     if (state.camStream) {
@@ -166,11 +308,9 @@
       `;
     } else if (partKey === "ports") {
       bodyHtml = `
-        <div style="font-size:11px;color:var(--sec);">Wi-Fi: <strong class="t-green">${esc(t.wifiName || "Bağlı")}</strong></div>
-        <div class="grid2">
-          <button class="btn btn-sm" data-pact="wifi">📶 Wi-Fi</button>
-          <button class="btn btn-sm" data-pact="bluetooth">🔵 Bluetooth</button>
-          <button class="btn btn-sm" data-pact="display">🖥️ HDMI Çıkış</button>
+        ${buildPortsHtml(true)}
+        <div class="grid2" style="margin-top:4px;">
+          <button id="popRefreshPorts" class="btn btn-primary btn-sm">↻ Portları Tara</button>
           <button id="popPortsGuide" class="btn btn-sm">📖 Port Haritası</button>
         </div>
       `;
@@ -288,6 +428,7 @@
       apiPost("/api/system/power-action", { action: act, delaySec: 2 });
     }));
     pop.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => apiPost("/api/system/action", { action: b.dataset.pact, mode: "settings" })));
+    $("popRefreshPorts")?.addEventListener("click", async () => { await loadPorts(true); open3DPopover("ports", meta, anchor); setStatus("🔌 Fiziksel portlar yeniden tarandı"); });
     $("popPortsGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("ports"); });
     $("popOpenGuide")?.addEventListener("click", () => { close3DPopover(); openPcGuide("keys"); });
   }
@@ -620,16 +761,18 @@
     }
 
     if (partKey === "speakers") {
-      const vol = typeof t.volume === "number" ? t.volume : 50;
+      const vol = typeof state.mirror.volume === "number" ? state.mirror.volume : (typeof t.volume === "number" ? t.volume : 50);
+      const outDev = state.mirror.audioOutput || "Varsayılan Hoparlör / Kulaklık";
       body.innerHTML = `
+        <div class="tog-row" style="margin-bottom:8px;"><span>🎧 Aktif Çıkış</span><strong id="lblActiveAudioOut" class="t-green" style="font-size:11px;text-align:right;">${esc(outDev)}</strong></div>
         <div class="row" style="margin-bottom:4px;font-size:12px;">
           <span>🔊 Ana Hoparlör Sesi</span>
-          <strong id="lblMainVol">%${vol}</strong>
+          <strong id="lblMainVol">${state.mirror.muted ? "🔇 Sessiz" : `%${vol}`}</strong>
         </div>
         <input id="rngMainVol" type="range" min="0" max="100" value="${vol}" style="margin-bottom:10px;" />
         <div class="grid2" style="margin-bottom:8px;">
           <button id="btnMuteSpk" class="btn btn-sm">🔇 Sesi Kapat / Aç</button>
-          <button id="btnMuteMic" class="btn btn-sm">🎙️ Mikrofonu Sustur</button>
+          <button id="btnMuteMic" class="btn btn-sm">${state.mirror.micMuted ? "🔇 Mic Kapalı" : "🎙️ Mikrofonu Sustur"}</button>
         </div>
         <button id="btnGoAudioDevs" class="btn btn-primary btn-sm" style="width:100%;">🎧 Tüm Ses &amp; Kulaklık Aygıtları</button>
       `;
@@ -673,10 +816,15 @@
 
     if (partKey === "power") {
       const plans = Array.isArray(t.powerPlans) ? t.powerPlans : [];
+      const curGuid = (state.mirror.powerPlanGuid || "").toLowerCase();
       body.innerHTML = `
+        <div class="tog-row" style="margin-bottom:8px;"><span>⚡ Aktif Plan</span><strong id="lblActivePwrPlan" class="t-green">${esc(state.mirror.powerPlanName || "Dengeli")}</strong></div>
         <div class="kicker" style="margin-bottom:6px;">⚡ WINDOWS GÜÇ PLANI</div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
-          ${plans.map((p) => `<button class="btn btn-sm ${p.active ? "btn-primary" : ""}" data-plan="${esc(p.guid)}">${p.active ? "✓ " : ""}${esc(p.name)}</button>`).join("") || `<div style="font-size:12px;color:var(--muted);">Güç planları yükleniyor...</div>`}
+          ${plans.map((p) => {
+            const isAct = curGuid ? String(p.guid || "").toLowerCase() === curGuid : !!p.active;
+            return `<button class="btn btn-sm ${isAct ? "btn-primary" : ""}" data-plan="${esc(p.guid)}">${isAct ? "✓ " : ""}${esc(p.name)}</button>`;
+          }).join("") || `<div style="font-size:12px;color:var(--muted);">Güç planları yükleniyor...</div>`}
         </div>
         <div class="grid3">
           <button class="btn btn-sm" data-pwr="lock">🔒 Kilitle</button>
@@ -703,18 +851,36 @@
     }
 
     if (partKey === "ports") {
+      if (!state.ports) loadPorts(true);
       body.innerHTML = `
-        <div class="tog-row"><span>📶 Wi-Fi 6 AX201</span><strong class="t-green">${esc(t.wifiName || "Bağlı")} (${esc(t.ip || "--")})</strong></div>
-        <div class="grid2" style="margin-bottom:8px;">
+        <div style="max-height:330px;overflow-y:auto;padding-right:2px;margin-bottom:8px;">
+          ${buildPortsHtml(false)}
+        </div>
+        <div class="grid2" style="margin-bottom:7px;">
+          <button id="btnRescanPorts" class="btn btn-primary btn-sm">↻ Portları Tara</button>
+          <button id="btnPortsGoDevs" class="btn btn-sm">🔌 Bağlı Aygıtlar</button>
+        </div>
+        <div class="grid2">
           <button class="btn btn-sm" data-act="wifi">📶 Wi-Fi Ayarları</button>
           <button class="btn btn-sm" data-act="bluetooth">🔵 Bluetooth</button>
-          <button class="btn btn-sm" data-act="display">🖥️ HDMI / Ekran Çıkışı</button>
+          <button class="btn btn-sm" data-act="display">🖥️ HDMI / Ekran</button>
           <button class="btn btn-sm" data-act="update">🔄 Windows Update</button>
         </div>
-        <button id="btnPortsGoDevs" class="btn btn-primary btn-sm" style="width:100%;">🔌 Bağlı USB Aygıtları Görüntüle</button>
       `;
       body.querySelectorAll("[data-act]").forEach((b) => {
         b.addEventListener("click", () => apiPost("/api/system/action", { action: b.dataset.act, mode: "settings" }));
+      });
+      body.querySelectorAll("[data-jump-usb]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const cat = el.dataset.jumpUsb;
+          state.devFilter = ["keyboard", "mouse", "audio", "camera"].includes(cat) ? cat : "all";
+          switchTab("devices");
+        });
+      });
+      $("btnRescanPorts")?.addEventListener("click", async () => {
+        setStatus("🔍 PC portları yeniden taranıyor...");
+        await loadPorts(true);
+        setStatus(`✓ Portlar güncellendi (${state.ports?.occupiedPhysical ?? 0} fiziksel port dolu)`);
       });
       $("btnPortsGoDevs")?.addEventListener("click", () => switchTab("devices"));
       return;
@@ -767,19 +933,79 @@
     return "🔌";
   }
 
+  function renderPortsInDevicesTab() {
+    const col = $("devDetailCol");
+    if (!col) return;
+    col.innerHTML = `
+      <div class="card highlight">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <div class="kicker" style="margin:0;">🔌 CANLI PC PORT HARİTASI</div>
+            <h2 style="font-size:17px;font-weight:900;margin-top:2px;">Tüm Fiziksel &amp; Kablosuz Portlar</h2>
+          </div>
+          <button id="btnTabRescanPorts" class="btn btn-primary btn-sm" type="button">↻ Şimdi Tara</button>
+        </div>
+        ${buildPortsHtml(false)}
+      </div>
+    `;
+    $("btnTabRescanPorts")?.addEventListener("click", async () => {
+      await loadPorts(true);
+      renderPortsInDevicesTab();
+      setStatus("✓ Tüm PC portları güncellendi!");
+    });
+    col.querySelectorAll("[data-jump-usb]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const cat = el.dataset.jumpUsb;
+        state.devFilter = ["keyboard", "mouse", "audio", "camera"].includes(cat) ? cat : "all";
+        document.querySelectorAll("#devFilterRow .part-chip").forEach((x) => x.classList.toggle("active", x.dataset.cat === state.devFilter));
+        renderDeviceList();
+      });
+    });
+  }
+
   function renderDeviceList() {
     const box = $("devListScroll");
     if (!box) return;
+    if (state.devFilter === "ports") {
+      const usbs = (state.ports && state.ports.usbDevices) || [];
+      const phys = (state.ports && state.ports.physicalPorts) || [];
+      box.innerHTML = [
+        ...usbs.map((u) => `
+          <div class="dev-item active">
+            <div class="dev-ico">${u.icon || "🔌"}</div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name)}</div>
+              <div style="font-size:10.5px;color:var(--green-2);">${esc(u.portLabel)} · TAKILI</div>
+            </div>
+          </div>
+        `),
+        ...phys.map((w) => `
+          <div class="dev-item ${w.occupied ? "active" : ""}">
+            <div class="dev-ico">${w.icon}</div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(w.label)}</div>
+              <div style="font-size:10.5px;color:${w.occupied ? "var(--green-2)" : "var(--muted)"};">${esc(w.device)}</div>
+            </div>
+          </div>
+        `),
+      ].join("") || `<div style="font-size:12px;color:var(--muted);padding:14px;text-align:center;">Portlar yükleniyor...</div>`;
+      if (!state.ports) loadPorts(true);
+      renderPortsInDevicesTab();
+      return;
+    }
     const q = ($("inpDevSearch")?.value || "").trim().toLowerCase();
     const all = [
-      ...state.devices.map((d, i) => ({
-        key: d.id || `dev_${i}`,
-        name: d.name || d.friendlyName || "Donanım",
-        cat: String(d.category || "other").toLowerCase(),
-        sub: d.manufacturer || d.status || "Bağlı",
-        raw: d,
-        isCustom: false,
-      })),
+      ...state.devices.map((d, i) => {
+        const portHint = d.locationInfo && /Port_#/i.test(d.locationInfo) ? ` · ${d.locationInfo.replace(/Port_#0*(\d+)\.Hub_#0*(\d+)/i, "Port #$1")}` : "";
+        return {
+          key: d.instanceId || d.id || `dev_${i}`,
+          name: d.name || d.friendlyName || "Donanım",
+          cat: String(d.category || "other").toLowerCase(),
+          sub: `${d.manufacturer || d.status || "Bağlı"}${portHint}`,
+          raw: d,
+          isCustom: false,
+        };
+      }),
       ...state.customDrivers.map((c) => ({
         key: `custom_${c.id}`,
         name: c.name || "Özel Driver",
@@ -1019,6 +1245,35 @@
         renderPartControls(state.selectedPart);
       }
 
+      // LIVE HOT-PLUG & PORT CHANGE AUTO-REFRESH (USB / HDMI / Ethernet / Audio Jack / Bluetooth)!
+      const devVerChanged = typeof m.deviceVersion === "number" && state.lastDeviceVersion !== -1 && m.deviceVersion !== state.lastDeviceVersion;
+      const portSigChanged = m.portsSignature && state.lastPortsSig && m.portsSignature !== state.lastPortsSig;
+      if (typeof m.deviceVersion === "number") state.lastDeviceVersion = m.deviceVersion;
+      if (devVerChanged || portSigChanged || !state.ports) {
+        loadPorts(devVerChanged);
+        if (devVerChanged || portSigChanged) {
+          loadDevices();
+        }
+      }
+
+      // LIVE PC CHANGE DETECTION FEED & FLOATING TOAST!
+      if (typeof m.changeSeq === "number") {
+        if (state.lastChangeSeq === -1) {
+          state.lastChangeSeq = m.changeSeq;
+          if (Array.isArray(m.recentChanges) && m.recentChanges.length) {
+            renderLiveChangeFeed(m.recentChanges, m.changeSeq);
+          }
+        } else if (m.changeSeq > state.lastChangeSeq) {
+          state.lastChangeSeq = m.changeSeq;
+          if (Array.isArray(m.recentChanges) && m.recentChanges.length) {
+            const latest = m.recentChanges[0];
+            showLiveChangeToast(latest);
+            renderLiveChangeFeed(m.recentChanges, m.changeSeq);
+            setStatus(`${latest.icon || "⚡"} PC Değişikliği: ${latest.title} (${latest.detail})`);
+          }
+        }
+      }
+
       const wf = (state.tray && state.tray.wifi) || {};
       paintMetrics(
         Math.round(m.cpuPercent ?? 0),
@@ -1035,7 +1290,7 @@
         state.tray.uptime || ""
       );
 
-      // TRUE TWO-WAY LIVE SYNC: Physical hardware changes immediately update open UI controls!
+      // TRUE TWO-WAY LIVE SYNC: Physical hardware & Windows changes immediately update open UI controls!
       if (state.selectedPart === "keyboard" && m.laptopKbd && document.activeElement !== $("inpLapRgb") && document.activeElement !== $("rngKbBr")) {
         if ($("inpLapRgb") && m.laptopKbd.color) $("inpLapRgb").value = m.laptopKbd.color;
         if ($("rngKbBr") && typeof m.laptopKbd.brightness === "number") {
@@ -1065,9 +1320,28 @@
           $("ecLiveBanner").textContent = `🛡️ Tam Fiziksel Donanım Kontrolü Aktif (EC) · CPU ${m.cpuFanRpm ?? 0} RPM · GPU ${m.gpuFanRpm ?? 0} RPM${m.cpuTempC ? ` · ${m.cpuTempC}°C` : ""}`;
         }
       }
-      if (state.selectedPart === "speakers" && typeof m.volume === "number" && document.activeElement !== $("rngMainVol")) {
-        if ($("rngMainVol")) $("rngMainVol").value = m.volume;
-        if ($("lblMainVol")) $("lblMainVol").textContent = m.muted ? "🔇 Sessiz" : `%${m.volume}`;
+      if (state.selectedPart === "speakers") {
+        if (typeof m.volume === "number" && document.activeElement !== $("rngMainVol")) {
+          if ($("rngMainVol")) $("rngMainVol").value = m.volume;
+          if ($("lblMainVol")) $("lblMainVol").textContent = m.muted ? "🔇 Sessiz" : `%${m.volume}`;
+        }
+        if ($("lblActiveAudioOut") && m.audioOutput) $("lblActiveAudioOut").textContent = m.audioOutput;
+        if ($("btnMuteMic")) $("btnMuteMic").textContent = m.micMuted ? "🔇 Mic Kapalı" : "🎙️ Mikrofonu Sustur";
+      }
+      if (state.selectedPart === "power") {
+        if ($("lblActivePwrPlan") && m.powerPlanName) $("lblActivePwrPlan").textContent = m.powerPlanName;
+        if (m.powerPlanGuid) {
+          const cg = m.powerPlanGuid.toLowerCase();
+          document.querySelectorAll("#partControlsBody [data-plan]").forEach((b) => {
+            const match = String(b.dataset.plan || "").toLowerCase() === cg;
+            b.classList.toggle("btn-primary", match);
+          });
+        }
+      }
+      // Sync Mouse speed live if Tab 2 Mouse panel is open!
+      if (state.tab === "devices" && typeof m.mouseSpeed === "number" && $("rngMsSpd") && document.activeElement !== $("rngMsSpd")) {
+        $("rngMsSpd").value = m.mouseSpeed;
+        if ($("lblMsSpd")) $("lblMsSpd").textContent = String(m.mouseSpeed);
       }
       // Also live-sync open floating 3D popover if visible!
       if (activePopoverPart && !$("abra3dPopover")?.classList.contains("hidden")) {
@@ -1178,6 +1452,15 @@
         });
       });
     }
+
+    // Live Change Toast click -> jump straight to affected hardware part!
+    $("liveChangeToast")?.addEventListener("click", () => {
+      const pk = $("liveChangeToast")?.dataset.part || "chassis";
+      $("liveChangeToast")?.classList.add("hidden");
+      const camMap = { fans: "fans", keyboard: "kb", touchpad: "kb", ports: "rear", power: "rear", display: "front", speakers: "left", webcam: "front", chassis: "lid" };
+      if (camMap[pk]) state.viewer?.setCameraPreset(camMap[pk]);
+      select3DPart(pk);
+    });
 
     // PC Kullanım Kılavuzu Corner Button & Modal
     $("btnOpenGuideCorner")?.addEventListener("click", () => openPcGuide("keys"));
@@ -1291,6 +1574,7 @@
 
     select3DPart("fans");
     loadHardwareProfile(true);
+    loadPorts(true);
     refreshTelemetry(true);
     pollLiveMirror();
     loadDevices();

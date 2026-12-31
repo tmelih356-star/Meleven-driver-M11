@@ -6,7 +6,7 @@
   <title>Meleven Driver v1.0 — Monster Abra A5 V20.4 &amp; Aygıt Merkezi</title>
   <meta name="color-scheme" content="dark" />
   <link rel="icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/style.css?v=1730" />
+  <link rel="stylesheet" href="/style.css?v=1740" />
 </head>
 <body>
   <div class="shell">
@@ -68,6 +68,7 @@
           <div id="abra3dStage" class="stage-canvas-wrap"></div>
           <div id="abra3dTooltip" class="abra-tooltip hidden"></div>
           <div id="abra3dPopover" class="abra-popover hidden"></div>
+          <button id="liveChangeToast" class="live-change-toast hidden" type="button" title="Tıkla ve ilgili parçaya git"></button>
           <button id="btnOpenGuideCorner" class="stage-guide-btn" type="button" title="PC Kullanım Kılavuzu &amp; Kısayollar">📖 Kullanım Kılavuzu</button>
 
           <div class="camera-dock">
@@ -137,6 +138,17 @@
               </div>
             </div>
           </div>
+
+          <!-- LIVE DETECTED PC CHANGES FEED -->
+          <div class="card" id="liveChangesCard">
+            <div class="row" style="margin-bottom:8px;">
+              <div class="kicker" style="margin:0;">⚡ CANLI PC DEĞİŞİKLİKLERİ</div>
+              <span id="liveChangeCountPill" class="ver-pill">Canlı İzleme</span>
+            </div>
+            <div id="liveChangeFeed" class="change-feed-list">
+              <div class="change-feed-empty">PC'de ses, parlaklık, fan, klavye ışığı, güç planı veya USB/HDMI/kulaklık takma-çıkarma değişiklikleri burada anında görünür.</div>
+            </div>
+          </div>
         </aside>
       </section>
 
@@ -154,6 +166,7 @@
             <input id="inpDevSearch" class="inp" type="search" placeholder="Aygıt ara (Blic T60, Fare, Kulaklık...)" />
             <div class="dev-filter-row" id="devFilterRow">
               <button class="part-chip active" data-cat="all" type="button">Tümü</button>
+              <button class="part-chip" data-cat="ports" type="button">🔌 Portlar</button>
               <button class="part-chip" data-cat="keyboard" type="button">⌨️ Klavye</button>
               <button class="part-chip" data-cat="mouse" type="button">🖱️ Fare</button>
               <button class="part-chip" data-cat="audio" type="button">🎧 Ses</button>
@@ -278,7 +291,7 @@
   </div>
 
   <script src="/three.min.js"></script>
-  <script src="/abra3d.js?v=1731"></script>
-  <script src="/app.js?v=1731"></script>
+  <script src="/abra3d.js?v=1740"></script>
+  <script src="/app.js?v=1740"></script>
 </body>
 </html>

@@ -1029,9 +1029,9 @@ def _read_reg_val(hive: int, subkey: str, name: str, default: Any = None) -> Any
         return default
 
 
-def _is_webcam_in_use_fast() -> bool:
-    """Instant Registry check for active Windows webcam session (LastUsedTimeStop == 0)."""
-    base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+def _is_capability_in_use_fast(capability: str) -> bool:
+    """Instant Registry check for active Windows webcam / microphone session (LastUsedTimeStop == 0)."""
+    base = rf"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\{capability}"
     for branch in (base, base + r"\NonPackaged"):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, branch) as root:
@@ -1051,6 +1051,68 @@ def _is_webcam_in_use_fast() -> bool:
         except Exception:
             pass
     return False
+
+
+def _is_webcam_in_use_fast() -> bool:
+    return _is_capability_in_use_fast("webcam")
+
+
+def _is_mic_in_use_fast() -> bool:
+    return _is_capability_in_use_fast("microphone")
+
+
+_POWRPROF = ctypes.WinDLL("powrprof", use_last_error=True)
+_KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+
+class _POWER_GUID(ctypes.Structure):
+    _fields_ = [("D1", wintypes.DWORD), ("D2", wintypes.WORD), ("D3", wintypes.WORD), ("D4", ctypes.c_ubyte * 8)]
+
+
+_KNOWN_POWER_SCHEMES = {
+    "381b4222-f694-41f0-9685-ff5bb260df2e": "Dengeli",
+    "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c": "Yüksek Performans",
+    "a1841308-3541-4fab-bc81-f71556f20b4a": "Güç Tasarrufu",
+    "e9a42b02-d5df-448d-aa00-03f14749eb61": "Nihai Performans",
+}
+
+
+def _get_active_power_scheme_fast() -> tuple[str, str]:
+    """Read active Windows power scheme GUID & friendly label in <0.1ms via powrprof.dll."""
+    try:
+        pguid = ctypes.POINTER(_POWER_GUID)()
+        if _POWRPROF.PowerGetActiveScheme(None, ctypes.byref(pguid)) == 0 and pguid:
+            g = pguid.contents
+            guid_str = (
+                f"{g.D1:08x}-{g.D2:04x}-{g.D3:04x}-"
+                f"{g.D4[0]:02x}{g.D4[1]:02x}-" + "".join(f"{b:02x}" for b in g.D4[2:])
+            ).lower()
+            _KERNEL32.LocalFree(pguid)
+            name = _KNOWN_POWER_SCHEMES.get(guid_str)
+            if not name:
+                raw = _read_reg_val(
+                    winreg.HKEY_LOCAL_MACHINE,
+                    rf"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\{guid_str}",
+                    "FriendlyName",
+                    "",
+                )
+                if isinstance(raw, str) and raw:
+                    name = raw.split(",")[-1].strip() or guid_str[:8]
+                else:
+                    name = "Özel Güç Planı"
+            return (guid_str, name)
+    except Exception:
+        pass
+    return ("", "Dengeli")
+
+
+def _get_mouse_speed_fast() -> int:
+    try:
+        spd = wintypes.INT(10)
+        user32.SystemParametersInfoW(0x0070, 0, ctypes.byref(spd), 0)
+        return int(spd.value)
+    except Exception:
+        return 10
 
 
 def _read_physical_monster_kbd(ac_plugged: bool) -> dict[str, Any] | None:
@@ -1233,9 +1295,127 @@ def _ensure_mirror_bg() -> None:
         _threading.Thread(target=_mirror_bg_loop, name="M11HardwareMirror", daemon=True).start()
 
 
-def get_live_mirror_snapshot() -> dict[str, Any]:
-    """Ultra-fast (<3ms, 0 subprocess spawns) two-way physical hardware state mirror."""
+_change_lock = _threading.Lock()
+_prev_mirror_state: dict[str, Any] | None = None
+_change_seq: int = 0
+_recent_changes: list[dict[str, Any]] = []
+
+
+def _record_pc_change(icon: str, title: str, detail: str, part: str = "chassis") -> None:
+    global _change_seq
+    _change_seq += 1
+    _recent_changes.insert(
+        0,
+        {
+            "seq": _change_seq,
+            "time": time.strftime("%H:%M:%S"),
+            "icon": icon,
+            "title": title,
+            "detail": detail,
+            "part": part,
+        },
+    )
+    if len(_recent_changes) > 15:
+        del _recent_changes[15:]
+
+
+def _diff_and_record_changes(cur: dict[str, Any]) -> None:
+    global _prev_mirror_state
+    with _change_lock:
+        prev = _prev_mirror_state
+        _prev_mirror_state = dict(cur)
+        if prev is None:
+            return
+
+        if cur["fanMode"] != prev["fanMode"]:
+            lbl = {"office": "Ofis (Sessiz)", "gaming": "Oyun", "turbo": "Turbo (Max)"}.get(cur["fanMode"], cur["fanMode"])
+            _record_pc_change("🌀", "Fan & Mod Işığı Değişti", lbl, "fans")
+
+        pk = prev.get("laptopKbd") or {}
+        ck = cur.get("laptopKbd") or {}
+        if ck.get("power") != pk.get("power") or ck.get("brightness") != pk.get("brightness"):
+            st_lbl = f"Seviye {ck.get('brightness', 0)}/4" if (ck.get("power") and ck.get("brightness", 0) > 0) else "Kapalı"
+            _record_pc_change("⌨️", "Klavye Parlaklığı Değişti", st_lbl, "keyboard")
+        elif ck.get("color") != pk.get("color"):
+            _record_pc_change("🎨", "Klavye RGB Rengi Değişti", str(ck.get("color", "")).upper(), "keyboard")
+
+        if abs(int(cur["brightness"]) - int(prev["brightness"])) >= 2:
+            _record_pc_change("☀️", "Ekran Parlaklığı Değişti", f"%{prev['brightness']} → %{cur['brightness']}", "display")
+
+        if cur["refreshHz"] != prev["refreshHz"]:
+            _record_pc_change("🖥️", "Yenileme Hızı Değişti", f"{prev['refreshHz']}Hz → {cur['refreshHz']}Hz", "display")
+
+        if cur["resolution"] != prev["resolution"]:
+            _record_pc_change("🖥️", "Ekran Çözünürlüğü Değişti", cur["resolution"], "display")
+
+        if cur["muted"] != prev["muted"]:
+            _record_pc_change("🔇" if cur["muted"] else "🔊", "Ses Susturma", "Sessize Alındı" if cur["muted"] else f"Ses Açıldı (%{cur['volume']})", "speakers")
+        elif abs(int(cur["volume"]) - int(prev["volume"])) >= 2:
+            _record_pc_change("🔊", "Ses Seviyesi Değişti", f"%{prev['volume']} → %{cur['volume']}", "speakers")
+
+        if cur["micMuted"] != prev["micMuted"]:
+            _record_pc_change("🔇" if cur["micMuted"] else "🎙️", "Mikrofon Durumu", "Susturuldu" if cur["micMuted"] else "Aktif", "speakers")
+
+        if cur["audioOutput"] and prev["audioOutput"] and cur["audioOutput"] != prev["audioOutput"]:
+            _record_pc_change("🎧", "Ses Çıkışı Değişti", cur["audioOutput"], "speakers")
+
+        if cur["batteryPlugged"] != prev["batteryPlugged"]:
+            _record_pc_change("⚡" if cur["batteryPlugged"] else "🔋", "Güç Adaptörü", "Şarj Adaptörü Takıldı" if cur["batteryPlugged"] else "Prizden Çıkarıldı (Pilde)", "power")
+
+        if cur["powerPlanGuid"] and prev["powerPlanGuid"] and cur["powerPlanGuid"] != prev["powerPlanGuid"]:
+            _record_pc_change("⚡", "Güç Planı Değişti", cur["powerPlanName"], "power")
+
+        if cur["touchpadEnabled"] != prev["touchpadEnabled"]:
+            _record_pc_change("👆", "Touchpad Değişti", "Açıldı" if cur["touchpadEnabled"] else "Kapatıldı (Fn+F5)", "touchpad")
+
+        if cur["winKeyLock"] != prev["winKeyLock"]:
+            _record_pc_change("🔒" if cur["winKeyLock"] else "🔓", "Windows Tuşu", "Kilitlendi" if cur["winKeyLock"] else "Kilidi Açıldı", "keyboard")
+
+        if cur["webcamActive"] != prev["webcamActive"]:
+            _record_pc_change("📷", "Webcam Durumu", "Kamera Kullanımda" if cur["webcamActive"] else "Kamera Kapandı", "webcam")
+
+        if cur["micActive"] != prev["micActive"]:
+            _record_pc_change("🎙️", "Mikrofon Kullanımı", "Bir Uygulama Kullanıyor" if cur["micActive"] else "Serbest", "speakers")
+
+        if cur["mouseSpeed"] != prev["mouseSpeed"]:
+            _record_pc_change("🖱️", "Fare Hızı Değişti", f"{prev['mouseSpeed']}/20 → {cur['mouseSpeed']}/20", "chassis")
+
+        # Diff physical USB ports, HDMI/DP, Ethernet, 3.5mm Jack, SD card & Bluetooth!
+        p_usb = prev.get("usbMap") or {}
+        c_usb = cur.get("usbMap") or {}
+        for uid, ulabel in c_usb.items():
+            if uid not in p_usb:
+                _record_pc_change("🔌", "USB Cihaz Takıldı", ulabel, "ports")
+        for uid, ulabel in p_usb.items():
+            if uid not in c_usb:
+                _record_pc_change("🔌", "USB Cihaz Çıkarıldı", ulabel, "ports")
+
+        p_leds = prev.get("portLeds") or {}
+        c_leds = cur.get("portLeds") or {}
+        port_checks = [
+            ("hdmi", "🖥️", "HDMI Monitör Bağlandı", "HDMI Monitör Çıkarıldı", "display"),
+            ("minidp", "🖥️", "Mini-DP Monitör Bağlandı", "Mini-DP Monitör Çıkarıldı", "display"),
+            ("rj45", "🌐", "Ethernet Kablosu Takıldı", "Ethernet Kablosu Çıkarıldı", "ports"),
+            ("audio_jack", "🎧", "3.5mm Kulaklık Jakı Takıldı", "3.5mm Jak Çıkarıldı", "speakers"),
+            ("sd_card", "💾", "SD Kart Takıldı", "SD Kart Çıkarıldı", "ports"),
+        ]
+        for k, ic, on_t, off_t, pk_name in port_checks:
+            if k in p_leds and k in c_leds and bool(c_leds[k]) != bool(p_leds[k]):
+                _record_pc_change(ic, on_t if c_leds[k] else off_t, "Port durumu güncellendi", pk_name)
+
+        p_bt = set(prev.get("btNames") or [])
+        c_bt = set(cur.get("btNames") or [])
+        for name in sorted(c_bt - p_bt):
+            _record_pc_change("🔵", "Bluetooth Bağlandı", name, "ports")
+        for name in sorted(p_bt - c_bt):
+            _record_pc_change("🔵", "Bluetooth Koptu", name, "ports")
+
+
+def get_live_mirror_snapshot(device_version: int = 0) -> dict[str, Any]:
+    """Ultra-fast (<5ms, 0 subprocess spawns) two-way physical hardware state mirror + live port & change tracker."""
     global _last_reg_kbd_sig, _last_reg_fan_sig, _current_fan_mode, _last_mirror_poll_ts
+    from win32_ports import get_cached_pc_ports
+
     now_m = time.monotonic()
     _last_mirror_poll_ts = now_m
     _ensure_mirror_bg()
@@ -1247,6 +1427,7 @@ def get_live_mirror_snapshot() -> dict[str, Any]:
     disp = get_display_info(include_brightness=False)
     aud = _get_master_audio("")
     is_adm = is_running_as_admin()
+    ports = get_cached_pc_ports(device_version=device_version, force=False, ttl_sec=4.0)
 
     with _mirror_lock:
         ec_snap = dict(_mirror_bg_ec)
@@ -1282,21 +1463,56 @@ def get_live_mirror_snapshot() -> dict[str, Any]:
         if ec_fresh and ec_snap.get("fanMode"):
             _current_fan_mode = str(ec_snap["fanMode"])
 
-    # 3. Physical WinKeyLock, TouchpadToggle, CapsLock, NumLock, Webcam Active LED
+    # 3. Physical WinKeyLock, TouchpadToggle, CapsLock, NumLock, Webcam/Mic Active, Power Scheme, Mouse Speed
     reg_win_lock = bool(int(_read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MySetting", "WinKeyLock", 0) or 0))
     win_lock = bool(ec_snap.get("winLock", reg_win_lock)) if ec_fresh else reg_win_lock
     tp_on = bool(int(_read_reg_val(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\OEM\GamingCenter2\MySetting", "TouchpadToggle", 1) or 1))
     caps_on = bool(user32.GetKeyState(0x14) & 1)
     num_on = bool(user32.GetKeyState(0x90) & 1)
     webcam_on = _is_webcam_in_use_fast()
+    mic_active = _is_mic_in_use_fast()
+    pwr_guid, pwr_name = _get_active_power_scheme_fast()
+    mouse_spd = _get_mouse_speed_fast()
 
     br_val = bg_br if bg_br is not None else (disp.get("brightness") if disp.get("brightness") is not None else 85)
     fan_mode = _current_fan_mode if _current_fan_mode in ("office", "gaming", "turbo") else "gaming"
+    res_str = f"{disp.get('width', 1920)}x{disp.get('height', 1080)}"
+    audio_meta = ports.get("audio") or {}
+    usb_devs = ports.get("usbDevices") or []
+    bt_devs = ports.get("bluetoothDevices") or []
+
+    _diff_and_record_changes({
+        "fanMode": fan_mode,
+        "laptopKbd": dict(_current_laptop_kbd),
+        "brightness": int(br_val),
+        "refreshHz": int(disp.get("refreshHz", 144)),
+        "resolution": res_str,
+        "volume": int(aud.get("volume", 50)),
+        "muted": bool(aud.get("muted", False)),
+        "micMuted": bool(audio_meta.get("micMuted", False)),
+        "audioOutput": str(audio_meta.get("defaultOutput") or ""),
+        "batteryPlugged": ac_plugged,
+        "powerPlanGuid": pwr_guid,
+        "powerPlanName": pwr_name,
+        "touchpadEnabled": tp_on,
+        "winKeyLock": win_lock,
+        "webcamActive": webcam_on,
+        "micActive": mic_active,
+        "mouseSpeed": mouse_spd,
+        "usbMap": {u["id"]: f"{u['name']} ({u['portLabel']})" for u in usb_devs},
+        "portLeds": dict(ports.get("leds") or {}),
+        "btNames": [b["name"] for b in bt_devs],
+    })
+
+    with _change_lock:
+        changes_copy = list(_recent_changes[:10])
+        cseq = _change_seq
 
     return {
         "ok": True,
         "isAdmin": is_adm,
         "ecActive": is_adm and ec_fresh,
+        "deviceVersion": device_version,
         "cpuPercent": cpu_pct,
         "ramPercent": mem.get("percent", 0),
         "ramUsedGb": mem.get("usedGb", 0.0),
@@ -1304,10 +1520,16 @@ def get_live_mirror_snapshot() -> dict[str, Any]:
         "batteryPercent": bat.get("percent", 100),
         "batteryPlugged": ac_plugged,
         "batteryText": bat.get("remainingText", ""),
+        "powerPlanGuid": pwr_guid,
+        "powerPlanName": pwr_name,
         "brightness": int(br_val),
         "refreshHz": int(disp.get("refreshHz", 144)),
+        "resolution": res_str,
         "volume": int(aud.get("volume", 50)),
         "muted": bool(aud.get("muted", False)),
+        "micMuted": bool(audio_meta.get("micMuted", False)),
+        "audioOutput": str(audio_meta.get("defaultOutput") or ""),
+        "audioInput": str(audio_meta.get("defaultInput") or ""),
         "fanMode": fan_mode,
         "cpuFanRpm": ec_snap.get("cpuFanRpm") if ec_fresh else None,
         "gpuFanRpm": ec_snap.get("gpuFanRpm") if ec_fresh else None,
@@ -1318,4 +1540,13 @@ def get_live_mirror_snapshot() -> dict[str, Any]:
         "capsLock": caps_on,
         "numLock": num_on,
         "webcamActive": webcam_on,
+        "micActive": mic_active,
+        "mouseSpeed": mouse_spd,
+        "portsSignature": ports.get("signature", ""),
+        "portsOccupied": ports.get("occupiedPhysical", 0),
+        "usbCount": ports.get("usbCount", 0),
+        "externalMonitorCount": ports.get("externalMonitorCount", 0),
+        "portLeds": ports.get("leds") or {},
+        "changeSeq": cseq,
+        "recentChanges": changes_copy,
     }

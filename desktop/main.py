@@ -87,6 +87,7 @@ from win32_monster import (
     turn_off_display_screen,
 )
 from win32_mouse import apply_mouse_settings, get_mouse_settings
+from win32_ports import get_cached_pc_ports
 from win32_spotify import control_spotify, get_spotify_state, set_spotify_volume, stop_spotify_bridge
 from win32_remote_screen import REMOTE_SCREEN
 from win32_system import (
@@ -115,7 +116,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "17.1.0"
+APP_VERSION = "17.2.0"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -431,7 +432,12 @@ class M11RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/system/live-mirror":
-            self._send_json(get_live_mirror_snapshot())
+            self._send_json(get_live_mirror_snapshot(device_version=ENGINE.device_version))
+            return
+
+        if path == "/api/system/ports":
+            force_p = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(get_cached_pc_ports(device_version=ENGINE.device_version, force=force_p))
             return
 
         if path == "/api/system/hardware-profile":

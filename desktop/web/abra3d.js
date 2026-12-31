@@ -657,12 +657,30 @@
       camLed.position.set(0.14, lidH - 0.018, lidT / 2 + 0.004);
       this.lidPivot.add(camLed);
 
-      // Live AC Charging LED at Rear DC-IN Port
-      this.chargeLedMat = new THREE.MeshBasicMaterial({ color: 0x00ff77, transparent: true, opacity: 0.0 });
-      const chargeLed = new THREE.Mesh(new THREE.CircleGeometry(0.018, 14), this.chargeLedMat);
-      chargeLed.rotation.y = Math.PI;
-      chargeLed.position.set(0.54, 0.045, -D / 2 - 0.004);
-      this.modelRoot.add(chargeLed);
+      // Live AC Charging LED + Live Physical Port Status LEDs on Rear, Left & Right Chassis Walls!
+      const addPortLed = (x, y, z, rotY, colorHex = 0x00ff77) => {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.0 });
+        const led = new THREE.Mesh(new THREE.CircleGeometry(0.019, 14), mat);
+        led.rotation.y = rotY;
+        led.position.set(x, y, z);
+        this.modelRoot.add(led);
+        return mat;
+      };
+      // Rear I/O wall (-Z): DC-IN, RJ-45 Ethernet, HDMI, USB-C, Mini-DP
+      this.chargeLedMat    = addPortLed( 0.54, 0.045, -D / 2 - 0.004, Math.PI, 0x00ff77);
+      this.rj45LedMat      = addPortLed( 0.24, 0.045, -D / 2 - 0.004, Math.PI, 0x38bdf8);
+      this.hdmiLedMat      = addPortLed(-0.06, 0.045, -D / 2 - 0.004, Math.PI, 0x00ff88);
+      this.usbcLedMat      = addPortLed(-0.27, 0.045, -D / 2 - 0.004, Math.PI, 0x4ef2c8);
+      this.dpLedMat        = addPortLed(-0.48, 0.045, -D / 2 - 0.004, Math.PI, 0x38bdf8);
+      // Left wall (-X): USB-A, 3.5mm Audio/Mic Jack
+      this.usbLeftLedMat   = addPortLed(-W / 2 - 0.004, 0.045, 0.22, -Math.PI / 2, 0x00ff88);
+      this.jackLedMat      = addPortLed(-W / 2 - 0.004, 0.045, 0.54, -Math.PI / 2, 0xa855f7);
+      // Right wall (+X): 2x USB 3.2, SD Card Reader
+      this.usbRight1LedMat = addPortLed( W / 2 + 0.004, 0.045, 0.14,  Math.PI / 2, 0x00ff88);
+      this.usbRight2LedMat = addPortLed( W / 2 + 0.004, 0.045, 0.34,  Math.PI / 2, 0x00ff88);
+      this.sdLedMat        = addPortLed( W / 2 + 0.004, 0.045, 0.62,  Math.PI / 2, 0xf59e0b);
+      this._lastPortLedSig = "";
+      this._lastHudHtml = "";
 
       // Live Touchpad-Disabled Amber Corner LED on Flush Touchpad
       this.tpLedMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.0 });
@@ -828,12 +846,15 @@
 
     applyLiveMirror(m) {
       if (!m) return;
+      let visualChanged = false;
       if (typeof m.brightness === "number" && m.brightness !== this.screenState.brightness) {
         this.screenState.brightness = m.brightness;
         this._refreshScreen();
+        visualChanged = true;
       }
       if (m.fanMode && m.fanMode !== this.fanMode) {
         this.setFanModeVisual(m.fanMode);
+        visualChanged = true;
       }
       if (m.laptopKbd) {
         const k = m.laptopKbd;
@@ -850,7 +871,27 @@
           if (this.wrapper && nextPwr && nextBr > 0) {
             this.wrapper.style.setProperty("--abra-glow", nextCol);
           }
+          visualChanged = true;
         }
+      }
+
+      const leds = m.portLeds || {};
+      const ledSig = `${!!m.webcamActive}|${!!m.batteryPlugged}|${m.touchpadEnabled !== false}|${!!leds.rj45}|${!!leds.hdmi}|${!!leds.minidp}|${!!leds.usbc}|${!!leds.usb_left}|${!!leds.usb_right_1}|${!!leds.usb_right_2}|${!!leds.audio_jack}|${!!leds.sd_card}`;
+      if (ledSig !== this._lastPortLedSig) {
+        this._lastPortLedSig = ledSig;
+        if (this.camLedMat) this.camLedMat.opacity = m.webcamActive ? 0.96 : 0.0;
+        if (this.chargeLedMat) this.chargeLedMat.opacity = m.batteryPlugged ? 0.92 : 0.0;
+        if (this.tpLedMat) this.tpLedMat.opacity = m.touchpadEnabled === false ? 0.95 : 0.0;
+        if (this.rj45LedMat) this.rj45LedMat.opacity = leds.rj45 ? 0.95 : 0.0;
+        if (this.hdmiLedMat) this.hdmiLedMat.opacity = leds.hdmi ? 0.95 : 0.0;
+        if (this.dpLedMat) this.dpLedMat.opacity = leds.minidp ? 0.95 : 0.0;
+        if (this.usbcLedMat) this.usbcLedMat.opacity = leds.usbc ? 0.95 : 0.0;
+        if (this.usbLeftLedMat) this.usbLeftLedMat.opacity = leds.usb_left ? 0.95 : 0.0;
+        if (this.usbRight1LedMat) this.usbRight1LedMat.opacity = leds.usb_right_1 ? 0.95 : 0.0;
+        if (this.usbRight2LedMat) this.usbRight2LedMat.opacity = leds.usb_right_2 ? 0.95 : 0.0;
+        if (this.jackLedMat) this.jackLedMat.opacity = leds.audio_jack ? 0.95 : 0.0;
+        if (this.sdLedMat) this.sdLedMat.opacity = leds.sd_card ? 0.95 : 0.0;
+        visualChanged = true;
       }
 
       this.liveFlags = {
@@ -860,20 +901,48 @@
         capsLock: !!m.capsLock,
         winKeyLock: !!m.winKeyLock,
       };
-      if (this.camLedMat) this.camLedMat.opacity = m.webcamActive ? 0.96 : 0.0;
-      if (this.chargeLedMat) this.chargeLedMat.opacity = m.batteryPlugged ? 0.92 : 0.0;
-      if (this.tpLedMat) this.tpLedMat.opacity = m.touchpadEnabled === false ? 0.95 : 0.0;
-      this._wake();
+      if (visualChanged) this._wake();
+
+      // Dynamically update 3D Port pin tags with real occupied port counts!
+      if (this.pins && this.pins.length) {
+        const rearCnt = (leds.dc_in ? 1 : 0) + (leds.hdmi ? 1 : 0) + (leds.minidp ? 1 : 0) + (leds.rj45 ? 1 : 0);
+        const usbCnt = Number(m.usbCount || 0);
+        for (const p of this.pins) {
+          const tag = p.el.querySelector(".abra-hs-tag");
+          if (!tag) continue;
+          if (p.short === "Arka Portlar") {
+            tag.textContent = `📡 Arka Portlar${rearCnt > 0 ? ` · ${rearCnt} Takılı` : ""}`;
+          } else if (p.short === "USB 3.2 & SD") {
+            tag.textContent = `🔌 USB${usbCnt > 0 ? ` · ${usbCnt} Takılı` : " & SD"}`;
+          }
+        }
+      }
 
       if (this.liveHud) {
         const pills = [];
         pills.push(`<span class="lh-pill" style="border-color:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : 'rgba(255,255,255,0.14)'};"><i style="background:${this.rgbPower && this.rgbBrightness > 0 ? this.rgbColor : '#444'};"></i>Klavye ${this.rgbPower && this.rgbBrightness > 0 ? `${Math.round(this.rgbBrightness * 25)}%` : "Kapalı"}</span>`);
         if (m.refreshHz) pills.push(`<span class="lh-pill">${m.refreshHz}Hz · %${m.brightness ?? 85}</span>`);
+        if (typeof m.volume === "number") pills.push(`<span class="lh-pill">${m.muted ? "🔇 Sessiz" : `🔊 %${m.volume}`}</span>`);
+        if (typeof m.portsOccupied === "number") {
+          pills.push(`<span class="lh-pill hot clickable" data-hud-part="ports">🔌 ${m.portsOccupied} Port Takılı</span>`);
+        }
         if (m.webcamActive) pills.push(`<span class="lh-pill hot">📷 Kamera Açık</span>`);
+        if (m.micActive) pills.push(`<span class="lh-pill hot">🎙️ Mic Aktif</span>`);
         if (m.winKeyLock) pills.push(`<span class="lh-pill warn">🔒 Win Kilit</span>`);
         if (m.touchpadEnabled === false) pills.push(`<span class="lh-pill warn">👆 Touchpad Kapalı</span>`);
         if (m.capsLock) pills.push(`<span class="lh-pill">CAPS</span>`);
-        this.liveHud.innerHTML = pills.join("");
+        const nextHtml = pills.join("");
+        if (nextHtml !== this._lastHudHtml) {
+          this._lastHudHtml = nextHtml;
+          this.liveHud.innerHTML = nextHtml;
+          this.liveHud.querySelectorAll("[data-hud-part]").forEach((el) => {
+            el.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              this.setCameraPreset("rear");
+              this._selectPart(el.dataset.hudPart, null);
+            });
+          });
+        }
       }
     }
 
