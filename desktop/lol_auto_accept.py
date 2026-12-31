@@ -488,7 +488,7 @@ class GameAutoAcceptService:
             self._enabled = bool(d.get("enabled", False))
             self._lol_enabled = bool(d.get("lolEnabled", True))
             self._cs2_enabled = bool(d.get("cs2Enabled", True))
-            self._aram_auto_snipe = bool(d.get("aramAutoSnipe", False))
+            self._aram_auto_snipe = False
             self._delay_sec = max(0.0, min(5.0, float(d.get("delaySec", 1.0))))
         except Exception:
             pass
@@ -534,7 +534,7 @@ class GameAutoAcceptService:
             if cs2_enabled is not None:
                 self._cs2_enabled = bool(cs2_enabled)
             if aram_auto_snipe is not None:
-                self._aram_auto_snipe = bool(aram_auto_snipe)
+                self._aram_auto_snipe = False
             if delay_sec is not None:
                 self._delay_sec = max(0.0, min(5.0, round(float(delay_sec), 1)))
         self._save_cfg()
@@ -634,43 +634,8 @@ class GameAutoAcceptService:
                                 self._last_accepted_at = now_s
                                 self._last_accepted_game = "LoL"
 
-        # Optional ARAM Auto-Snipe: if a ★ Favorite champion lands on the ARAM bench, grab it automatically!
-        with self._lock:
-            snipe_on = self._aram_auto_snipe
-            fav_ids = list(self._champ_favs)
-        if phase == "ChampSelect" and snipe_on and fav_ids and (time.monotonic() - self._last_aram_snipe_ts) > 2.5:
-            sc_s, sess = _lcu_request(port, token, "GET", "/lol-champ-select/v1/session", timeout=1.0)
-            if sc_s == 200 and isinstance(sess, dict) and sess.get("benchEnabled"):
-                local_cell = int(sess.get("localPlayerCellId", -1))
-                my_cid = 0
-                for m in (sess.get("myTeam") or []):
-                    if isinstance(m, dict) and int(m.get("cellId", -1)) == local_cell:
-                        my_cid = int(m.get("championId") or 0)
-                        break
-                # Only snipe if we don't already hold a higher-priority favorite
-                my_rank = fav_ids.index(my_cid) if my_cid in fav_ids else 999999
-                bench_ids = []
-                for b in (sess.get("benchChampions") or []):
-                    try:
-                        bcid = int(b.get("championId") if isinstance(b, dict) else b)
-                        if bcid > 0:
-                            bench_ids.append(bcid)
-                    except Exception:
-                        pass
-                best_target = 0
-                best_rank = my_rank
-                for bcid in bench_ids:
-                    if bcid in fav_ids:
-                        rk = fav_ids.index(bcid)
-                        if rk < best_rank:
-                            best_rank = rk
-                            best_target = bcid
-                if best_target > 0:
-                    sw_code, _ = _lcu_request(port, token, "POST", f"/lol-champ-select/v1/session/bench/swap/{best_target}", timeout=1.2)
-                    if 200 <= sw_code < 300:
-                        self._last_aram_snipe_ts = time.monotonic()
-
-        return phase in ("Matchmaking", "ReadyCheck", "ChampSelect")
+        # ARAM Auto-Snipe / champion auto-pick permanently disabled (Champion Select removed).
+        return phase in ("Matchmaking", "ReadyCheck")
 
     # ==================== LOL CHAMPION SELECT REMOTE ====================
     def _load_champ_favs(self) -> list[int]:
