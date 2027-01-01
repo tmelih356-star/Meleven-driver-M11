@@ -21,7 +21,12 @@ import zipfile
 from typing import Any
 
 from creator_studio import CREATOR_STUDIO
-from custom_drivers import CUSTOM_DRIVERS
+from custom_drivers import (
+    CUSTOM_DRIVERS,
+    browse_driver_file_dialog,
+    detect_driver_metadata,
+    discover_installed_drivers,
+)
 from custom_timers import CUSTOM_TIMERS
 from device_model_fetcher import DEVICE_MODEL_FETCHER
 from daily_planner import DAILY_PLANNER
@@ -117,7 +122,7 @@ from win32_usage import USAGE_TRACKER
 
 WEB_DIR = Path(__file__).parent / "web"
 BASE_DIR = Path(__file__).resolve().parent
-APP_VERSION = "17.3.2"
+APP_VERSION = "17.4.1"
 _PC_UPD_LOCK = threading.Lock()
 _PC_UPD_CACHE: tuple[float, dict[str, Any]] | None = None
 _PC_OTA_MANIFEST_URL = "https://raw.githubusercontent.com/tmelih356-star/Meleven-driver-M11/main/desktop/web/ota.json"
@@ -632,6 +637,10 @@ class M11RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/custom-drivers":
             self._send_json(CUSTOM_DRIVERS.get_snapshot())
+            return
+
+        if path == "/api/custom-drivers/discover":
+            self._send_json({"ok": True, "discovered": discover_installed_drivers()})
             return
 
         # Live Sports & Esports Center (Mackolik / SofaScore style)
@@ -1594,6 +1603,18 @@ class M11RequestHandler(BaseHTTPRequestHandler):
         # Manual User-Added Device & Drivers (#11)
         if path == "/api/custom-drivers/add":
             self._send_json(CUSTOM_DRIVERS.add_driver(data))
+            return
+
+        if path == "/api/custom-drivers/detect":
+            self._send_json(detect_driver_metadata(
+                name=str(data.get("name") or ""),
+                path=str(data.get("driverPath") or data.get("exePath") or ""),
+                explicit_cat=str(data.get("category") or ""),
+            ))
+            return
+
+        if path == "/api/custom-drivers/browse":
+            self._send_json(browse_driver_file_dialog())
             return
 
         if path == "/api/custom-drivers/launch":

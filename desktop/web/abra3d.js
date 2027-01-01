@@ -280,14 +280,20 @@
       this.occluders = [];
       this.fans = [];
       this.pins = [];
+      this.portPlugs = {};
+      this.portCallouts = [];
+      this.portOverlayMode = "occupied"; // "occupied" | "all" | "off"
+      this.portsData = null;
       this.origDeckImg = null;
       this.origScreenImg = null;
       this.origBottomImg = null;
 
       this._initThree();
       this._buildPhotorealAbraA5();
+      this._build3DPortPlugs();
       this._loadRealPhotoTextures();
       this._build3DPins();
+      this._build3DPortCallouts();
       this._bindEvents();
       try {
         const camQ = new URLSearchParams(location.search).get("cam");
@@ -702,6 +708,196 @@
       this.lidPivot.add(outerLidFace);
     }
 
+    // ===== REALISTIC 3D PLUGGED-IN CONNECTORS & DONGLES VISIBLE IN 360° POV! =====
+    _build3DPortPlugs() {
+      const W = 3.602, D = 2.435, Y = 0.024;
+      const matBody = new THREE.MeshStandardMaterial({ color: 0x181f1d, roughness: 0.42, metalness: 0.45 });
+      const matMetal = new THREE.MeshStandardMaterial({ color: 0x9aa8a4, roughness: 0.28, metalness: 0.85 });
+      const matCable = new THREE.MeshStandardMaterial({ color: 0x0f1413, roughness: 0.75, metalness: 0.12 });
+      const makeGlow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+
+      const tagGroup = (grp, partKey, portId) => {
+        grp.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.partKey = partKey;
+            child.userData.portId = portId;
+            this.interactives.push(child);
+          }
+        });
+        grp.visible = false;
+        this.modelRoot.add(grp);
+        this.portPlugs[portId] = grp;
+        return grp;
+      };
+
+      const makeRearPlug = (portId, x, w, h, len, glowHex, partKey, isBarrel = false, hasCable = true) => {
+        const g = new THREE.Group();
+        g.position.set(x, Y, -D / 2 - 0.002);
+        const body = isBarrel
+          ? new THREE.Mesh(new THREE.CylinderGeometry(h * 0.55, h * 0.55, len, 14), matBody)
+          : new THREE.Mesh(new THREE.BoxGeometry(w, h, len), matBody);
+        if (isBarrel) body.rotation.x = Math.PI / 2;
+        body.position.set(0, 0, -len / 2);
+        g.add(body);
+        const ring = isBarrel
+          ? new THREE.Mesh(new THREE.CylinderGeometry(h * 0.62, h * 0.62, 0.018, 14), makeGlow(glowHex))
+          : new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h * 0.34, 0.022), makeGlow(glowHex));
+        if (isBarrel) ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, isBarrel ? 0 : h * 0.25, -len * 0.72);
+        g.add(ring);
+        if (hasCable) {
+          const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.16, 10), matCable);
+          tail.rotation.x = Math.PI / 2;
+          tail.position.set(0, 0, -len - 0.075);
+          g.add(tail);
+        }
+        return tagGroup(g, partKey, portId);
+      };
+
+      const makeSidePlug = (portId, sideSign, z, d, h, len, glowHex, partKey, kind = "usb") => {
+        const g = new THREE.Group();
+        g.position.set(sideSign * (W / 2 + 0.002), Y, z);
+        if (kind === "jack") {
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.035, 12), matMetal);
+          collar.rotation.z = Math.PI / 2;
+          collar.position.set(sideSign * 0.018, 0, 0);
+          g.add(collar);
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.025, 0.11, 12), matBody);
+          grip.rotation.z = Math.PI / 2;
+          grip.position.set(sideSign * 0.09, 0, 0);
+          g.add(grip);
+          const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.018, 12), makeGlow(glowHex));
+          ring.rotation.z = Math.PI / 2;
+          ring.position.set(sideSign * 0.075, 0, 0);
+          g.add(ring);
+        } else if (kind === "sd") {
+          const card = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.15), matBody);
+          card.position.set(sideSign * 0.042, 0, 0);
+          g.add(card);
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 0.14), makeGlow(glowHex));
+          edge.position.set(sideSign * 0.080, 0, 0);
+          g.add(edge);
+        } else {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), matBody);
+          body.position.set(sideSign * (len / 2), 0, 0);
+          g.add(body);
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.020, h * 0.42, d + 0.008), makeGlow(glowHex));
+          strip.position.set(sideSign * (len * 0.78), 0.006, 0);
+          g.add(strip);
+          if (kind === "usb_cable") {
+            const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.14, 10), matCable);
+            tail.rotation.z = Math.PI / 2;
+            tail.position.set(sideSign * (len + 0.068), 0, 0);
+            g.add(tail);
+          }
+        }
+        return tagGroup(g, partKey, portId);
+      };
+
+      // Rear I/O 3D Plugs
+      makeRearPlug("dc_in",   0.54, 0.08, 0.056, 0.14, 0x00ff77, "power",   true,  true);
+      makeRearPlug("rj45",    0.24, 0.11, 0.062, 0.15, 0x38bdf8, "ports",   false, true);
+      makeRearPlug("hdmi",   -0.06, 0.13, 0.048, 0.15, 0x00ff88, "display", false, true);
+      makeRearPlug("usbc",   -0.27, 0.08, 0.040, 0.12, 0x4ef2c8, "ports",   false, true);
+      makeRearPlug("minidp", -0.48, 0.09, 0.048, 0.14, 0x38bdf8, "display", false, true);
+
+      // Left Wall 3D Plugs (USB-A + 3.5mm Audio Jack)
+      makeSidePlug("usb_left",   -1, 0.22, 0.105, 0.048, 0.14, 0x00ff88, "ports",    "usb_cable");
+      makeSidePlug("audio_jack", -1, 0.54, 0.060, 0.048, 0.13, 0xa855f7, "speakers", "jack");
+
+      // Right Wall 3D Plugs (USB 3.2 #1 Nano Dongle, USB 3.2 #2 Plug, SD Card)
+      makeSidePlug("usb_right_1", 1, 0.14, 0.102, 0.046, 0.085, 0x00ff88, "ports", "dongle");
+      makeSidePlug("usb_right_2", 1, 0.36, 0.105, 0.048, 0.135, 0x4ef2c8, "ports", "usb_cable");
+      makeSidePlug("sd_card",     1, 0.64, 0.150, 0.020, 0.085, 0xf59e0b, "ports", "sd");
+    }
+
+    _build3DPortCallouts() {
+      const W = 3.602, D = 2.435, Y = 0.03;
+      const defs = [
+        { id: "dc_in",       part: "power",    baseLabel: "DC-IN",   icon: "⚡", pos: new THREE.Vector3( 0.54, Y, -D / 2 - 0.16), normal: new THREE.Vector3( 0, 0, -1) },
+        { id: "rj45",        part: "ports",    baseLabel: "RJ-45",   icon: "🌐", pos: new THREE.Vector3( 0.24, Y, -D / 2 - 0.16), normal: new THREE.Vector3( 0, 0, -1) },
+        { id: "hdmi",        part: "display",  baseLabel: "HDMI",    icon: "🖥️", pos: new THREE.Vector3(-0.06, Y, -D / 2 - 0.16), normal: new THREE.Vector3( 0, 0, -1) },
+        { id: "usbc",        part: "ports",    baseLabel: "USB-C",   icon: "🔌", pos: new THREE.Vector3(-0.27, Y, -D / 2 - 0.14), normal: new THREE.Vector3( 0, 0, -1) },
+        { id: "minidp",      part: "display",  baseLabel: "Mini-DP", icon: "🖥️", pos: new THREE.Vector3(-0.48, Y, -D / 2 - 0.16), normal: new THREE.Vector3( 0, 0, -1) },
+        { id: "usb_left",    part: "ports",    baseLabel: "USB-A",   icon: "🔌", pos: new THREE.Vector3(-W / 2 - 0.16, Y, 0.22),  normal: new THREE.Vector3(-1, 0,  0) },
+        { id: "audio_jack",  part: "speakers", baseLabel: "3.5mm",   icon: "🎧", pos: new THREE.Vector3(-W / 2 - 0.15, Y, 0.54),  normal: new THREE.Vector3(-1, 0,  0) },
+        { id: "usb_right_1", part: "ports",    baseLabel: "USB 3.2", icon: "🔌", pos: new THREE.Vector3( W / 2 + 0.12, Y, 0.14),  normal: new THREE.Vector3( 1, 0,  0) },
+        { id: "usb_right_2", part: "ports",    baseLabel: "USB 3.2", icon: "🔌", pos: new THREE.Vector3( W / 2 + 0.16, Y, 0.36),  normal: new THREE.Vector3( 1, 0,  0) },
+        { id: "sd_card",     part: "ports",    baseLabel: "SD Kart", icon: "💾", pos: new THREE.Vector3( W / 2 + 0.12, Y, 0.64),  normal: new THREE.Vector3( 1, 0,  0) },
+      ];
+      this.portCallouts = defs.map((d) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "abra-port-tag empty";
+        el.innerHTML = `<i class="pt-dot"></i><span>${d.icon} ${d.baseLabel}</span>`;
+        el.style.opacity = "0";
+        el.style.pointerEvents = "none";
+        el.addEventListener("pointerdown", (e) => e.stopPropagation());
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const ax = parseFloat(el.style.left) || (this.wrapper.clientWidth * 0.5);
+          const ay = parseFloat(el.style.top) || (this.wrapper.clientHeight * 0.5);
+          this._selectPart(d.part, { x: ax, y: ay, from3D: true, portId: d.id });
+        });
+        this.pinLayer.appendChild(el);
+        return { ...d, parent: this.modelRoot, el, occupied: false, label: `${d.icon} ${d.baseLabel}`, tooltipText: "" };
+      });
+    }
+
+    setPortOverlayMode(mode) {
+      this.portOverlayMode = mode || "occupied";
+      this._pinsDirty = true;
+      this._wake();
+    }
+
+    applyPortsData(ports) {
+      if (!ports || !ports.ok) return;
+      this.portsData = ports;
+      const leds = ports.leds || {};
+      const usbs = Array.isArray(ports.usbDevices) ? ports.usbDevices : [];
+      const phys = Array.isArray(ports.physicalPorts) ? ports.physicalPorts : [];
+      const byId = {};
+      phys.forEach((p) => { byId[p.id] = p; });
+
+      const shortName = (s, max = 16) => {
+        const t = String(s || "").replace(/\s*\(.*?\)\s*/g, "").trim();
+        return t.length > max ? t.slice(0, max - 1) + "…" : t;
+      };
+
+      const slotInfo = {
+        dc_in:       { occ: !!leds.dc_in,       txt: leds.dc_in ? `⚡ Şarj` : "⚡ DC-IN",                               tip: byId.dc_in?.device || "DC-IN Güç" },
+        rj45:        { occ: !!leds.rj45,        txt: leds.rj45 ? `🌐 LAN` : "🌐 RJ-45",                                 tip: byId.rj45?.device || "RJ-45 Ethernet" },
+        hdmi:        { occ: !!leds.hdmi,        txt: leds.hdmi ? `🖥️ HDMI` : "🖥️ HDMI",                                  tip: byId.hdmi?.device || "HDMI 2.1" },
+        minidp:      { occ: !!leds.minidp,      txt: leds.minidp ? `🖥️ Mini-DP` : "🖥️ Mini-DP",                          tip: byId.minidp?.device || "Mini-DisplayPort" },
+        audio_jack:  { occ: !!leds.audio_jack,  txt: leds.audio_jack ? `🎧 3.5mm` : "🎧 3.5mm",                         tip: byId.audio_jack?.device || "3.5mm Jak" },
+        sd_card:     { occ: !!leds.sd_card,     txt: leds.sd_card ? `💾 SD Kart` : "💾 SD",                             tip: byId.sd_card?.device || "SD Kart Okuyucu" },
+        usb_left:    { occ: !!usbs[0],          txt: usbs[0] ? `${usbs[0].icon || "🔌"} ${shortName(usbs[0].name)}` : "🔌 USB-A",   tip: usbs[0] ? `${usbs[0].portLabel} · ${usbs[0].name}` : "Sol USB-A (Boş)" },
+        usb_right_1: { occ: !!usbs[1],          txt: usbs[1] ? `${usbs[1].icon || "🔌"} ${shortName(usbs[1].name)}` : "🔌 USB 3.2", tip: usbs[1] ? `${usbs[1].portLabel} · ${usbs[1].name}` : "Sağ USB 3.2 (Boş)" },
+        usb_right_2: { occ: !!usbs[2],          txt: usbs[2] ? `${usbs[2].icon || "🔌"} ${shortName(usbs[2].name)}` : "🔌 USB 3.2", tip: usbs[2] ? `${usbs[2].portLabel} · ${usbs[2].name}` : "Sağ USB 3.2 (Boş)" },
+        usbc:        { occ: !!usbs[3],          txt: usbs[3] ? `${usbs[3].icon || "🔌"} ${shortName(usbs[3].name)}` : "🔌 USB-C",   tip: usbs[3] ? `${usbs[3].portLabel} · ${usbs[3].name}` : "Arka USB-C (Boş)" },
+      };
+
+      let changed = false;
+      for (const c of this.portCallouts) {
+        const info = slotInfo[c.id];
+        if (!info) continue;
+        if (c.occupied !== info.occ || c.label !== info.txt) changed = true;
+        c.occupied = info.occ;
+        c.label = info.txt;
+        c.tooltipText = info.tip;
+        c.el.className = "abra-port-tag " + (info.occ ? "occupied" : "empty");
+        c.el.title = `${info.tip}${info.occ ? " · TAKILI" : " · Boş"}`;
+        c.el.innerHTML = `<i class="pt-dot"></i><span>${info.txt}</span>`;
+        if (this.portPlugs[c.id]) {
+          this.portPlugs[c.id].visible = info.occ;
+        }
+      }
+      if (changed) {
+        this._pinsDirty = true;
+        this._wake();
+      }
+    }
+
     _loadRealPhotoTextures() {
       const loader = new THREE.TextureLoader();
       const applyTex = (url, mat) => {
@@ -891,6 +1087,11 @@
         if (this.usbRight2LedMat) this.usbRight2LedMat.opacity = leds.usb_right_2 ? 0.95 : 0.0;
         if (this.jackLedMat) this.jackLedMat.opacity = leds.audio_jack ? 0.95 : 0.0;
         if (this.sdLedMat) this.sdLedMat.opacity = leds.sd_card ? 0.95 : 0.0;
+        // Also immediately sync 3D plug visibility from live mirror portLeds!
+        for (const pid of ["dc_in", "rj45", "hdmi", "usbc", "minidp", "usb_left", "audio_jack", "usb_right_1", "usb_right_2", "sd_card"]) {
+          if (this.portPlugs[pid]) this.portPlugs[pid].visible = !!leds[pid];
+        }
+        this._pinsDirty = true;
         visualChanged = true;
       }
 
@@ -1107,6 +1308,56 @@
         p.el.style.opacity = fade.toFixed(2);
         p.el.style.pointerEvents = fade > 0.35 ? "auto" : "none";
       }
+
+      // Project 3D Floating Port Status Callouts (occupied ports always glow clearly in 360° POV!)
+      for (const c of this.portCallouts) {
+        const showThis =
+          this.portOverlayMode === "all" ||
+          (this.portOverlayMode === "occupied" && c.occupied);
+        if (!showThis) {
+          c.el.style.opacity = "0";
+          c.el.style.pointerEvents = "none";
+          continue;
+        }
+        vPos.copy(c.pos).applyMatrix4(c.parent.matrixWorld);
+        normMat.getNormalMatrix(c.parent.matrixWorld);
+        vNorm.copy(c.normal).applyMatrix3(normMat).normalize();
+
+        camDir.subVectors(this.camera.position, vPos);
+        const pDist = camDir.length();
+        camDir.divideScalar(Math.max(0.0001, pDist));
+        const facing = vNorm.dot(camDir);
+        // Allow slight oblique visibility (facing > 0.06) so user sees plugged side ports even from 3/4 POV!
+        if (facing <= 0.06) {
+          c.el.style.opacity = "0";
+          c.el.style.pointerEvents = "none";
+          continue;
+        }
+
+        rayDir.copy(camDir).negate();
+        this.pinRaycaster.set(this.camera.position, rayDir);
+        this.pinRaycaster.far = Math.max(0.1, pDist - 0.18);
+        if (this.pinRaycaster.intersectObjects(this.occluders, false).length > 0) {
+          c.el.style.opacity = "0";
+          c.el.style.pointerEvents = "none";
+          continue;
+        }
+
+        vPos.project(this.camera);
+        if (vPos.z > 1) {
+          c.el.style.opacity = "0";
+          c.el.style.pointerEvents = "none";
+          continue;
+        }
+
+        const sx = (vPos.x * 0.5 + 0.5) * w;
+        const sy = (-vPos.y * 0.5 + 0.5) * h;
+        const fade = Math.min(1, (facing - 0.05) / 0.25);
+        c.el.style.left = `${sx.toFixed(1)}px`;
+        c.el.style.top = `${sy.toFixed(1)}px`;
+        c.el.style.opacity = (c.occupied ? fade : fade * 0.72).toFixed(2);
+        c.el.style.pointerEvents = fade > 0.25 ? "auto" : "none";
+      }
     }
 
     _bindEvents() {
@@ -1234,17 +1485,35 @@
       this._wake();
     }
 
-    _pickPart() {
+    _pickHit() {
       this.raycaster.setFromCamera(this.pointer, this.camera);
-      const hits = this.raycaster.intersectObjects(this.interactives, false);
-      return hits.length > 0 ? (hits[0].object.userData.partKey || null) : null;
+      const vis = this.interactives.filter((o) => {
+        let cur = o;
+        while (cur) { if (!cur.visible) return false; cur = cur.parent; }
+        return true;
+      });
+      const hits = this.raycaster.intersectObjects(vis, false);
+      return hits.length > 0 ? hits[0].object : null;
+    }
+
+    _pickPart() {
+      const obj = this._pickHit();
+      return obj ? (obj.userData.partKey || null) : null;
     }
 
     _updateHover(lx, ly) {
-      const part = this._pickPart();
+      const obj = this._pickHit();
+      const part = obj ? (obj.userData.partKey || null) : null;
+      const portId = obj ? (obj.userData.portId || null) : null;
       this.renderer.domElement.style.cursor = part ? "pointer" : "grab";
       if (this.tooltip) {
-        if (part && PART_META[part]) {
+        if (portId) {
+          const pc = this.portCallouts.find((x) => x.id === portId);
+          this.tooltip.innerHTML = `<strong>${pc ? pc.label : "🔌 Takılı Port"}</strong><span>● TAKILI · ${pc ? pc.tooltipText : "Tıkla ve yönet"}</span>`;
+          this.tooltip.style.left = `${Math.min(this.container.clientWidth - 235, Math.max(12, lx + 16))}px`;
+          this.tooltip.style.top = `${Math.max(12, ly - 16)}px`;
+          this.tooltip.classList.remove("hidden");
+        } else if (part && PART_META[part]) {
           const m = PART_META[part];
           this.tooltip.innerHTML = `<strong>${m.icon} ${m.title}</strong><span>Tıkla ve kontrol et</span>`;
           this.tooltip.style.left = `${Math.min(this.container.clientWidth - 235, Math.max(12, lx + 16))}px`;

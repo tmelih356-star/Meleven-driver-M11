@@ -44,12 +44,48 @@
     viewer: null,
   };
 
+  let _devPollTimer = 0;
+  let _devKeyListener = null;
+  let _devGamepadRaf = 0;
+  let _audioCtx = null;
+
+  function stopDeviceTimers() {
+    if (_devPollTimer) { clearInterval(_devPollTimer); _devPollTimer = 0; }
+    if (_devGamepadRaf) { cancelAnimationFrame(_devGamepadRaf); _devGamepadRaf = 0; }
+    if (_devKeyListener) { window.removeEventListener("keydown", _devKeyListener); _devKeyListener = null; }
+  }
+
+  function playTestTone(pan = 0) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!_audioCtx) _audioCtx = new AC();
+      if (_audioCtx.state === "suspended") _audioCtx.resume();
+      const osc = _audioCtx.createOscillator();
+      const gain = _audioCtx.createGain();
+      const panner = _audioCtx.createStereoPanner ? _audioCtx.createStereoPanner() : null;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(pan < 0 ? 440 : (pan > 0 ? 554 : 494), _audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.001, _audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, _audioCtx.currentTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, _audioCtx.currentTime + 0.48);
+      if (panner) {
+        panner.pan.value = pan;
+        osc.connect(gain); gain.connect(panner); panner.connect(_audioCtx.destination);
+      } else {
+        osc.connect(gain); gain.connect(_audioCtx.destination);
+      }
+      osc.start();
+      osc.stop(_audioCtx.currentTime + 0.5);
+    } catch {}
+  }
+
   async function loadPorts(force = false) {
     try {
       const p = await apiGet(`/api/system/ports${force ? "?force=1" : ""}`);
       if (p && p.ok) {
         state.ports = p;
         state.lastPortsSig = p.signature || "";
+        state.viewer?.applyPortsData(p);
         if (state.selectedPart === "ports") renderPartControls("ports");
         if (state.tab === "devices" && state.devFilter === "ports") renderPortsInDevicesTab();
         if (activePopoverPart === "ports" && !$("abra3dPopover")?.classList.contains("hidden")) {
@@ -192,6 +228,7 @@
   function switchTab(tab) {
     state.tab = tab;
     stopCamera();
+    stopDeviceTimers();
     $("tabBtnPc")?.classList.toggle("active", tab === "pc");
     $("tabBtnDevices")?.classList.toggle("active", tab === "devices");
     $("viewPc")?.classList.toggle("hidden", tab !== "pc");
@@ -945,7 +982,10 @@
     if (cat === "keyboard") return "⌨️";
     if (cat === "mouse") return "🖱️";
     if (cat === "audio") return "🎧";
+    if (cat === "touchpad") return "👆";
     if (cat === "camera") return "📷";
+    if (cat === "gamepad") return "🎮";
+    if (cat === "display") return "🖥️";
     return "🔌";
   }
 
@@ -1026,7 +1066,7 @@
         key: `custom_${c.id}`,
         name: c.name || "Özel Driver",
         cat: String(c.category || "other").toLowerCase(),
-        sub: "Manuel Driver",
+        sub: `${c.brand || "Özel Driver"}${c.matchedDeviceName ? ` · ${c.matchedDeviceName}` : ""}`,
         raw: c,
         isCustom: true,
       })),
@@ -1072,138 +1112,543 @@
 
   async function renderDeviceDetail(dev) {
     stopCamera();
+    stopDeviceTimers();
     const col = $("devDetailCol");
     if (!col) return;
 
+    const raw = dev.raw || {};
+    const cat = String(dev.cat || "other").toLowerCase();
+    // If this is a manually added driver, also resolve its matched real hardware device (if connected!)
+    let linkedHw = !dev.isCustom ? raw : null;
     if (dev.isCustom) {
-      const c = dev.raw;
+      if (raw.matchedDeviceId) {
+        linkedHw = state.devices.find((d) => d.instanceId === raw.matchedDeviceId) || null;
+      }
+      if (!linkedHw) {
+        linkedHw = state.devices.find((d) => String(d.category || "").toLowerCase() === cat && !d.isInternal)
+          || state.devices.find((d) => String(d.category || "").toLowerCase() === cat)
+          || null;
+      }
+    }
+
+    const hw = linkedHw || raw;
+    const portInfo = hw.locationInfo && /Port_#/i.test(hw.locationInfo)
+      ? hw.locationInfo.replace(/Port_#0*(\d+)\.Hub_#0*(\d+)/i, "USB Port #$1 (Hub #$2)")
+      : (hw.locationInfo || "");
+    const batBadge = typeof hw.batteryPercent === "number" ? `<span class="drv-meta-pill accent">🔋 %${hw.batteryPercent}</span>` : "";
+    const portBadge = portInfo ? `<span class="drv-meta-pill accent">🔌 ${esc(portInfo)}</span>` : "";
+    const vidBadge = hw.vidPidDisplay ? `<span class="drv-meta-pill">${esc(hw.vidPidDisplay)}</span>` : "";
+    const verBadge = hw.driverVersion ? `<span class="drv-meta-pill">v${esc(hw.driverVersion)}</span>` : "";
+    const studioTag = dev.isCustom ? "🧩 EKLENEN DRİVER + MELEVEN CANLI KONTROL" : "⚡ MELEVEN ÖZEL SÜRÜCÜ STÜDYOSU";
+
+    const customActionBar = dev.isCustom ? `
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;padding:10px;border-radius:13px;background:rgba(var(--accent-rgb),0.08);border:1px solid rgba(var(--accent-rgb),0.28);">
+        <div style="flex:1;min-width:160px;font-size:11px;color:var(--sec);">
+          <strong style="color:var(--green-2);">✓ ${esc(raw.categoryLabel || cat.toUpperCase())}</strong> olarak bağlandı${linkedHw ? ` · Donanım: <strong style="color:var(--text);">${esc(linkedHw.name)}</strong>` : ""}<br/>
+          <span style="opacity:0.8;">${esc(raw.driverPath || raw.exePath || "Meleven dahili sürücü motoruyla kontrol ediliyor")}</span>
+        </div>
+        ${(raw.driverPath || raw.exePath) ? `<button id="btnLaunchMd" class="btn btn-primary btn-sm" type="button">🚀 Orijinal Yazılımı Aç</button>` : ""}
+        <button id="btnDelMd" class="btn btn-danger btn-sm" type="button">🗑 Kaldır</button>
+      </div>` : "";
+
+    const headerHtml = `
+      <div class="drv-studio-head">
+        <div style="min-width:0;flex:1;">
+          <div class="kicker" style="margin-bottom:3px;">${studioTag}</div>
+          <h2 style="font-size:18px;font-weight:900;line-height:1.2;">${devIcon(cat)} ${esc(dev.name)}</h2>
+          <div class="drv-meta-pills">
+            <span class="drv-meta-pill accent">Meleven Native Engine</span>
+            ${batBadge}${portBadge}${vidBadge}${verBadge}
+          </div>
+        </div>
+      </div>
+      ${customActionBar}
+    `;
+
+    const wireCustomHeader = () => {
+      if (!dev.isCustom) return;
+      $("btnLaunchMd")?.addEventListener("click", () => apiPost("/api/custom-drivers/launch", { id: raw.id }).then((r) => setStatus(r?.message || `🚀 ${raw.name} başlatıldı`)));
+      $("btnDelMd")?.addEventListener("click", async () => {
+        await apiPost("/api/custom-drivers/delete", { id: raw.id });
+        state.selectedDevKey = null;
+        loadDevices();
+        setStatus(`🗑 ${raw.name} kaldırıldı`);
+      });
+    };
+
+    // ==================== 1) MELEVEN KEYBOARD DRIVER STUDIO ====================
+    if (cat === "keyboard") {
+      const [blic, ks, leds] = await Promise.all([
+        apiGet("/api/keyboard/blic-rgb").catch(() => ({})),
+        apiGet("/api/keyboard/settings").catch(() => ({})),
+        apiGet("/api/keyboard/leds").catch(() => ({})),
+      ]);
+      const isBlic = hw.modelTag === "BLIC_T60" || /blic|t60/i.test(dev.name + " " + (hw.name || ""));
+      const isInternalKbd = !!hw.isInternal && !isBlic;
+      const lk = state.mirror.laptopKbd || {};
       col.innerHTML = `
         <div class="card highlight">
-          <div class="kicker">🧩 MANUEL SÜRÜCÜ</div>
-          <h2 style="font-size:18px;font-weight:900;margin-bottom:6px;">${esc(c.name)}</h2>
-          <div style="font-size:12px;color:var(--sec);margin-bottom:14px;">Yol: ${esc(c.exePath || "Belirtilmedi")}</div>
-          <div class="grid2">
-            <button id="btnLaunchMd" class="btn btn-primary">🚀 Sürücü Uygulamasını Aç</button>
-            <button id="btnDelMd" class="btn btn-danger">🗑 Driver'ı Kaldır</button>
+          ${headerHtml}
+          ${isInternalKbd ? `
+            <div class="kicker" style="margin-bottom:6px;">🌈 LAPTOP DAHİLİ KLAVYE RGB</div>
+            <div class="color-swatches">
+              ${["#00e664","#38bdf8","#a855f7","#ec4899","#ff4d6d","#f59e0b","#ffffff"].map(c => `<span class="swatch" data-lkcol="${c}" style="background:${c};"></span>`).join("")}
+              <input id="inpDevLkCol" type="color" value="${esc(lk.color || "#00e664")}" />
+            </div>
+            <div class="row" style="font-size:12px;"><span>Parlaklık (0–4)</span><strong id="lblDevLkBr">${lk.brightness ?? 4}/4</strong></div>
+            <input id="rngDevLkBr" type="range" min="0" max="4" value="${lk.brightness ?? 4}" style="margin-bottom:12px;" />
+          ` : `
+            <div class="kicker" style="margin-bottom:6px;">🌈 ${isBlic ? "BLİC T60 NATIVE USB RGB STÜDYOSU" : "HARİCİ KLAVYE RGB & AYDINLATMA"}</div>
+            <div class="grid2" style="margin-bottom:8px;">
+              <select id="selBlicMode">
+                ${["static","breathe","wave","neon","ripple","rain","snake","off"].map(m => `<option value="${m}" ${blic.mode === m ? "selected" : ""}>Efekt: ${m.toUpperCase()}</option>`).join("")}
+              </select>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="inpBlicCol" type="color" value="${esc(blic.color || "#00e664")}" />
+                <button id="btnApplyBlic" class="btn btn-primary btn-sm" style="flex:1;">Uygula</button>
+              </div>
+            </div>
+            <div class="color-swatches">
+              ${["#00e664","#06d6a0","#38bdf8","#6366f1","#a855f7","#ec4899","#ff4d6d","#f59e0b","#ffffff"].map(c => `<span class="swatch" data-bcol="${c}" style="background:${c};"></span>`).join("")}
+            </div>
+            <div class="grid2" style="margin-bottom:10px;">
+              <div>
+                <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>Parlaklık</span><strong id="lblBlicBr">${blic.brightness ?? 4}/4</strong></div>
+                <input id="rngBlicBr" type="range" min="0" max="4" value="${blic.brightness ?? 4}" />
+              </div>
+              <div>
+                <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>Efekt Hızı</span><strong id="lblBlicSpd">${blic.speed ?? 3}/5</strong></div>
+                <input id="rngBlicSpd" type="range" min="1" max="5" value="${blic.speed ?? 3}" />
+              </div>
+            </div>
+          `}
+
+          <div class="kicker" style="margin-top:4px;margin-bottom:6px;">⚡ TUŞ TEPKİ &amp; OYUN PERFORMANSI (TÜM KLAVYELER)</div>
+          <div class="grid2" style="margin-bottom:8px;">
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>Tekrar Hızı (0–31)</span><strong id="lblKbdSpd">${ks.repeatSpeed ?? 31}</strong></div>
+              <input id="rngKbdSpd" type="range" min="0" max="31" value="${ks.repeatSpeed ?? 31}" />
+            </div>
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>Tekrar Gecikmesi (0=En Hızlı)</span><strong id="lblKbdDel">${ks.repeatDelay ?? 1}</strong></div>
+              <input id="rngKbdDel" type="range" min="0" max="3" value="${ks.repeatDelay ?? 1}" />
+            </div>
+          </div>
+          <div class="tog-row"><span>🔒 Oyun Modu (Windows Tuşu Kilidi)</span><button id="btnKbdWinLock" class="btn btn-sm" type="button">Kilitle / Aç</button></div>
+          <div class="tog-row"><span>🛡️ Yapışkan Tuş Kısayolu (5× Shift Engeli)</span><input id="chkKbdSticky" type="checkbox" ${ks.stickyKeysHotkey ? "checked" : ""} /></div>
+          <div class="tog-row">
+            <span>💡 Gösterge LED Efekti (Num/Caps/Scroll)</span>
+            <select id="selLedFx" style="width:140px;">
+              ${[["off","Kapalı"],["wave","Dalga"],["pulse","Nefes"],["alternate","Sıralı"]].map(([v, l]) => `<option value="${v}" ${leds.mode === v ? "selected" : ""}>${l}</option>`).join("")}
+            </select>
+          </div>
+          <div class="key-test-box" style="margin-top:8px;">
+            <span>🎹 Canlı Tuş Testi — herhangi bir tuşa bas</span>
+            <span id="kbdLiveKeyPill" class="key-test-pill">Bekleniyor</span>
+          </div>
+          <div class="grid2" style="margin-top:10px;">
+            <button id="btnDynLight" class="btn btn-sm" type="button">✨ Windows Dinamik Aydınlatma</button>
+            <button id="btnKbdReset" class="btn btn-sm" type="button">↺ Varsayılana Sıfırla</button>
           </div>
         </div>`;
-      $("btnLaunchMd")?.addEventListener("click", () => apiPost("/api/custom-drivers/launch", { id: c.id }).then(() => setStatus(`🚀 ${c.name} başlatıldı`)));
-      $("btnDelMd")?.addEventListener("click", async () => { await apiPost("/api/custom-drivers/delete", { id: c.id }); loadDevices(); });
+      wireCustomHeader();
+      if (isInternalKbd) {
+        const pushLk = (hex, br) => apiPost("/api/monster/laptop-kbd", { color: hex, brightness: br, power: br > 0, mode: br > 0 ? "static" : "off" }).then((r) => setStatus(r?.message || "⌨️ Klavye RGB güncellendi"));
+        col.querySelectorAll("[data-lkcol]").forEach((s) => s.addEventListener("click", () => { $("inpDevLkCol").value = s.dataset.lkcol; pushLk(s.dataset.lkcol, Math.max(1, Number($("rngDevLkBr").value))); }));
+        $("inpDevLkCol")?.addEventListener("change", (e) => pushLk(e.target.value, Math.max(1, Number($("rngDevLkBr").value))));
+        $("rngDevLkBr")?.addEventListener("input", (e) => { if ($("lblDevLkBr")) $("lblDevLkBr").textContent = `${e.target.value}/4`; });
+        $("rngDevLkBr")?.addEventListener("change", (e) => pushLk($("inpDevLkCol").value, Number(e.target.value)));
+      } else {
+        const pushBlic = () => apiPost("/api/keyboard/blic-rgb", {
+          mode: $("selBlicMode").value, color: $("inpBlicCol").value,
+          brightness: Number($("rngBlicBr").value), speed: Number($("rngBlicSpd").value),
+        }).then((r) => setStatus(r?.message || "🌈 Klavye RGB güncellendi!"));
+        $("btnApplyBlic")?.addEventListener("click", pushBlic);
+        col.querySelectorAll("[data-bcol]").forEach((s) => s.addEventListener("click", () => { $("inpBlicCol").value = s.dataset.bcol; pushBlic(); }));
+        $("rngBlicBr")?.addEventListener("input", (e) => { if ($("lblBlicBr")) $("lblBlicBr").textContent = `${e.target.value}/4`; });
+        $("rngBlicSpd")?.addEventListener("input", (e) => { if ($("lblBlicSpd")) $("lblBlicSpd").textContent = `${e.target.value}/5`; });
+        $("rngBlicBr")?.addEventListener("change", pushBlic);
+        $("rngBlicSpd")?.addEventListener("change", pushBlic);
+        $("selBlicMode")?.addEventListener("change", pushBlic);
+      }
+      $("rngKbdSpd")?.addEventListener("input", (e) => { if ($("lblKbdSpd")) $("lblKbdSpd").textContent = e.target.value; });
+      $("rngKbdDel")?.addEventListener("input", (e) => { if ($("lblKbdDel")) $("lblKbdDel").textContent = e.target.value; });
+      $("rngKbdSpd")?.addEventListener("change", (e) => apiPost("/api/keyboard/settings", { repeatSpeed: Number(e.target.value) }).then(() => setStatus("⌨️ Tuş tekrar hızı uygulandı")));
+      $("rngKbdDel")?.addEventListener("change", (e) => apiPost("/api/keyboard/settings", { repeatDelay: Number(e.target.value) }).then(() => setStatus("⌨️ Tuş tekrar gecikmesi uygulandı")));
+      $("chkKbdSticky")?.addEventListener("change", (e) => apiPost("/api/keyboard/settings", { stickyKeysHotkey: e.target.checked }).then(() => setStatus("🛡️ Yapışkan tuş ayarı güncellendi")));
+      $("btnKbdWinLock")?.addEventListener("click", () => apiPost("/api/keyboard/gaming-lock", { toggle: true }).then((r) => setStatus(r.enabled ? "🔒 Windows tuşu kilitlendi" : "🔓 Windows tuşu açıldı")));
+      $("selLedFx")?.addEventListener("change", (e) => apiPost("/api/keyboard/leds/effect", { mode: e.target.value }).then(() => setStatus(`💡 LED efekti: ${e.target.value}`)));
+      $("btnDynLight")?.addEventListener("click", () => apiPost("/api/keyboard/dynamic-lighting", {}));
+      $("btnKbdReset")?.addEventListener("click", async () => { await apiPost("/api/keyboard/reset", {}); renderDeviceDetail(dev); setStatus("⌨️ Klavye ayarları sıfırlandı"); });
+      _devKeyListener = (ev) => {
+        const pill = $("kbdLiveKeyPill");
+        if (pill) pill.textContent = `${ev.code} (${ev.key === " " ? "Space" : ev.key})`;
+      };
+      window.addEventListener("keydown", _devKeyListener);
       return;
     }
 
-    if (dev.cat === "keyboard") {
-      const [blic, ks] = await Promise.all([
-        apiGet("/api/keyboard/blic-rgb").catch(() => ({})),
-        apiGet("/api/keyboard/settings").catch(() => ({})),
+    // ==================== 2) MELEVEN MOUSE DRIVER STUDIO ====================
+    if (cat === "mouse") {
+      const [ms, poll] = await Promise.all([
+        apiGet("/api/mouse/settings").catch(() => ({})),
+        apiGet("/api/mouse/polling").catch(() => ({})),
       ]);
       col.innerHTML = `
         <div class="card highlight">
-          <div class="kicker">⌨️ KLAVYE SÜRÜCÜSÜ</div>
-          <h2 style="font-size:18px;font-weight:900;margin-bottom:12px;">${esc(dev.name)}</h2>
-          <div class="kicker" style="margin-bottom:6px;">🌈 BLİC T60 / HARİCİ KLAVYE RGB KONTROLÜ</div>
-          <div class="grid2" style="margin-bottom:10px;">
-            <select id="selBlicMode">
-              ${["static","breathe","wave","neon","ripple","rain","snake","off"].map(m => `<option value="${m}" ${blic.mode === m ? "selected" : ""}>Efekt: ${m.toUpperCase()}</option>`).join("")}
-            </select>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input id="inpBlicCol" type="color" value="${esc(blic.color || "#00e664")}" />
-              <button id="btnApplyBlic" class="btn btn-primary btn-sm" style="flex:1;">Uygula</button>
+          ${headerHtml}
+          <div class="kicker" style="margin-bottom:6px;">🎯 TEK TIKLA HASSASİYET &amp; DPI PROFİLLERİ</div>
+          <div class="grid2" style="margin-bottom:12px;">
+            <button class="btn btn-sm" data-mprof="fps">🎯 FPS / Rekabetçi (6/11 · İvmesiz)</button>
+            <button class="btn btn-sm" data-mprof="fast">⚡ Hızlı Oyun / MOBA (13/20)</button>
+            <button class="btn btn-sm" data-mprof="office">🖥️ Günlük / Ofis (11/20)</button>
+            <button class="btn btn-sm" data-mprof="design">🎨 Hassas Tasarım (7/20)</button>
+          </div>
+
+          <div class="kicker" style="margin-bottom:6px;">📊 CANLI POLLING RATE (Hz) ÖLÇER</div>
+          <div class="tog-row" style="margin-bottom:10px;">
+            <div>
+              <div style="font-size:11px;color:var(--sec);">Fareyi oynat — gerçek Raw Input Hz</div>
+              <div style="font-size:16px;font-weight:900;color:var(--green-2);"><span id="lblPollHz">${poll.currentHz ?? 0} Hz</span> <span style="font-size:11px;color:var(--sec);font-weight:700;">· Tepe: <strong id="lblPollPeak">${poll.peakHz ?? 0} Hz</strong></span></div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button id="btnPollTog" class="btn btn-primary btn-sm" type="button">${poll.enabled ? "⏹ Durdur" : "▶ Ölç"}</button>
+              <button id="btnPollRst" class="btn btn-sm" type="button">↺</button>
             </div>
           </div>
-          <div class="row" style="font-size:12px;"><span>Parlaklık</span><strong id="lblBlicBr">${blic.brightness ?? 4}</strong></div>
-          <input id="rngBlicBr" type="range" min="0" max="4" value="${blic.brightness ?? 4}" style="margin-bottom:12px;" />
-          <div class="kicker" style="margin-bottom:6px;">⚡ TUŞ TEPKİ &amp; TEKRAR HIZI</div>
-          <div class="row" style="font-size:12px;"><span>Tuş Tekrar Hızı (0–31)</span><strong>${ks.repeatSpeed ?? 31}</strong></div>
-          <input id="rngKbdSpd" type="range" min="0" max="31" value="${ks.repeatSpeed ?? 31}" />
-        </div>`;
-      const pushBlic = () => apiPost("/api/keyboard/blic-rgb", {
-        mode: $("selBlicMode").value, color: $("inpBlicCol").value, brightness: Number($("rngBlicBr").value), speed: 3,
-      }).then(() => setStatus("🌈 Klavye RGB güncellendi!"));
-      $("btnApplyBlic")?.addEventListener("click", pushBlic);
-      $("rngBlicBr")?.addEventListener("input", (e) => { if ($("lblBlicBr")) $("lblBlicBr").textContent = e.target.value; });
-      $("rngBlicBr")?.addEventListener("change", pushBlic);
-      $("rngKbdSpd")?.addEventListener("change", (e) => apiPost("/api/keyboard/settings", { repeatSpeed: Number(e.target.value) }).then(() => setStatus("⌨️ Tuş tekrar hızı güncellendi")));
-      return;
-    }
 
-    if (dev.cat === "mouse") {
-      const ms = await apiGet("/api/mouse/settings").catch(() => ({}));
-      col.innerHTML = `
-        <div class="card highlight">
-          <div class="kicker">🖱️ FARE SÜRÜCÜSÜ (SAF DONANIM)</div>
-          <h2 style="font-size:18px;font-weight:900;margin-bottom:12px;">${esc(dev.name)}</h2>
-          <div class="row" style="font-size:12px;"><span>İmleç Hızı (1–20)</span><strong id="lblMsSpd">${ms.pointerSpeed ?? 10}</strong></div>
-          <input id="rngMsSpd" type="range" min="1" max="20" value="${ms.pointerSpeed ?? 10}" style="margin-bottom:10px;" />
+          <div class="kicker" style="margin-bottom:6px;">⚙️ DONANIM HASSASİYET &amp; TEKERLEK AYARLARI</div>
+          <div class="row" style="font-size:12px;"><span>İmleç Hızı (Windows Sens 1–20)</span><strong id="lblMsSpd">${ms.pointerSpeed ?? 10}</strong></div>
+          <input id="rngMsSpd" type="range" min="1" max="20" value="${ms.pointerSpeed ?? 10}" style="margin-bottom:9px;" />
           <div class="row" style="font-size:12px;"><span>Tekerlek Kaydırma Satırı</span><strong id="lblMsScr">${ms.scrollLines ?? 3}</strong></div>
-          <input id="rngMsScr" type="range" min="1" max="12" value="${ms.scrollLines ?? 3}" style="margin-bottom:10px;" />
-          <div class="tog-row"><span>İşaretçi Hassasiyetini Artır (İvme)</span><input id="chkMsAcc" type="checkbox" ${ms.enhancePointerPrecision ? "checked" : ""} /></div>
-          <div class="tog-row"><span>Sol / Sağ Tuşu Değiştir</span><input id="chkMsSwap" type="checkbox" ${ms.swapPrimaryButtons ? "checked" : ""} /></div>
+          <input id="rngMsScr" type="range" min="1" max="20" value="${ms.scrollLines ?? 3}" style="margin-bottom:9px;" />
+          <div class="row" style="font-size:12px;"><span>Çift Tıklama Hızı (ms)</span><strong id="lblMsDbl">${ms.doubleClickTimeMs ?? 500} ms</strong></div>
+          <input id="rngMsDbl" type="range" min="200" max="900" step="25" value="${ms.doubleClickTimeMs ?? 500}" style="margin-bottom:10px;" />
+          <div class="tog-row"><span>İşaretçi Hassasiyetini Artır (İvme / Accel)</span><input id="chkMsAcc" type="checkbox" ${ms.enhancePointerPrecision ? "checked" : ""} /></div>
+          <div class="tog-row"><span>Sol / Sağ Ana Tuşları Değiştir</span><input id="chkMsSwap" type="checkbox" ${ms.swapPrimaryButtons ? "checked" : ""} /></div>
           <button id="btnMsReset" class="btn btn-sm" style="margin-top:6px;">↺ Varsayılana Sıfırla</button>
         </div>`;
+      wireCustomHeader();
       const saveMs = () => apiPost("/api/mouse/settings", {
         pointerSpeed: Number($("rngMsSpd").value),
         scrollLines: Number($("rngMsScr").value),
+        doubleClickTimeMs: Number($("rngMsDbl").value),
         enhancePointerPrecision: $("chkMsAcc").checked,
         swapPrimaryButtons: $("chkMsSwap").checked,
-      }).then(() => setStatus("🖱️ Fare ayarları uygulandı!"));
+      }).then(() => setStatus("🖱️ Fare sürücü ayarları uygulandı!"));
+      col.querySelectorAll("[data-mprof]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const map = {
+            fps: { pointerSpeed: 10, enhancePointerPrecision: false, scrollLines: 3, doubleClickTimeMs: 450 },
+            fast: { pointerSpeed: 13, enhancePointerPrecision: false, scrollLines: 4, doubleClickTimeMs: 425 },
+            office: { pointerSpeed: 11, enhancePointerPrecision: true, scrollLines: 5, doubleClickTimeMs: 500 },
+            design: { pointerSpeed: 7, enhancePointerPrecision: false, scrollLines: 2, doubleClickTimeMs: 550 },
+          };
+          const cfg = map[b.dataset.mprof];
+          if (!cfg) return;
+          await apiPost("/api/mouse/settings", cfg);
+          renderDeviceDetail(dev);
+          setStatus(`🎯 Fare profili uygulandı: ${b.textContent.trim()}`);
+        });
+      });
       $("rngMsSpd")?.addEventListener("input", (e) => { if ($("lblMsSpd")) $("lblMsSpd").textContent = e.target.value; });
       $("rngMsScr")?.addEventListener("input", (e) => { if ($("lblMsScr")) $("lblMsScr").textContent = e.target.value; });
-      ["rngMsSpd", "rngMsScr", "chkMsAcc", "chkMsSwap"].forEach((id) => $(id)?.addEventListener("change", saveMs));
+      $("rngMsDbl")?.addEventListener("input", (e) => { if ($("lblMsDbl")) $("lblMsDbl").textContent = `${e.target.value} ms`; });
+      ["rngMsSpd", "rngMsScr", "rngMsDbl", "chkMsAcc", "chkMsSwap"].forEach((id) => $(id)?.addEventListener("change", saveMs));
       $("btnMsReset")?.addEventListener("click", async () => { await apiPost("/api/mouse/reset", {}); renderDeviceDetail(dev); setStatus("🖱️ Fare varsayılana sıfırlandı"); });
+      let pollActive = !!poll.enabled;
+      $("btnPollTog")?.addEventListener("click", async () => {
+        pollActive = !pollActive;
+        await apiPost("/api/mouse/polling/toggle", { enabled: pollActive });
+        if ($("btnPollTog")) $("btnPollTog").textContent = pollActive ? "⏹ Durdur" : "▶ Ölç";
+      });
+      $("btnPollRst")?.addEventListener("click", () => apiPost("/api/mouse/polling/reset", {}));
+      _devPollTimer = setInterval(async () => {
+        if (!pollActive || document.hidden) return;
+        const p = await apiGet("/api/mouse/polling").catch(() => null);
+        if (!p) return;
+        if ($("lblPollHz")) $("lblPollHz").textContent = `${p.currentHz ?? 0} Hz`;
+        if ($("lblPollPeak")) $("lblPollPeak").textContent = `${p.peakHz ?? 0} Hz`;
+      }, 450);
       return;
     }
 
-    if (dev.cat === "audio") {
-      const st = await apiGet(`/api/audio/state?id=${encodeURIComponent(dev.raw.id || "default")}`).catch(() => ({}));
+    // ==================== 3) MELEVEN AUDIO / HEADSET / MIC STUDIO ====================
+    if (cat === "audio") {
+      const outId = hw.outputEndpointId || hw.instanceId || "default";
+      const inId = hw.inputEndpointId || "";
+      const pair = await apiGet(`/api/audio/pair?out=${encodeURIComponent(outId)}&in=${encodeURIComponent(inId)}`).catch(() => ({}));
+      const st = pair.output || await apiGet(`/api/audio/state?id=${encodeURIComponent(outId)}`).catch(() => ({}));
+      const micSt = pair.input || null;
       col.innerHTML = `
         <div class="card highlight">
-          <div class="kicker">🎧 SES &amp; KULAKLIK SÜRÜCÜSÜ</div>
-          <h2 style="font-size:18px;font-weight:900;margin-bottom:12px;">${esc(dev.name)}</h2>
-          <div class="row" style="font-size:12px;"><span>Ses Seviyesi</span><strong id="lblAudVol">%${st.volume ?? 50}</strong></div>
-          <input id="rngAudVol" type="range" min="0" max="100" value="${st.volume ?? 50}" style="margin-bottom:12px;" />
-          <div class="grid2">
+          ${headerHtml}
+          <div class="kicker" style="margin-bottom:6px;">🔊 HOPARLÖR / KULAKLIK ÇIKIŞ KONTROLÜ</div>
+          <div class="row" style="font-size:12px;"><span>Ana Ses Seviyesi</span><strong id="lblAudVol">${st.muted ? "🔇 Sessiz" : `%${st.volume ?? 50}`}</strong></div>
+          <input id="rngAudVol" type="range" min="0" max="100" value="${st.volume ?? 50}" style="margin-bottom:6px;" />
+          <div style="font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;"><span>Canlı Ses Seviyesi (VU)</span><span id="lblAudVu">0%</span></div>
+          <div class="vu-track"><div id="barAudVu" class="vu-fill"></div></div>
+
+          <div class="kicker" style="margin-bottom:6px;">⚖️ BAĞIMSIZ SOL / SAĞ KANAL DENGESİ (BLUETOOTH &amp; KABLOLU)</div>
+          <div class="grid2" style="margin-bottom:8px;">
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>◀ Sol Kanal (L)</span><strong id="lblAudL">%${st.left ?? st.volume ?? 50}</strong></div>
+              <input id="rngAudL" type="range" min="0" max="100" value="${st.left ?? st.volume ?? 50}" />
+            </div>
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>Sağ Kanal (R) ▶</span><strong id="lblAudR">%${st.right ?? st.volume ?? 50}</strong></div>
+              <input id="rngAudR" type="range" min="0" max="100" value="${st.right ?? st.volume ?? 50}" />
+            </div>
+          </div>
+
+          <div class="grid3" style="margin-bottom:10px;">
+            <button id="btnToneL" class="btn btn-sm" type="button">🔊 Sol Test</button>
+            <button id="btnAudBalCenter" class="btn btn-sm" type="button">⚖️ Ortala</button>
+            <button id="btnToneR" class="btn btn-sm" type="button">🔊 Sağ Test</button>
+          </div>
+          <div class="grid3" style="margin-bottom:10px;">
+            <button class="btn btn-sm" data-avol="100">🎮 Oyun %100</button>
+            <button class="btn btn-sm" data-avol="65">🎵 Müzik %65</button>
+            <button class="btn btn-sm" data-avol="28">🌙 Gece %28</button>
+          </div>
+          <div class="grid2" style="margin-bottom:12px;">
             <button id="btnAudMute" class="btn btn-sm">🔇 Sustur / Aç</button>
             <button id="btnAudDef" class="btn btn-primary btn-sm">✓ Varsayılan Aygıt Yap</button>
           </div>
+
+          ${micSt ? `
+            <div class="kicker" style="margin-bottom:6px;">🎙️ BİRLEŞİK MİKROFON KONTROLÜ</div>
+            <div class="row" style="font-size:12px;"><span>Mikrofon Kazancı</span><strong id="lblMicVol">${micSt.muted ? "🔇 Kapalı" : `%${micSt.volume ?? 80}`}</strong></div>
+            <input id="rngMicVol" type="range" min="0" max="100" value="${micSt.volume ?? 80}" style="margin-bottom:8px;" />
+            <div class="grid2">
+              <button id="btnDevMicMute" class="btn btn-sm" type="button">🎙️ Mikrofonu Sustur/Aç</button>
+              <button id="btnDevMicF7" class="btn btn-sm" type="button">⌨️ F7 Hızlı Mic Sustur</button>
+            </div>
+          ` : `
+            <button id="btnDevMicGlobal" class="btn btn-sm" style="width:100%;" type="button">🎙️ Sistem Mikrofonunu Sustur / Aç</button>
+          `}
         </div>`;
-      $("rngAudVol")?.addEventListener("input", (e) => { if ($("lblAudVol")) $("lblAudVol").textContent = `%${e.target.value}`; });
-      $("rngAudVol")?.addEventListener("change", (e) => apiPost("/api/audio/state", { id: dev.raw.id || "default", volume: Number(e.target.value) }).then(() => setStatus(`🎧 Ses: %${e.target.value}`)));
-      $("btnAudMute")?.addEventListener("click", () => apiPost("/api/audio/state", { id: dev.raw.id || "default", toggleMute: true }).then(() => setStatus("🎧 Susturma değiştirildi")));
-      $("btnAudDef")?.addEventListener("click", () => apiPost("/api/audio/set-default", { id: dev.raw.id || "default" }).then(() => setStatus("✓ Varsayılan ses aygıtı yapıldı!")));
+      wireCustomHeader();
+      let audDeb = 0;
+      $("rngAudVol")?.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if ($("lblAudVol")) $("lblAudVol").textContent = `%${v}`;
+        clearTimeout(audDeb);
+        audDeb = setTimeout(() => apiPost("/api/audio/state", { id: outId, volume: v }), 65);
+      });
+      $("rngAudVol")?.addEventListener("change", (e) => apiPost("/api/audio/state", { id: outId, volume: Number(e.target.value) }).then(() => setStatus(`🎧 Ses: %${e.target.value}`)));
+      const pushLR = () => {
+        const lv = Number($("rngAudL").value), rv = Number($("rngAudR").value);
+        apiPost("/api/audio/state", { id: outId, left: lv, right: rv }).then(() => setStatus(`⚖️ Sol %${lv} · Sağ %${rv}`));
+      };
+      $("rngAudL")?.addEventListener("input", (e) => { if ($("lblAudL")) $("lblAudL").textContent = `%${e.target.value}`; });
+      $("rngAudR")?.addEventListener("input", (e) => { if ($("lblAudR")) $("lblAudR").textContent = `%${e.target.value}`; });
+      $("rngAudL")?.addEventListener("change", pushLR);
+      $("rngAudR")?.addEventListener("change", pushLR);
+      $("btnAudBalCenter")?.addEventListener("click", () => {
+        const v = Number($("rngAudVol")?.value || 50);
+        if ($("rngAudL")) $("rngAudL").value = v;
+        if ($("rngAudR")) $("rngAudR").value = v;
+        if ($("lblAudL")) $("lblAudL").textContent = `%${v}`;
+        if ($("lblAudR")) $("lblAudR").textContent = `%${v}`;
+        apiPost("/api/audio/state", { id: outId, left: v, right: v }).then(() => setStatus("⚖️ L/R denge ortalandı"));
+      });
+      $("btnToneL")?.addEventListener("click", () => { playTestTone(-1); setStatus("🔊 Sol kanal test sesi çalındı"); });
+      $("btnToneR")?.addEventListener("click", () => { playTestTone(1); setStatus("🔊 Sağ kanal test sesi çalındı"); });
+      col.querySelectorAll("[data-avol]").forEach((b) => b.addEventListener("click", () => {
+        const v = Number(b.dataset.avol);
+        if ($("rngAudVol")) $("rngAudVol").value = v;
+        if ($("lblAudVol")) $("lblAudVol").textContent = `%${v}`;
+        apiPost("/api/audio/state", { id: outId, volume: v, muted: false }).then(() => setStatus(`🎧 Profil uygulandı: %${v}`));
+      }));
+      $("btnAudMute")?.addEventListener("click", () => apiPost("/api/audio/state", { id: outId, toggleMute: true }).then((r) => {
+        if ($("lblAudVol")) $("lblAudVol").textContent = r?.muted ? "🔇 Sessiz" : `%${r?.volume ?? 50}`;
+        setStatus(r?.muted ? "🔇 Ses susturuldu" : "🔊 Ses açıldı");
+      }));
+      $("btnAudDef")?.addEventListener("click", () => apiPost("/api/audio/set-default", { id: outId }).then(() => setStatus("✓ Varsayılan ses aygıtı yapıldı!")));
+      $("rngMicVol")?.addEventListener("input", (e) => { if ($("lblMicVol")) $("lblMicVol").textContent = `%${e.target.value}`; });
+      $("rngMicVol")?.addEventListener("change", (e) => apiPost("/api/audio/state", { id: inId, volume: Number(e.target.value) }).then(() => setStatus(`🎙️ Mikrofon: %${e.target.value}`)));
+      $("btnDevMicMute")?.addEventListener("click", () => apiPost("/api/audio/state", { id: inId, toggleMute: true }).then((r) => setStatus(r?.muted ? "🔇 Mikrofon kapatıldı" : "🎙️ Mikrofon açık")));
+      $("btnDevMicF7")?.addEventListener("click", () => apiPost("/api/audio/mic-hotkey", { enabled: true }).then(() => setStatus("⌨️ F7 ile anlık mikrofon susturma aktif")));
+      $("btnDevMicGlobal")?.addEventListener("click", () => apiPost("/api/audio/mic-toggle", {}).then((r) => setStatus(r?.muted ? "🔇 Mikrofon kapatıldı" : "🎙️ Mikrofon açık")));
+      _devPollTimer = setInterval(async () => {
+        if (document.hidden) return;
+        const s = await apiGet(`/api/audio/state?id=${encodeURIComponent(outId)}`).catch(() => null);
+        if (!s) return;
+        const pk = Math.max(0, Math.min(100, Number(s.peak ?? 0)));
+        if ($("barAudVu")) $("barAudVu").style.width = `${pk}%`;
+        if ($("lblAudVu")) $("lblAudVu").textContent = `${pk}%`;
+      }, 280);
       return;
     }
 
-    if (dev.cat === "camera") {
+    // ==================== 4) MELEVEN TOUCHPAD DRIVER STUDIO ====================
+    if (cat === "touchpad") {
+      const tp = await apiGet("/api/touchpad/settings").catch(() => ({}));
       col.innerHTML = `
         <div class="card highlight">
-          <div class="kicker">📷 KAMERA SÜRÜCÜSÜ</div>
-          <h2 style="font-size:18px;font-weight:900;margin-bottom:10px;">${esc(dev.name)}</h2>
-          <video id="devCamVid" autoplay playsinline muted style="width:100%;max-height:320px;border-radius:16px;background:#040806;border:1px solid var(--border);margin-bottom:10px;"></video>
+          ${headerHtml}
+          <div class="tog-row"><span>Dokunarak Tıklama (Tap to Click)</span><input id="dtpTap" type="checkbox" ${tp.tapToClick ? "checked" : ""} /></div>
+          <div class="tog-row"><span>İki Parmak Sağ Tık</span><input id="dtpTwo" type="checkbox" ${tp.twoFingerRightClick ? "checked" : ""} /></div>
+          <div class="tog-row"><span>Doğal Kaydırma (Ters Yön)</span><input id="dtpNat" type="checkbox" ${tp.naturalScroll ? "checked" : ""} /></div>
+          <div class="tog-row"><span>İki Parmak Yakınlaştırma (Pinch Zoom)</span><input id="dtpZoom" type="checkbox" ${tp.pinchZoom ? "checked" : ""} /></div>
+          <button id="btnDevWinTp" class="btn btn-primary btn-sm" style="width:100%;margin-top:6px;">⚙️ Windows Hassas Touchpad Ayarları</button>
+        </div>`;
+      wireCustomHeader();
+      const saveTp = () => apiPost("/api/touchpad/settings", {
+        tapToClick: $("dtpTap").checked, twoFingerRightClick: $("dtpTwo").checked,
+        naturalScroll: $("dtpNat").checked, pinchZoom: $("dtpZoom").checked,
+      }).then(() => setStatus("👆 Touchpad ayarları uygulandı!"));
+      ["dtpTap", "dtpTwo", "dtpNat", "dtpZoom"].forEach((id) => $(id)?.addEventListener("change", saveTp));
+      $("btnDevWinTp")?.addEventListener("click", () => apiPost("/api/touchpad/open-windows", {}));
+      return;
+    }
+
+    // ==================== 5) MELEVEN CAMERA STUDIO ====================
+    if (cat === "camera") {
+      col.innerHTML = `
+        <div class="card highlight">
+          ${headerHtml}
+          <div style="overflow:hidden;border-radius:16px;background:#040806;border:1px solid var(--border);margin-bottom:10px;">
+            <video id="devCamVid" autoplay playsinline muted style="width:100%;max-height:290px;object-fit:cover;display:block;transition:transform 0.15s ease;"></video>
+          </div>
+          <div class="grid3" style="margin-bottom:10px;">
+            <button id="btnDevCamOn" class="btn btn-primary btn-sm">📷 Başlat</button>
+            <button id="btnDevCamSnap" class="btn btn-sm">📸 Fotoğraf Çek</button>
+            <button id="btnDevCamOff" class="btn btn-danger btn-sm">⏹ Durdur</button>
+          </div>
+          <div class="tog-row"><span>🪞 Ayna Modu (Yatay Çevir)</span><input id="chkCamMirror" type="checkbox" checked /></div>
           <div class="grid2">
-            <button id="btnDevCamOn" class="btn btn-primary">📷 Önizlemeyi Başlat</button>
-            <button id="btnDevCamOff" class="btn btn-danger">⏹ Durdur</button>
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>🔍 Dijital Yakınlaştırma</span><strong id="lblCamZoom">1.0×</strong></div>
+              <input id="rngCamZoom" type="range" min="1" max="2.5" step="0.1" value="1" />
+            </div>
+            <div>
+              <div class="row" style="font-size:11.5px;margin-bottom:2px;"><span>☀️ Parlaklık</span><strong id="lblCamBr">100%</strong></div>
+              <input id="rngCamBr" type="range" min="50" max="160" value="100" />
+            </div>
           </div>
         </div>`;
+      wireCustomHeader();
+      const applyCamFx = () => {
+        const v = $("devCamVid");
+        if (!v) return;
+        const mir = $("chkCamMirror")?.checked ? -1 : 1;
+        const zm = Number($("rngCamZoom")?.value || 1);
+        const br = Number($("rngCamBr")?.value || 100);
+        v.style.transform = `scaleX(${mir}) scale(${zm})`;
+        v.style.filter = `brightness(${br}%)`;
+      };
+      $("chkCamMirror")?.addEventListener("change", applyCamFx);
+      $("rngCamZoom")?.addEventListener("input", (e) => { if ($("lblCamZoom")) $("lblCamZoom").textContent = `${Number(e.target.value).toFixed(1)}×`; applyCamFx(); });
+      $("rngCamBr")?.addEventListener("input", (e) => { if ($("lblCamBr")) $("lblCamBr").textContent = `${e.target.value}%`; applyCamFx(); });
       $("btnDevCamOn")?.addEventListener("click", async () => {
         try {
           stopCamera();
           state.camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-          if ($("devCamVid")) $("devCamVid").srcObject = state.camStream;
+          if ($("devCamVid")) { $("devCamVid").srcObject = state.camStream; applyCamFx(); }
+          setStatus("📷 Kamera canlı önizleme açık");
         } catch { setStatus("Kameraya erişilemedi."); }
       });
       $("btnDevCamOff")?.addEventListener("click", () => { stopCamera(); if ($("devCamVid")) $("devCamVid").srcObject = null; });
+      $("btnDevCamSnap")?.addEventListener("click", () => {
+        const v = $("devCamVid");
+        if (!v || !v.videoWidth) { setStatus("Önce kamerayı başlat."); return; }
+        const c = document.createElement("canvas");
+        c.width = v.videoWidth; c.height = v.videoHeight;
+        const ctx = c.getContext("2d");
+        if ($("chkCamMirror")?.checked) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(v, 0, 0);
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = `meleven-cam-${Date.now()}.png`;
+        a.click();
+        setStatus("📸 Fotoğraf indirildi!");
+      });
       return;
     }
 
+    // ==================== 6) MELEVEN GAMEPAD / CONTROLLER STUDIO ====================
+    if (cat === "gamepad") {
+      col.innerHTML = `
+        <div class="card highlight">
+          ${headerHtml}
+          <div class="kicker" style="margin-bottom:6px;">🎮 CANLI OYUN KOLU TESTİ &amp; TİTREŞİM</div>
+          <div id="gpStatusBox" class="tog-row"><span>Durum</span><strong class="t-green">Bir tuşa basarak kolu uyandır...</strong></div>
+          <div class="grid2" style="margin-bottom:10px;">
+            <div class="kpi-box"><div class="kpi-k">SOL ANALOG</div><div id="gpStickL" class="kpi-v" style="font-size:15px;">0.00 , 0.00</div></div>
+            <div class="kpi-box"><div class="kpi-k">SAĞ ANALOG</div><div id="gpStickR" class="kpi-v" style="font-size:15px;">0.00 , 0.00</div></div>
+          </div>
+          <div class="key-test-box" style="margin-bottom:10px;">
+            <span>Basılı Tuşlar</span>
+            <span id="gpBtnsPill" class="key-test-pill">—</span>
+          </div>
+          <button id="btnGpRumble" class="btn btn-primary btn-sm" style="width:100%;">📳 Titreşim (Rumble) Testi Yap</button>
+        </div>`;
+      wireCustomHeader();
+      $("btnGpRumble")?.addEventListener("click", () => {
+        const gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null);
+        if (gp && gp.vibrationActuator && gp.vibrationActuator.playEffect) {
+          gp.vibrationActuator.playEffect("dual-rumble", { duration: 400, strongMagnitude: 0.85, weakMagnitude: 0.6 });
+          setStatus("📳 Oyun kolu titreşim testi gönderildi!");
+        } else {
+          setStatus("Titreşim destekleyen bağlı bir oyun kolu algılanmadı (önce bir tuşa bas).");
+        }
+      });
+      const pollGp = () => {
+        const gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null);
+        if (gp) {
+          if ($("gpStatusBox")) $("gpStatusBox").innerHTML = `<span>Bağlı Kol</span><strong class="t-green">${esc(gp.id.slice(0, 36))}</strong>`;
+          if ($("gpStickL")) $("gpStickL").textContent = `${(gp.axes[0] || 0).toFixed(2)} , ${(gp.axes[1] || 0).toFixed(2)}`;
+          if ($("gpStickR")) $("gpStickR").textContent = `${(gp.axes[2] || 0).toFixed(2)} , ${(gp.axes[3] || 0).toFixed(2)}`;
+          const pressed = gp.buttons.map((b, i) => b.pressed ? `B${i}` : "").filter(Boolean);
+          if ($("gpBtnsPill")) $("gpBtnsPill").textContent = pressed.length ? pressed.join(" + ") : "Serbest";
+        }
+        _devGamepadRaf = requestAnimationFrame(pollGp);
+      };
+      _devGamepadRaf = requestAnimationFrame(pollGp);
+      return;
+    }
+
+    // ==================== 7) MELEVEN DISPLAY & GPU STUDIO ====================
+    if (cat === "display") {
+      const br = typeof state.mirror.brightness === "number" ? state.mirror.brightness : 85;
+      const hz = Number(state.mirror.refreshHz || 144);
+      col.innerHTML = `
+        <div class="card highlight">
+          ${headerHtml}
+          <div class="row" style="font-size:12px;"><span>☀️ Ekran Parlaklığı</span><strong id="lblDevDispBr">%${br}</strong></div>
+          <input id="rngDevDispBr" type="range" min="5" max="100" value="${br}" style="margin-bottom:10px;" />
+          <div class="grid2" style="margin-bottom:10px;">
+            <button id="btnDevHz144" class="btn ${hz >= 120 ? "btn-primary" : ""}" type="button">⚡ 144 Hz</button>
+            <button id="btnDevHz60" class="btn ${hz < 120 ? "btn-primary" : ""}" type="button">🔋 60 Hz</button>
+          </div>
+          <div class="kicker" style="margin-bottom:6px;">🎨 RENK &amp; GAMA PROFİLLERİ</div>
+          <div class="grid3">
+            ${[["standard","Standart"],["vibrant","Canlı"],["cinema","Sinema"],["photo","Fotoğraf"],["lowblue","Düşük Mavi"],["fps","FPS Parlak"]].map(([k, l]) => `<button class="btn btn-sm" data-dprof="${k}" type="button">${l}</button>`).join("")}
+          </div>
+        </div>`;
+      wireCustomHeader();
+      $("rngDevDispBr")?.addEventListener("input", (e) => { if ($("lblDevDispBr")) $("lblDevDispBr").textContent = `%${e.target.value}`; });
+      $("rngDevDispBr")?.addEventListener("change", (e) => apiPost("/api/system/brightness", { brightness: Number(e.target.value) }).then((r) => setStatus(r?.message || "☀️ Parlaklık güncellendi")));
+      $("btnDevHz144")?.addEventListener("click", () => apiPost("/api/monster/display/hz", { hz: 144 }).then((r) => setStatus(r?.message || "⚡ 144 Hz aktif")));
+      $("btnDevHz60")?.addEventListener("click", () => apiPost("/api/monster/display/hz", { hz: 60 }).then((r) => setStatus(r?.message || "🔋 60 Hz aktif")));
+      col.querySelectorAll("[data-dprof]").forEach((b) => b.addEventListener("click", () => apiPost("/api/monster/display/profile", { profile: b.dataset.dprof }).then((r) => setStatus(r?.message || "🎨 Renk profili uygulandı"))));
+      return;
+    }
+
+    // ==================== 8) UNIVERSAL USB / OTHER HARDWARE STUDIO ====================
     col.innerHTML = `
       <div class="card highlight">
-        <div class="kicker">🔌 DONANIM BİLGİSİ</div>
-        <h2 style="font-size:18px;font-weight:900;margin-bottom:8px;">${esc(dev.name)}</h2>
-        <div class="tog-row"><span>Kategori</span><strong>${esc(dev.cat)}</strong></div>
-        <div class="tog-row"><span>Durum / Üretici</span><strong>${esc(dev.sub)}</strong></div>
-        <div class="tog-row"><span>Cihaz Kimliği</span><strong style="font-size:11px;color:var(--sec);">${esc(dev.raw.id || "-")}</strong></div>
+        ${headerHtml}
+        <div class="tog-row"><span>Kategori</span><strong>${esc(hw.categoryLabel || cat)}</strong></div>
+        <div class="tog-row"><span>Üretici / Sağlayıcı</span><strong>${esc(hw.driverProvider || hw.manufacturer || dev.sub)}</strong></div>
+        <div class="tog-row"><span>Bağlantı &amp; Port</span><strong class="t-green">${esc(portInfo || hw.connectionType || "Sistem")}</strong></div>
+        <div class="tog-row"><span>Sürücü Sürümü &amp; Tarihi</span><strong>${esc(hw.driverVersion || "-")} · ${esc(hw.driverDate || "-")}</strong></div>
+        <div class="tog-row"><span>Servis / INF</span><strong style="font-size:11px;color:var(--sec);">${esc(hw.serviceName || "-")} / ${esc(hw.driverInf || "-")}</strong></div>
+        <div class="tog-row"><span>Donanım Kimliği</span><strong style="font-size:10.5px;color:var(--sec);word-break:break-all;text-align:right;">${esc(hw.hardwareId || hw.instanceId || "-")}</strong></div>
       </div>`;
+    wireCustomHeader();
   }
 
   // ===== LIVE HARDWARE TEMPERATURE RENDERER =====
@@ -1605,14 +2050,28 @@
       b.addEventListener("click", () => renderGuideTab(b.dataset.gtab));
     });
 
-    // Camera Presets
-    document.querySelectorAll(".cam-btn").forEach((b) => {
+    // Camera Presets + 360° 3D Port Overlay Mode Switch
+    document.querySelectorAll(".cam-btn[data-cam]").forEach((b) => {
       b.addEventListener("click", () => {
         close3DPopover();
-        document.querySelectorAll(".cam-btn").forEach((x) => x.classList.remove("active"));
+        document.querySelectorAll(".cam-btn[data-cam]").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
         state.viewer?.setCameraPreset(b.dataset.cam);
       });
+    });
+    const portModes = [
+      { id: "occupied", label: "🟢 Dolu Portlar", msg: "🔌 360° modelde dolu port fişleri ve etiketleri gösteriliyor" },
+      { id: "all",      label: "🔌 Tüm Portlar",  msg: "🔌 360° modelde dolu + boş TÜM portlar gösteriliyor" },
+      { id: "off",      label: "○ Port Etiketi Yok", msg: "🔌 3D port fişleri açık, metin etiketleri gizlendi" },
+    ];
+    let portModeIdx = 0;
+    $("btnToggle3dPorts")?.addEventListener("click", () => {
+      portModeIdx = (portModeIdx + 1) % portModes.length;
+      const pm = portModes[portModeIdx];
+      $("btnToggle3dPorts").textContent = pm.label;
+      $("btnToggle3dPorts").classList.toggle("active", pm.id !== "off");
+      state.viewer?.setPortOverlayMode(pm.id);
+      setStatus(pm.msg);
     });
 
     // Quick Part Chips
@@ -1681,17 +2140,100 @@
       }, 1500);
     });
 
-    // Manual Driver Modal
-    $("btnAddManualDriver")?.addEventListener("click", () => $("manualDriverModal")?.classList.remove("hidden"));
+    // Smart Auto-Detect Manual Driver Modal (Browse + Live Classify + 1-Click PC Discovery + Auto-Tab Jump!)
+    let mdDetectDeb = 0;
+    const paintMdDetect = (res) => {
+      const ban = $("mdAutoDetectBanner");
+      if (!ban) return;
+      if (!res || !res.ok || (!($("inpMdName")?.value || "").trim() && !($("inpMdExe")?.value || "").trim())) {
+        ban.classList.add("hidden");
+        return;
+      }
+      const mStr = res.matchedDevice && res.matchedDevice.name ? ` · Bağlı cihazla eşleşti: ${res.matchedDevice.name}` : "";
+      ban.textContent = `🎯 Otomatik Algılandı: ${res.categoryLabel} (${res.brand})${mStr}`;
+      ban.classList.remove("hidden");
+    };
+    const triggerMdDetect = () => {
+      clearTimeout(mdDetectDeb);
+      mdDetectDeb = setTimeout(async () => {
+        const name = ($("inpMdName")?.value || "").trim();
+        const exe = ($("inpMdExe")?.value || "").trim();
+        if (!name && !exe) { $("mdAutoDetectBanner")?.classList.add("hidden"); return; }
+        const r = await apiPost("/api/custom-drivers/detect", { name, driverPath: exe, category: $("selMdCat")?.value || "auto" }).catch(() => null);
+        paintMdDetect(r);
+      }, 220);
+    };
+    const loadDiscoveredDrivers = async () => {
+      const box = $("mdDiscoverList");
+      if (!box) return;
+      box.innerHTML = `<span style="font-size:11px;color:var(--sec);">🔍 PC'deki sürücü yazılımları taranıyor...</span>`;
+      const res = await apiGet("/api/custom-drivers/discover").catch(() => ({ discovered: [] }));
+      const list = Array.isArray(res.discovered) ? res.discovered : [];
+      if (!list.length) {
+        box.innerHTML = `<span style="font-size:11px;color:var(--muted);">Bilinen ek sürücü bulunamadı — yukarıdan 'Gözat' ile istediğin .exe dosyasını seçebilirsin.</span>`;
+        return;
+      }
+      box.innerHTML = list.map((d, i) => `<button class="part-chip" type="button" data-disc-i="${i}">${esc(d.categoryLabel.split(" ")[0])} ${esc(d.name)}</button>`).join("");
+      box.querySelectorAll("[data-disc-i]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = list[Number(btn.dataset.discI)];
+          if (!item) return;
+          if ($("inpMdName")) $("inpMdName").value = item.name;
+          if ($("inpMdExe")) $("inpMdExe").value = item.driverPath;
+          if ($("selMdCat")) $("selMdCat").value = "auto";
+          triggerMdDetect();
+        });
+      });
+    };
+
+    $("btnAddManualDriver")?.addEventListener("click", () => {
+      $("manualDriverModal")?.classList.remove("hidden");
+      loadDiscoveredDrivers();
+    });
     $("btnCloseManualDrv")?.addEventListener("click", () => $("manualDriverModal")?.classList.add("hidden"));
+    $("btnDiscoverDrivers")?.addEventListener("click", loadDiscoveredDrivers);
+    $("inpMdName")?.addEventListener("input", triggerMdDetect);
+    $("inpMdExe")?.addEventListener("input", triggerMdDetect);
+    $("btnBrowseMdExe")?.addEventListener("click", async () => {
+      setStatus("📂 Dosya seçme penceresi açıldı...");
+      const r = await apiPost("/api/custom-drivers/browse", {}).catch(() => null);
+      if (r && r.ok && r.path) {
+        if ($("inpMdExe")) $("inpMdExe").value = r.path;
+        if ($("inpMdName") && !($("inpMdName").value || "").trim()) $("inpMdName").value = r.suggestedName || "";
+        if ($("selMdCat")) $("selMdCat").value = "auto";
+        paintMdDetect(r);
+        setStatus(`🎯 Dosya algılandı: ${r.suggestedName} → ${r.categoryLabel}`);
+      }
+    });
     $("btnSaveManualDrv")?.addEventListener("click", async () => {
       const name = ($("inpMdName")?.value || "").trim();
-      if (!name) return;
-      await apiPost("/api/custom-drivers/add", { name, category: $("selMdCat").value, exePath: ($("inpMdExe")?.value || "").trim() });
-      $("inpMdName").value = ""; $("inpMdExe").value = "";
+      const exe = ($("inpMdExe")?.value || "").trim();
+      if (!name && !exe) return;
+      const res = await apiPost("/api/custom-drivers/add", {
+        name,
+        category: $("selMdCat")?.value || "auto",
+        driverPath: exe,
+      });
+      $("inpMdName").value = "";
+      $("inpMdExe").value = "";
+      if ($("selMdCat")) $("selMdCat").value = "auto";
+      $("mdAutoDetectBanner")?.classList.add("hidden");
       $("manualDriverModal")?.classList.add("hidden");
-      loadDevices();
-      setStatus(`✓ ${name} driver'ı eklendi!`);
+
+      // Automatically jump to the auto-detected category tab AND select the newly added driver!
+      if (res && res.ok && res.added) {
+        const targetCat = String(res.added.category || "all").toLowerCase();
+        const validCats = ["keyboard", "mouse", "audio", "touchpad", "camera", "gamepad", "display"];
+        state.devFilter = validCats.includes(targetCat) ? targetCat : "all";
+        state.selectedDevKey = `custom_${res.added.id}`;
+        document.querySelectorAll("#devFilterRow .part-chip").forEach((x) => {
+          x.classList.toggle("active", x.dataset.cat === state.devFilter);
+        });
+        await loadDevices();
+        setStatus(res.message || `✓ ${res.added.name} otomatik algılandı ve sekmesine eklendi!`);
+      } else {
+        await loadDevices();
+      }
     });
 
     // Self-updater

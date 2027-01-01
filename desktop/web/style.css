@@ -759,6 +759,84 @@ input[type="checkbox"]:checked::after {
 }
 .temp-chart-leg i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
 
+/* 360° 3D FLOATING PORT CALLOUT TAGS */
+.abra-port-tag {
+  position: absolute;
+  transform: translate(-50%, -125%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 9;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.abra-port-tag.occupied {
+  background: rgba(6, 17, 12, 0.94);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.78);
+  color: var(--green-2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), 0 0 14px rgba(var(--accent-rgb), 0.30);
+}
+.abra-port-tag.occupied .pt-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 8px var(--green);
+}
+.abra-port-tag.empty {
+  background: rgba(8, 12, 11, 0.80);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  color: var(--muted);
+}
+.abra-port-tag.empty .pt-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+}
+.abra-port-tag:hover {
+  transform: translate(-50%, -132%) scale(1.06);
+  z-index: 16;
+  color: #ffffff;
+}
+
+/* MELEVEN UNIVERSAL NATIVE DRIVER STUDIO */
+.drv-studio-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border);
+}
+.drv-meta-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.drv-meta-pill {
+  font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--sec);
+}
+.drv-meta-pill.accent {
+  background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.44); color: var(--green-2);
+}
+.vu-track {
+  width: 100%; height: 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); overflow: hidden; margin: 4px 0 10px;
+}
+.vu-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--green), #38bdf8, #f59e0b);
+  transition: width 0.09s linear;
+}
+.key-test-box {
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(5, 10, 8, 0.85); border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  font-size: 12px; color: var(--sec); display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.key-test-pill {
+  padding: 4px 10px; border-radius: 8px; font-weight: 900; font-size: 12px;
+  background: rgba(var(--accent-rgb), 0.18); border: 1px solid rgba(var(--accent-rgb), 0.55); color: var(--green-2);
+}
+.detect-banner {
+  padding: 9px 11px; border-radius: 12px; font-size: 11.5px; font-weight: 700;
+  background: rgba(var(--accent-rgb), 0.10); border: 1px solid rgba(var(--accent-rgb), 0.38); color: var(--green-2);
+}
+.discover-list { display: flex; flex-wrap: wrap; gap: 5px; max-height: 115px; overflow-y: auto; }
+
 .color-swatches { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .swatch {
   width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);
